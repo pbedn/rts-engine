@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "input.h"
+#include "../game/balance.h"
 #include "../core/gamestate.h"
 #include "../core/coords.h"
 
@@ -16,6 +17,8 @@
 
 void Input_Process(GameState *game)
 {
+    Balance_ProcessDebugHotkeys(game);
+
     if (IsKeyPressed(KEY_B))
     {
         game->build_mode_enabled = !game->build_mode_enabled;

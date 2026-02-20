@@ -39,6 +39,11 @@ typedef struct {
 } SelectionBox;
 
 typedef struct {
+	int gather_per_cycle[RESOURCE_TYPE_COUNT];
+	int unit_carry_capacity;
+} EconomyTuning;
+
+typedef struct {
 	Map map;
 	Unit units[MAX_UNITS];
 	int unit_count;
@@ -46,13 +51,16 @@ typedef struct {
 	int building_count;
 	ResourceNode resources[MAX_RESOURCES];
 	int resource_count;
-	int player_stockpile;
+	ResourceStockpile player_stockpile;
+	EconomyTuning economy;
 	float time;
 
 	// debug pathfinding
 	Path debug_last_path;
 	bool debug_draw_pathfinding;
 	bool build_mode_enabled;
+	bool debug_show_tuning;
+	ResourceType debug_tuning_resource_type;
 
 	SelectionBox selection_box;
 	PendingInput input;

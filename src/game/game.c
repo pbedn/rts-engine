@@ -5,6 +5,7 @@
 #include "../core/command.h"
 #include "../core/building.h"
 #include "../core/resource.h"
+#include "balance.h"
 
 static void Game_ApplySelection(GameState *game);
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
@@ -18,6 +19,8 @@ static bool Game_IsUnitAdjacentToUnit(const Unit *a, const Unit *b);
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
 static void Game_HandleUnitDeath(GameState *game, Unit *unit);
+static int Game_GatherAmountForType(const GameState *game, ResourceType type);
+static void Game_DepositCarry(GameState *game, Unit *unit);
 static bool Game_IsUnitIdleForOrder(const Unit *unit);
 static bool Game_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int width, int height);
 static bool Game_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
@@ -48,13 +51,22 @@ void Game_Init(GameState *game)
         {14, 7},
         {16, 6}
     };
-    static const int initial_resources[][3] = {
-        {12, 4, 180},
-        {14, 10, 180},
-        {3, 11, 180}
+    static const struct
+    {
+        int tx;
+        int ty;
+        int amount;
+        ResourceType type;
+    } initial_resources[] = {
+        {12, 4, 220, RESOURCE_TYPE_WOOD},
+        {14, 10, 170, RESOURCE_TYPE_GOLD},
+        {3, 11, 260, RESOURCE_TYPE_FOOD},
+        {9, 11, 240, RESOURCE_TYPE_STONE}
     };
 
     Map_Init(&game->map);
+
+    Balance_InitEconomy(game);
 
     game->unit_count = (int)(sizeof(initial_positions) / sizeof(initial_positions[0]));
     for (int i = 0; i < game->unit_count; ++i)
@@ -63,6 +75,7 @@ void Game_Init(GameState *game)
         game->units[i].id = i;
         game->units[i].owner_id = (i < 4) ? 0 : 1;
         game->units[i].ai_state = (game->units[i].owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
+        game->units[i].carry_capacity = game->economy.unit_carry_capacity;
     }
 
     game->building_count = 0;
@@ -86,10 +99,11 @@ void Game_Init(GameState *game)
     game->resource_count = (int)(sizeof(initial_resources) / sizeof(initial_resources[0]));
     for (int i = 0; i < game->resource_count; ++i)
     {
-        int tx = initial_resources[i][0];
-        int ty = initial_resources[i][1];
-        int amount = initial_resources[i][2];
-        Resource_Init(&game->resources[i], i, tx, ty, amount);
+        int tx = initial_resources[i].tx;
+        int ty = initial_resources[i].ty;
+        int amount = initial_resources[i].amount;
+        ResourceType type = initial_resources[i].type;
+        Resource_Init(&game->resources[i], i, tx, ty, amount, type);
         if (game->resources[i].active)
         {
             Map_SetOccupied(&game->map, tx, ty, true);
@@ -98,7 +112,7 @@ void Game_Init(GameState *game)
 
     game->time = 0.0f;
 
-    game->player_stockpile = 0;
+    game->player_stockpile = (ResourceStockpile){0};
     game->debug_draw_pathfinding = false;
     game->debug_last_path = (Path){0};
     game->build_mode_enabled = false;
@@ -297,7 +311,14 @@ static void Game_HandleGatherOrder(GameState *game)
         }
 
         unit->target_resource_id = resource_id;
-        unit->task = UNIT_TASK_TO_RESOURCE;
+        if (unit->carry_amount > 0 && unit->carry_resource_type != game->resources[resource_id].type)
+        {
+            unit->task = UNIT_TASK_TO_DROPOFF;
+        }
+        else
+        {
+            unit->task = UNIT_TASK_TO_RESOURCE;
+        }
         unit->gather_timer = 0.0f;
         unit->target_unit_id = -1;
 
@@ -372,6 +393,12 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
         {
             case UNIT_TASK_TO_RESOURCE:
             {
+                if (unit->carry_amount > 0 && unit->carry_resource_type != resource->type)
+                {
+                    unit->task = UNIT_TASK_TO_DROPOFF;
+                    break;
+                }
+
                 if (!resource->active)
                 {
                     if (unit->carry_amount > 0)
@@ -433,7 +460,7 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
                 unit->gather_timer = 0.0f;
 
                 int capacity_left = unit->carry_capacity - unit->carry_amount;
-                int take = RESOURCE_GATHER_PER_CYCLE;
+                int take = Game_GatherAmountForType(game, resource->type);
                 if (take > capacity_left)
                 {
                     take = capacity_left;
@@ -441,6 +468,11 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
                 if (take > resource->amount)
                 {
                     take = resource->amount;
+                }
+
+                if (unit->carry_amount <= 0)
+                {
+                    unit->carry_resource_type = resource->type;
                 }
 
                 unit->carry_amount += take;
@@ -463,6 +495,7 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
             {
                 if (unit->carry_amount <= 0)
                 {
+                    unit->carry_resource_type = RESOURCE_TYPE_NONE;
                     if (resource->active)
                     {
                         unit->task = UNIT_TASK_TO_RESOURCE;
@@ -483,8 +516,7 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
                 Building *building = &game->buildings[building_index];
                 if (Game_IsUnitAdjacentToRect(unit, building->tx, building->ty, building->width, building->height))
                 {
-                    game->player_stockpile += unit->carry_amount;
-                    unit->carry_amount = 0;
+                    Game_DepositCarry(game, unit);
 
                     if (resource->active)
                     {
@@ -685,6 +717,8 @@ static void Game_HandleUnitDeath(GameState *game, Unit *unit)
     unit->ai_state = UNIT_AI_DEAD;
     unit->target_unit_id = -1;
     unit->target_resource_id = -1;
+    unit->carry_resource_type = RESOURCE_TYPE_NONE;
+    unit->carry_amount = 0;
     unit->movement.count = 0;
     unit->movement.current_index = 0;
 }
@@ -784,4 +818,61 @@ static void Game_CancelUnitResourceJob(Unit *unit)
     unit->task = UNIT_TASK_IDLE;
     unit->target_resource_id = -1;
     unit->gather_timer = 0.0f;
+}
+
+static int Game_GatherAmountForType(const GameState *game, ResourceType type)
+{
+    if (type <= RESOURCE_TYPE_NONE || type >= RESOURCE_TYPE_COUNT)
+    {
+        return 0;
+    }
+
+    int configured = game->economy.gather_per_cycle[type];
+    if (configured > 0)
+    {
+        return configured;
+    }
+
+    switch (type)
+    {
+        case RESOURCE_TYPE_FOOD: return RESOURCE_GATHER_PER_CYCLE_FOOD;
+        case RESOURCE_TYPE_WOOD: return RESOURCE_GATHER_PER_CYCLE_WOOD;
+        case RESOURCE_TYPE_STONE: return RESOURCE_GATHER_PER_CYCLE_STONE;
+        case RESOURCE_TYPE_GOLD: return RESOURCE_GATHER_PER_CYCLE_GOLD;
+        case RESOURCE_TYPE_NONE:
+        default:
+            return 0;
+    }
+}
+
+static void Game_DepositCarry(GameState *game, Unit *unit)
+{
+    if (unit->carry_amount <= 0)
+    {
+        unit->carry_amount = 0;
+        unit->carry_resource_type = RESOURCE_TYPE_NONE;
+        return;
+    }
+
+    switch (unit->carry_resource_type)
+    {
+        case RESOURCE_TYPE_FOOD:
+            game->player_stockpile.food += unit->carry_amount;
+            break;
+        case RESOURCE_TYPE_WOOD:
+            game->player_stockpile.wood += unit->carry_amount;
+            break;
+        case RESOURCE_TYPE_STONE:
+            game->player_stockpile.stone += unit->carry_amount;
+            break;
+        case RESOURCE_TYPE_GOLD:
+            game->player_stockpile.gold += unit->carry_amount;
+            break;
+        case RESOURCE_TYPE_NONE:
+        default:
+            break;
+    }
+
+    unit->carry_amount = 0;
+    unit->carry_resource_type = RESOURCE_TYPE_NONE;
 }

@@ -45,6 +45,7 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->gather_timer = 0.0f;
     unit->carry_amount = 0;
     unit->carry_capacity = UNIT_CARRY_CAPACITY;
+    unit->carry_resource_type = RESOURCE_TYPE_NONE;
 
     unit->health = UNIT_MAX_HEALTH;
     unit->max_health = UNIT_MAX_HEALTH;

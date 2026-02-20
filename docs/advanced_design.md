@@ -1,0 +1,222 @@
+le# Advanced Design
+
+RTS Engine roadmap toward an **Age of Empires (1997)-like core game**.
+
+Scope:
+- Include core simulation/gameplay systems only.
+- Exclude graphics polish, audio, and menu/UI shell.
+
+Current baseline (already present in project):
+- Grid map, unit movement, A* pathfinding.
+- Multi-unit selection and command broadcasting.
+- Building placement with footprint validation.
+- Resources (basic gather/drop-off loop).
+- Combat basics (range/cooldown/health/death).
+- Enemy finite-state AI baseline.
+
+---
+
+## 1. What Is Still Missing (Core Systems Gap)
+
+1. Economy depth
+- Multiple resource types (Food/Wood/Stone/Gold).
+- Worker role logic by resource type (hunt/chop/mine/farm/fish).
+- Deposits and storage buildings by economy tier.
+- Resource depletion lifecycle and long-term map economy.
+
+2. Tech progression
+- Age advancement (Stone/Tool/Bronze/Iron equivalent progression model).
+- Technology research graph and unlock dependencies.
+- Upgrade effects on units/economy/buildings.
+
+3. Production and build pipeline
+- Builder assignment and construction time.
+- Unit training queues with per-building production slots.
+- Building prerequisites and placement constraints by type.
+
+4. Combat depth
+- Attack classes (melee/ranged/siege), armor/pierce model.
+- Projectile simulation for ranged units.
+- Stances, target priorities, formation/group behavior.
+- Auto-acquire + disengage rules.
+
+5. Map control and visibility
+- Fog of war and explored/unexplored memory.
+- Line-of-sight per unit/building.
+- Stealth/reveal interactions (optional advanced).
+
+6. Ownership and diplomacy
+- Full player model (human + AI players).
+- Team/enemy/ally diplomacy matrix.
+- Friendly-fire, shared vision options.
+
+7. Win/lose and match rules
+- Defeat conditions (no villagers/TC, resign, wonder/timer variants).
+- Victory checks and deterministic end-state.
+- Scenario/win-condition configuration.
+
+8. AI gameplay capability
+- Economy planner (worker distribution, age-up timing).
+- Build order execution and adaptive military production.
+- Attack/defend strategic decision layers.
+
+9. Simulation quality
+- Deterministic fixed-timestep simulation.
+- Replay/recording foundation.
+- Save/load world state consistency.
+
+10. Scale and robustness
+- Group pathing and congestion handling.
+- Performance for hundreds of units.
+- Test harness for simulation invariants and regressions.
+
+---
+
+## 2. Target Architecture Additions
+
+Add/expand these modules:
+- `player/`: players, stockpiles, diplomacy, pop cap, tech state.
+- `economy/`: resource definitions, gathering rules, drop-off logic.
+- `production/`: build progress, training queues, spawn rules.
+- `technology/`: tech tree, prerequisites, modifiers.
+- `combat/`: damage model, projectile logic, targeting rules.
+- `vision/`: LOS + fog of war map layers.
+- `rules/`: victory/defeat and match config.
+- `ai/`: economy AI + military AI planners.
+- `sim/`: fixed tick scheduler, replay hooks, serialization interface.
+
+Keep current principles:
+- Simulation-first, deterministic-friendly.
+- Explicit ownership and clear module boundaries.
+- Input emits intents; game orchestrates; systems execute.
+
+---
+
+## 3. Advanced Phases
+
+### Phase A1 - Multi-Resource Economy
+Goal:
+- Add `Food/Wood/Stone/Gold`.
+- Extend resource nodes by type and yield rate.
+- Worker gather behavior per type, stockpile per player.
+Deliverables:
+- Typed resources, per-player inventory, gather balancing constants.
+- Deterministic gather accounting tests.
+
+### Phase A2 - Player Model and Population
+Goal:
+- Introduce `Player` entity and ownership for all assets.
+- Population usage/cap system.
+Deliverables:
+- `PlayerState`, pop cap buildings, unit pop cost checks.
+- Defeat if no surviving critical assets (configurable rule).
+
+### Phase A3 - Construction Pipeline
+Goal:
+- Construction takes time and builder commitment.
+- Building blueprints define cost, size, build time, prerequisites.
+Deliverables:
+- `BuildingType` definitions.
+- Build progress system, interruption/cancel behavior.
+
+### Phase A4 - Unit Production System
+Goal:
+- Train units from building queues.
+- Spawn validation and rally points.
+Deliverables:
+- Production queues, queue UI data (logic only), unit templates.
+- Cost/time deduction and deterministic spawn timing.
+
+### Phase A5 - Technology and Age Advancement
+Goal:
+- Add tech tree and age-up progression.
+- Unlock units/buildings/upgrades by age and prerequisites.
+Deliverables:
+- Tech graph data, research queue, upgrade modifiers.
+- Age transition with global unlock propagation.
+
+### Phase A6 - Combat Model Upgrade
+Goal:
+- Replace flat damage with armor/pierce/class interactions.
+- Add ranged projectiles and hit timing.
+Deliverables:
+- Unit combat stats schema, projectile subsystem.
+- Targeting priorities, attack-move behavior.
+
+### Phase A7 - Formations and Group Commands
+Goal:
+- Stable control groups and formation movement.
+- Better multi-unit command execution.
+Deliverables:
+- Group IDs, formation offsets, regroup logic.
+- Collision stress tests.
+
+### Phase A8 - Vision and Fog of War
+Goal:
+- Implement LOS and fog memory per player.
+Deliverables:
+- Visibility grids (`visible`, `explored`) per player.
+- Enemy information gating based on visibility.
+
+### Phase A9 - Map Objects and Economy Extensions
+Goal:
+- Add farms/berries/hunt/fish style renewable/depleting economy mix.
+- Add drop-off specialization and efficiency modifiers.
+Deliverables:
+- Resource lifecycle rules and worker task switching.
+
+### Phase A10 - Rule System and Victory Conditions
+Goal:
+- Robust configurable match rules.
+Deliverables:
+- Standard annihilation victory.
+- Optional timer/wonder/score rule hooks.
+
+### Phase A11 - Strategic AI
+Goal:
+- AI can play full match loop (eco -> tech -> army -> attack).
+Deliverables:
+- Build orders, adaptive worker allocation, scouting assumptions.
+- Army production + attack timing logic.
+
+### Phase A12 - Determinism, Replay, Save/Load
+Goal:
+- Simulation reliability for long matches.
+Deliverables:
+- Fixed tick loop, deterministic RNG handling.
+- Replay event log and snapshot/load format.
+
+### Phase A13 - Scale and Optimization
+Goal:
+- Support AoE-like match scale smoothly.
+Deliverables:
+- Pathfinding optimizations, update bucketing, profiling pass.
+- Regression benchmarks and performance budgets.
+
+---
+
+## 4. Implementation Order Notes
+
+Recommended strict order:
+1. `A1 -> A2 -> A3 -> A4 -> A5` (economy/production/tech backbone first)
+2. `A6 -> A7 -> A8` (combat + control + visibility)
+3. `A9 -> A10 -> A11` (full game loop + AI)
+4. `A12 -> A13` (stability + performance hardening)
+
+Rationale:
+- Economy and production systems are prerequisites for meaningful strategy.
+- Advanced combat without production/tech causes rework.
+- AI should be implemented after systemic rules are stable.
+
+---
+
+## 5. Minimum "AoE-like Core Complete" Definition
+
+Core is considered complete when all are true:
+- Multiple resource types with full gather/deposit/depletion loop.
+- Construction + training queues with prerequisites and costs.
+- Age progression and research upgrades affecting gameplay.
+- Full combat model (melee+ranged, cooldown, armor interactions).
+- Fog of war and LOS per player.
+- At least one AI opponent that can run full economy/military loop.
+- Deterministic enough to support replay/save-load without divergence.

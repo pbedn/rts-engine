@@ -18,6 +18,7 @@ static void Render_DrawBuildings(const GameState *game);
 static void Render_DrawBuildPreview(const GameState *game);
 static void Render_DrawResources(const GameState *game);
 static void Render_DrawHud(const GameState *game);
+static Color Render_ColorForResourceType(ResourceType type);
 
 
 void Render_Draw(GameState *game)
@@ -211,10 +212,22 @@ static void Render_DrawResources(const GameState *game)
 
         int world_x = resource->tx * TILE_SIZE;
         int world_y = resource->ty * TILE_SIZE;
-        DrawRectangle(world_x + 4, world_y + 4, TILE_SIZE - 8, TILE_SIZE - 8, (Color){58, 150, 64, 255});
+        DrawRectangle(
+            world_x + 4,
+            world_y + 4,
+            TILE_SIZE - 8,
+            TILE_SIZE - 8,
+            Render_ColorForResourceType(resource->type)
+        );
 
-        char amount_text[12];
-        snprintf(amount_text, sizeof(amount_text), "%d", resource->amount);
+        char amount_text[20];
+        snprintf(
+            amount_text,
+            sizeof(amount_text),
+            "%s:%d",
+            Resource_TypeShortName(resource->type),
+            resource->amount
+        );
         DrawText(amount_text, world_x + 4, world_y + 6, 10, (Color){220, 255, 220, 255});
     }
 }
@@ -239,8 +252,16 @@ static void Render_DrawBuildPreview(const GameState *game)
 
 static void Render_DrawHud(const GameState *game)
 {
-    char stockpile_text[64];
-    snprintf(stockpile_text, sizeof(stockpile_text), "Stockpile: %d", game->player_stockpile);
+    char stockpile_text[128];
+    snprintf(
+        stockpile_text,
+        sizeof(stockpile_text),
+        "Stockpile F:%d W:%d S:%d G:%d",
+        game->player_stockpile.food,
+        game->player_stockpile.wood,
+        game->player_stockpile.stone,
+        game->player_stockpile.gold
+    );
     DrawText(stockpile_text, 8, 8, 18, (Color){230, 230, 230, 255});
 
     if (game->build_mode_enabled)
@@ -250,6 +271,10 @@ static void Render_DrawHud(const GameState *game)
 
     int selected_count = 0;
     int selected_carry_total = 0;
+    int selected_food = 0;
+    int selected_wood = 0;
+    int selected_stone = 0;
+    int selected_gold = 0;
     for (int i = 0; i < game->unit_count; ++i)
     {
         const Unit *unit = &game->units[i];
@@ -257,13 +282,32 @@ static void Render_DrawHud(const GameState *game)
         {
             selected_count++;
             selected_carry_total += unit->carry_amount;
+            switch (unit->carry_resource_type)
+            {
+                case RESOURCE_TYPE_FOOD: selected_food += unit->carry_amount; break;
+                case RESOURCE_TYPE_WOOD: selected_wood += unit->carry_amount; break;
+                case RESOURCE_TYPE_STONE: selected_stone += unit->carry_amount; break;
+                case RESOURCE_TYPE_GOLD: selected_gold += unit->carry_amount; break;
+                case RESOURCE_TYPE_NONE:
+                default: break;
+            }
         }
     }
 
     if (selected_count > 0)
     {
-        char carry_text[72];
-        snprintf(carry_text, sizeof(carry_text), "Selected: %d  Carry: %d", selected_count, selected_carry_total);
+        char carry_text[128];
+        snprintf(
+            carry_text,
+            sizeof(carry_text),
+            "Selected: %d Carry:%d (F:%d W:%d S:%d G:%d)",
+            selected_count,
+            selected_carry_total,
+            selected_food,
+            selected_wood,
+            selected_stone,
+            selected_gold
+        );
         DrawText(carry_text, 8, 50, 16, (Color){220, 220, 220, 255});
     }
 
@@ -279,4 +323,38 @@ static void Render_DrawHud(const GameState *game)
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies Alive: %d", enemies_alive);
     DrawText(ai_text, 8, 70, 16, (Color){220, 180, 180, 255});
+
+    if (game->debug_show_tuning)
+    {
+        ResourceType selected = game->debug_tuning_resource_type;
+        int gather_rate = 0;
+        if (selected > RESOURCE_TYPE_NONE && selected < RESOURCE_TYPE_COUNT)
+            gather_rate = game->economy.gather_per_cycle[selected];
+
+        char tuning_line1[128];
+        snprintf(
+            tuning_line1,
+            sizeof(tuning_line1),
+            "Tuning [%s] Gather:%d CarryCap:%d",
+            Resource_TypeShortName(selected),
+            gather_rate,
+            game->economy.unit_carry_capacity
+        );
+        DrawText(tuning_line1, 8, 92, 16, (Color){170, 220, 255, 255});
+        DrawText("1-4 type  -/+ gather  [/] carry  F3 toggle", 8, 112, 14, (Color){170, 220, 255, 230});
+    }
+}
+
+static Color Render_ColorForResourceType(ResourceType type)
+{
+    switch (type)
+    {
+        case RESOURCE_TYPE_FOOD: return (Color){72, 155, 74, 255};
+        case RESOURCE_TYPE_WOOD: return (Color){112, 84, 50, 255};
+        case RESOURCE_TYPE_STONE: return (Color){130, 130, 130, 255};
+        case RESOURCE_TYPE_GOLD: return (Color){200, 168, 55, 255};
+        case RESOURCE_TYPE_NONE:
+        default:
+            return (Color){58, 150, 64, 255};
+    }
 }

@@ -2,6 +2,7 @@
 #define UNIT_H
 
 #include "map.h"
+#include "resource.h"
 #include "../game/constants.h"
 
 
@@ -67,6 +68,7 @@ typedef struct {
 	float gather_timer;
 	int carry_amount;
 	int carry_capacity;
+	ResourceType carry_resource_type;
 
 	// Combat state
 	int health;
