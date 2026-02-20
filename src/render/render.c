@@ -16,6 +16,8 @@ static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size)
 static void Render_DrawSelectionBox(const SelectionBox *selection);
 static void Render_DrawBuildings(const GameState *game);
 static void Render_DrawBuildPreview(const GameState *game);
+static void Render_DrawResources(const GameState *game);
+static void Render_DrawHud(const GameState *game);
 
 
 void Render_Draw(GameState *game)
@@ -44,6 +46,7 @@ void Render_Draw(GameState *game)
         }
     }
 
+    Render_DrawResources(game);
     Render_DrawBuildings(game);
 
     // Draw units
@@ -79,6 +82,8 @@ void Render_Draw(GameState *game)
     {
         Render_DrawBuildPreview(game);
     }
+
+    Render_DrawHud(game);
 }
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size)
@@ -179,6 +184,26 @@ static void Render_DrawBuildings(const GameState *game)
     }
 }
 
+static void Render_DrawResources(const GameState *game)
+{
+    for (int i = 0; i < game->resource_count; ++i)
+    {
+        const ResourceNode *resource = &game->resources[i];
+        if (!resource->active)
+        {
+            continue;
+        }
+
+        int world_x = resource->tx * TILE_SIZE;
+        int world_y = resource->ty * TILE_SIZE;
+        DrawRectangle(world_x + 4, world_y + 4, TILE_SIZE - 8, TILE_SIZE - 8, (Color){58, 150, 64, 255});
+
+        char amount_text[12];
+        snprintf(amount_text, sizeof(amount_text), "%d", resource->amount);
+        DrawText(amount_text, world_x + 4, world_y + 6, 10, (Color){220, 255, 220, 255});
+    }
+}
+
 static void Render_DrawBuildPreview(const GameState *game)
 {
     Vector2 mouse = GetMousePosition();
@@ -195,4 +220,35 @@ static void Render_DrawBuildPreview(const GameState *game)
 
     DrawRectangle(world_x, world_y, width, height, fill);
     DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, border);
+}
+
+static void Render_DrawHud(const GameState *game)
+{
+    char stockpile_text[64];
+    snprintf(stockpile_text, sizeof(stockpile_text), "Stockpile: %d", game->player_stockpile);
+    DrawText(stockpile_text, 8, 8, 18, (Color){230, 230, 230, 255});
+
+    if (game->build_mode_enabled)
+    {
+        DrawText("Build Mode (B)", 8, 30, 16, (Color){255, 220, 140, 255});
+    }
+
+    int selected_count = 0;
+    int selected_carry_total = 0;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (unit->selected)
+        {
+            selected_count++;
+            selected_carry_total += unit->carry_amount;
+        }
+    }
+
+    if (selected_count > 0)
+    {
+        char carry_text[72];
+        snprintf(carry_text, sizeof(carry_text), "Selected: %d  Carry: %d", selected_count, selected_carry_total);
+        DrawText(carry_text, 8, 50, 16, (Color){220, 220, 220, 255});
+    }
 }

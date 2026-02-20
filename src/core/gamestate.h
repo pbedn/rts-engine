@@ -5,6 +5,7 @@
 #include "map.h"
 #include "unit.h"
 #include "building.h"
+#include "resource.h"
 #include "pathfinding.h"
 
 typedef struct {
@@ -21,6 +22,9 @@ typedef struct {
 	bool has_build_request;
 	int build_tx;
 	int build_ty;
+
+	bool has_gather_order;
+	int gather_resource_id;
 } PendingInput;
 
 typedef struct {
@@ -37,6 +41,9 @@ typedef struct {
 	int unit_count;
 	Building buildings[MAX_BUILDINGS];
 	int building_count;
+	ResourceNode resources[MAX_RESOURCES];
+	int resource_count;
+	int player_stockpile;
 	float time;
 
 	// debug pathfinding
@@ -58,5 +65,6 @@ bool GameState_CanPlaceBuilding(
 	int width,
 	int height
 );
+int GameState_FindResourceAt(const GameState *game, int tx, int ty);
 
 #endif

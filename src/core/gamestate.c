@@ -56,3 +56,22 @@ bool GameState_CanPlaceBuilding(
 
     return true;
 }
+
+int GameState_FindResourceAt(const GameState *game, int tx, int ty)
+{
+    for (int i = 0; i < game->resource_count; ++i)
+    {
+        const ResourceNode *resource = &game->resources[i];
+        if (!resource->active)
+        {
+            continue;
+        }
+
+        if (resource->tx == tx && resource->ty == ty)
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}

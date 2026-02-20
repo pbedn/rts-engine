@@ -17,6 +17,13 @@ typedef struct
 	int current_index;
 } MovementQueue;
 
+typedef enum
+{
+	UNIT_TASK_IDLE = 0,
+	UNIT_TASK_TO_RESOURCE,
+	UNIT_TASK_GATHERING,
+	UNIT_TASK_TO_DROPOFF
+} UnitTask;
 
 typedef struct {
 	int id;
@@ -41,6 +48,13 @@ typedef struct {
 
 	// MovementQueue containing future tile steps
 	MovementQueue movement;
+
+	// Resource job state
+	UnitTask task;
+	int target_resource_id;
+	float gather_timer;
+	int carry_amount;
+	int carry_capacity;
 
 } Unit;
 

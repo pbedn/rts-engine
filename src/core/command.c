@@ -13,7 +13,7 @@ void Command_MoveUnit(Unit *unit, Map *map, int target_tx, int target_ty, Path *
 {
 	ClearMovementQueue(unit);
 
-    Path path;
+    Path path = (Path){0};
 
     bool found = Pathfinding_FindPath(map, unit->tx, unit->ty, target_tx, target_ty, &path);
 

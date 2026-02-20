@@ -3,6 +3,7 @@
 #define MAX_PATH_LENGTH 128
 #define MAX_UNITS 16
 #define MAX_BUILDINGS 32
+#define MAX_RESOURCES 32
 
 // Map properties
 #define MAP_WIDTH 20
@@ -12,3 +13,8 @@
 // Phase 5
 #define BUILDING_FOOTPRINT_W 2
 #define BUILDING_FOOTPRINT_H 2
+
+// Phase 6
+#define UNIT_CARRY_CAPACITY 30
+#define RESOURCE_GATHER_PER_CYCLE 10
+#define RESOURCE_GATHER_CYCLE_SECONDS 0.7f

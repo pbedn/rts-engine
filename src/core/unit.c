@@ -37,6 +37,12 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 
     unit->movement.count = 0;
     unit->movement.current_index = 0;
+
+    unit->task = UNIT_TASK_IDLE;
+    unit->target_resource_id = -1;
+    unit->gather_timer = 0.0f;
+    unit->carry_amount = 0;
+    unit->carry_capacity = UNIT_CARRY_CAPACITY;
 }
 
 void Unit_Update(Unit *unit, Map *map, float dt)

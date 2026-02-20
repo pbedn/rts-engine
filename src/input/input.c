@@ -68,10 +68,21 @@ void Input_Process(GameState *game)
     {
         Vector2 mouse = GetMousePosition();
         Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+        int tx = (int)tile.x;
+        int ty = (int)tile.y;
+        int resource_id = GameState_FindResourceAt(game, tx, ty);
+
+        if (resource_id >= 0)
+        {
+            game->input.has_gather_order = true;
+            game->input.gather_resource_id = resource_id;
+            game->input.has_move_order = false;
+            return;
+        }
 
         game->input.has_move_order = true;
-        game->input.move_tx = (int)tile.x;
-        game->input.move_ty = (int)tile.y;
+        game->input.move_tx = tx;
+        game->input.move_ty = ty;
     }
 
     if (IsKeyPressed(KEY_F1))
