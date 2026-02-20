@@ -33,6 +33,7 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 
     unit->speed = 150.0f;   // Pixels per second
     unit->moving = false;
+    unit->selected = false;
 
     unit->movement.count = 0;
     unit->movement.current_index = 0;

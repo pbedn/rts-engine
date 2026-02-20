@@ -1,6 +1,5 @@
 #include "raylib.h"
 #include "input.h"
-#include "../core/command.h"
 #include "../core/gamestate.h"
 #include "../core/coords.h"
 
@@ -17,7 +16,55 @@
 
 void Input_Process(GameState *game)
 {
+    if (IsKeyPressed(KEY_B))
+    {
+        game->build_mode_enabled = !game->build_mode_enabled;
+    }
+
+    if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 mouse = GetMousePosition();
+        Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+        game->input.has_build_request = true;
+        game->input.build_tx = (int)tile.x;
+        game->input.build_ty = (int)tile.y;
+        return;
+    }
+
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 mouse = GetMousePosition();
+
+        game->selection_box.active = true;
+        game->selection_box.start_x = (int)mouse.x;
+        game->selection_box.start_y = (int)mouse.y;
+        game->selection_box.end_x = (int)mouse.x;
+        game->selection_box.end_y = (int)mouse.y;
+    }
+
+    if (game->selection_box.active && IsMouseButtonDown(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 mouse = GetMousePosition();
+        game->selection_box.end_x = (int)mouse.x;
+        game->selection_box.end_y = (int)mouse.y;
+    }
+
+    if (game->selection_box.active && IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 mouse = GetMousePosition();
+
+        game->selection_box.end_x = (int)mouse.x;
+        game->selection_box.end_y = (int)mouse.y;
+        game->selection_box.active = false;
+
+        game->input.has_selection_request = true;
+        game->input.selection_start_x = game->selection_box.start_x;
+        game->input.selection_start_y = game->selection_box.start_y;
+        game->input.selection_end_x = game->selection_box.end_x;
+        game->input.selection_end_y = game->selection_box.end_y;
+    }
+
+    if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
     {
         Vector2 mouse = GetMousePosition();
         Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);

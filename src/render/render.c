@@ -13,6 +13,9 @@
 #include "../core/coords.h"
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size);
+static void Render_DrawSelectionBox(const SelectionBox *selection);
+static void Render_DrawBuildings(const GameState *game);
+static void Render_DrawBuildPreview(const GameState *game);
 
 
 void Render_Draw(GameState *game)
@@ -41,15 +44,41 @@ void Render_Draw(GameState *game)
         }
     }
 
-    // Draw unit
-    Unit* u = &game->player_unit;
+    Render_DrawBuildings(game);
 
-    DrawCircle(
-        u->wx + TILE_SIZE / 2,
-        u->wy + TILE_SIZE / 2,
-        TILE_SIZE / 3,
-        PALETTE_UNIT
-    );
+    // Draw units
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *u = &game->units[i];
+        Color unit_color = u->selected ? (Color){255, 210, 90, 255} : PALETTE_UNIT;
+
+        DrawCircle(
+            u->wx + TILE_SIZE / 2,
+            u->wy + TILE_SIZE / 2,
+            TILE_SIZE / 3,
+            unit_color
+        );
+
+        if (u->selected)
+        {
+            DrawCircleLines(
+                u->wx + TILE_SIZE / 2,
+                u->wy + TILE_SIZE / 2,
+                TILE_SIZE / 3 + 3,
+                (Color){255, 245, 180, 255}
+            );
+        }
+    }
+
+    if (game->selection_box.active)
+    {
+        Render_DrawSelectionBox(&game->selection_box);
+    }
+
+    if (game->build_mode_enabled)
+    {
+        Render_DrawBuildPreview(game);
+    }
 }
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size)
@@ -71,7 +100,7 @@ static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size)
 
 void Render_DrawPathDebug(const GameState *game)
 {
-    if (!game->debug_draw_pathfinding)
+    if (!game->debug_draw_pathfinding || game->debug_last_path.length <= 0)
         return;
 
     const Path *path = &game->debug_last_path;
@@ -118,4 +147,52 @@ void Render_DrawPathDebug(const GameState *game)
             }
         }
     }
+}
+
+static void Render_DrawSelectionBox(const SelectionBox *selection)
+{
+    int x0 = selection->start_x;
+    int y0 = selection->start_y;
+    int x1 = selection->end_x;
+    int y1 = selection->end_y;
+    int rx = x0 < x1 ? x0 : x1;
+    int ry = y0 < y1 ? y0 : y1;
+    int rw = x0 < x1 ? (x1 - x0) : (x0 - x1);
+    int rh = y0 < y1 ? (y1 - y0) : (y0 - y1);
+
+    DrawRectangle(rx, ry, rw, rh, (Color){110, 210, 255, 45});
+    DrawRectangleLines(rx, ry, rw, rh, (Color){110, 210, 255, 230});
+}
+
+static void Render_DrawBuildings(const GameState *game)
+{
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *building = &game->buildings[i];
+        int world_x = building->tx * TILE_SIZE;
+        int world_y = building->ty * TILE_SIZE;
+        int width = building->width * TILE_SIZE;
+        int height = building->height * TILE_SIZE;
+
+        DrawRectangle(world_x, world_y, width, height, (Color){150, 105, 65, 255});
+        DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, (Color){95, 65, 38, 255});
+    }
+}
+
+static void Render_DrawBuildPreview(const GameState *game)
+{
+    Vector2 mouse = GetMousePosition();
+    Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+    int tx = (int)tile.x;
+    int ty = (int)tile.y;
+    int world_x = tx * TILE_SIZE;
+    int world_y = ty * TILE_SIZE;
+    int width = BUILDING_FOOTPRINT_W * TILE_SIZE;
+    int height = BUILDING_FOOTPRINT_H * TILE_SIZE;
+    bool valid = GameState_CanPlaceBuilding(game, tx, ty, BUILDING_FOOTPRINT_W, BUILDING_FOOTPRINT_H);
+    Color fill = valid ? (Color){40, 210, 110, 75} : (Color){220, 60, 60, 75};
+    Color border = valid ? (Color){55, 230, 130, 220} : (Color){230, 75, 75, 220};
+
+    DrawRectangle(world_x, world_y, width, height, fill);
+    DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, border);
 }

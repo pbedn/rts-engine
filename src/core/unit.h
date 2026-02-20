@@ -37,6 +37,7 @@ typedef struct {
 	float speed;
 	// Indicates wheter the unit is currently interpolating toward a tile
 	bool moving;
+	bool selected;
 
 	// MovementQueue containing future tile steps
 	MovementQueue movement;

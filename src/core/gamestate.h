@@ -4,28 +4,59 @@
 #include <stdbool.h>
 #include "map.h"
 #include "unit.h"
+#include "building.h"
 #include "pathfinding.h"
 
 typedef struct {
 	bool has_move_order;
 	int move_tx;
 	int move_ty;
+
+	bool has_selection_request;
+	int selection_start_x;
+	int selection_start_y;
+	int selection_end_x;
+	int selection_end_y;
+
+	bool has_build_request;
+	int build_tx;
+	int build_ty;
 } PendingInput;
 
 typedef struct {
+	bool active;
+	int start_x;
+	int start_y;
+	int end_x;
+	int end_y;
+} SelectionBox;
+
+typedef struct {
 	Map map;
-	Unit player_unit;
+	Unit units[MAX_UNITS];
+	int unit_count;
+	Building buildings[MAX_BUILDINGS];
+	int building_count;
 	float time;
 
 	// debug pathfinding
 	Path debug_last_path;
 	bool debug_draw_pathfinding;
+	bool build_mode_enabled;
 
+	SelectionBox selection_box;
 	PendingInput input;
 } GameState;
 
 // Command-policy check owned by game state.
 // Determines whether a move command target is currently valid.
 bool GameState_CanIssueMove(const GameState *game, int target_tx, int target_ty);
+bool GameState_CanPlaceBuilding(
+	const GameState *game,
+	int origin_tx,
+	int origin_ty,
+	int width,
+	int height
+);
 
 #endif
