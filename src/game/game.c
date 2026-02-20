@@ -12,9 +12,11 @@ static void Game_HandleBuildRequest(GameState *game);
 static void Game_HandleGatherOrder(GameState *game);
 static void Game_HandleAttackOrder(GameState *game);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
+static void Game_UpdateAI(GameState *game);
 static void Game_UpdateCombat(GameState *game);
 static bool Game_IsUnitAdjacentToUnit(const Unit *a, const Unit *b);
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
+static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
 static void Game_HandleUnitDeath(GameState *game, Unit *unit);
 static bool Game_IsUnitIdleForOrder(const Unit *unit);
 static bool Game_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int width, int height);
@@ -60,6 +62,7 @@ void Game_Init(GameState *game)
         Unit_Init(&game->units[i], &game->map, initial_positions[i][0], initial_positions[i][1]);
         game->units[i].id = i;
         game->units[i].owner_id = (i < 4) ? 0 : 1;
+        game->units[i].ai_state = (game->units[i].owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
     }
 
     game->building_count = 0;
@@ -171,6 +174,7 @@ void Game_Update(GameState *game, float dt)
     }
 
     Game_UpdateResourceJobs(game, dt);
+    Game_UpdateAI(game);
     Game_UpdateCombat(game);
 }
 
@@ -561,6 +565,65 @@ static void Game_UpdateCombat(GameState *game)
             Game_HandleUnitDeath(game, target);
             attacker->task = UNIT_TASK_IDLE;
             attacker->target_unit_id = -1;
+            if (attacker->owner_id != 0)
+            {
+                attacker->ai_state = UNIT_AI_IDLE;
+            }
+        }
+    }
+}
+
+static void Game_UpdateAI(GameState *game)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        if (!unit->active || unit->owner_id == 0)
+        {
+            continue;
+        }
+
+        int target_id = unit->target_unit_id;
+        Unit *target = NULL;
+        if (target_id >= 0 && target_id < game->unit_count)
+        {
+            target = &game->units[target_id];
+            if (!target->active || target->owner_id == unit->owner_id)
+            {
+                target = NULL;
+            }
+        }
+
+        if (!target)
+        {
+            target_id = Game_FindClosestEnemyInRange(game, unit, AI_AGGRO_RANGE_TILES);
+            if (target_id >= 0)
+            {
+                target = &game->units[target_id];
+                unit->target_unit_id = target_id;
+                unit->task = UNIT_TASK_TO_ATTACK;
+            }
+            else
+            {
+                unit->target_unit_id = -1;
+                unit->task = UNIT_TASK_IDLE;
+                unit->ai_state = UNIT_AI_IDLE;
+                continue;
+            }
+        }
+
+        if (Game_IsUnitInAttackRange(unit, target))
+        {
+            unit->ai_state = UNIT_AI_ATTACK;
+            unit->task = UNIT_TASK_TO_ATTACK;
+            continue;
+        }
+
+        unit->ai_state = UNIT_AI_CHASE;
+        unit->task = UNIT_TASK_TO_ATTACK;
+        if (Game_IsUnitIdleForOrder(unit))
+        {
+            Game_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
         }
     }
 }
@@ -583,6 +646,30 @@ static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
     return dist <= attacker->attack_range_tiles;
 }
 
+static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range)
+{
+    int best_index = -1;
+    int best_dist = 1000000;
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *candidate = &game->units[i];
+        if (!candidate->active || candidate->owner_id == seeker->owner_id)
+        {
+            continue;
+        }
+
+        int dist = abs(seeker->tx - candidate->tx) + abs(seeker->ty - candidate->ty);
+        if (dist <= max_range && dist < best_dist)
+        {
+            best_dist = dist;
+            best_index = i;
+        }
+    }
+
+    return best_index;
+}
+
 static void Game_HandleUnitDeath(GameState *game, Unit *unit)
 {
     if (!unit->active)
@@ -595,6 +682,7 @@ static void Game_HandleUnitDeath(GameState *game, Unit *unit)
     unit->moving = false;
     unit->selected = false;
     unit->task = UNIT_TASK_IDLE;
+    unit->ai_state = UNIT_AI_DEAD;
     unit->target_unit_id = -1;
     unit->target_resource_id = -1;
     unit->movement.count = 0;

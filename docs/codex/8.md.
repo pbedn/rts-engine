@@ -1,0 +1,51 @@
+Implemented Phase 8 with a finite-state enemy AI.
+
+  What was added
+
+  1. AI state model
+
+  - Added UnitAIState enum: NONE, IDLE, CHASE, ATTACK, DEAD.
+  - Added ai_state to Unit.
+  - Files: src/core/unit.h, src/core/unit.c.
+
+  2. AI tuning constant
+
+  - Added AI_AGGRO_RANGE_TILES.
+  - File: src/game/constants.h.
+
+  3. Enemy AI update loop
+
+  - Added Game_UpdateAI(...) and integrated it into Game_Update(...).
+  - Enemy units (owner_id != 0) now:
+      - IDLE: search for nearest enemy in aggro range.
+      - CHASE: move toward target when out of range.
+      - ATTACK: stay in attack task while in range.
+      - DEAD: set on death.
+  - Uses existing attack/move pipeline (UNIT_TASK_TO_ATTACK + combat update).
+  - File: src/game/game.c.
+
+  4. Target acquisition helper
+
+  - Added Game_FindClosestEnemyInRange(...).
+  - File: src/game/game.c.
+
+  5. Initialization integration
+
+  - Enemy units start with UNIT_AI_IDLE; player units stay UNIT_AI_NONE.
+  - File: src/game/game.c.
+
+  6. Death integration
+
+  - Dead unit AI state now set to UNIT_AI_DEAD.
+  - File: src/game/game.c.
+
+  7. HUD feedback
+
+  - Added enemy alive counter (Enemies Alive: N).
+  - File: src/render/render.c.
+
+  Build status
+
+  - make -j4 passes; binary builds at build/rts.
+
+  This gives you a working FSM-based AI layer without adding behavior trees, matching Phase 8 scope.

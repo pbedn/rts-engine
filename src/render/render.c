@@ -266,4 +266,17 @@ static void Render_DrawHud(const GameState *game)
         snprintf(carry_text, sizeof(carry_text), "Selected: %d  Carry: %d", selected_count, selected_carry_total);
         DrawText(carry_text, 8, 50, 16, (Color){220, 220, 220, 255});
     }
+
+    int enemies_alive = 0;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (unit->active && unit->owner_id != 0)
+        {
+            enemies_alive++;
+        }
+    }
+    char ai_text[72];
+    snprintf(ai_text, sizeof(ai_text), "Enemies Alive: %d", enemies_alive);
+    DrawText(ai_text, 8, 70, 16, (Color){220, 180, 180, 255});
 }

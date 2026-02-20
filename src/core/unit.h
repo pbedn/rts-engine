@@ -26,6 +26,15 @@ typedef enum
 	UNIT_TASK_TO_ATTACK
 } UnitTask;
 
+typedef enum
+{
+	UNIT_AI_NONE = 0,
+	UNIT_AI_IDLE,
+	UNIT_AI_CHASE,
+	UNIT_AI_ATTACK,
+	UNIT_AI_DEAD
+} UnitAIState;
+
 typedef struct {
 	int id;
 	bool active;
@@ -67,6 +76,7 @@ typedef struct {
 	float attack_cooldown_seconds;
 	float attack_cooldown_remaining;
 	int target_unit_id;
+	UnitAIState ai_state;
 
 } Unit;
 

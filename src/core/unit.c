@@ -53,6 +53,7 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->attack_cooldown_seconds = UNIT_ATTACK_COOLDOWN_SECONDS;
     unit->attack_cooldown_remaining = 0.0f;
     unit->target_unit_id = -1;
+    unit->ai_state = UNIT_AI_NONE;
 }
 
 void Unit_Update(Unit *unit, Map *map, float dt)
