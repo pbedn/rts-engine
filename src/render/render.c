@@ -53,7 +53,13 @@ void Render_Draw(GameState *game)
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *u = &game->units[i];
-        Color unit_color = u->selected ? (Color){255, 210, 90, 255} : PALETTE_UNIT;
+        if (!u->active)
+        {
+            continue;
+        }
+
+        Color base_color = (u->owner_id == 0) ? PALETTE_UNIT : (Color){195, 70, 70, 255};
+        Color unit_color = (u->selected && u->owner_id == 0) ? (Color){255, 210, 90, 255} : base_color;
 
         DrawCircle(
             u->wx + TILE_SIZE / 2,
@@ -62,7 +68,7 @@ void Render_Draw(GameState *game)
             unit_color
         );
 
-        if (u->selected)
+        if (u->selected && u->owner_id == 0)
         {
             DrawCircleLines(
                 u->wx + TILE_SIZE / 2,
@@ -71,6 +77,15 @@ void Render_Draw(GameState *game)
                 (Color){255, 245, 180, 255}
             );
         }
+
+        int hp_bar_width = TILE_SIZE - 8;
+        int hp_x = (int)u->wx + 4;
+        int hp_y = (int)u->wy - 6;
+        float hp_ratio = (u->max_health > 0) ? ((float)u->health / (float)u->max_health) : 0.0f;
+        if (hp_ratio < 0.0f) hp_ratio = 0.0f;
+        if (hp_ratio > 1.0f) hp_ratio = 1.0f;
+        DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
+        DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
     }
 
     if (game->selection_box.active)
@@ -238,7 +253,7 @@ static void Render_DrawHud(const GameState *game)
     for (int i = 0; i < game->unit_count; ++i)
     {
         const Unit *unit = &game->units[i];
-        if (unit->selected)
+        if (unit->active && unit->selected && unit->owner_id == 0)
         {
             selected_count++;
             selected_carry_total += unit->carry_amount;

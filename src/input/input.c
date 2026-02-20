@@ -70,17 +70,34 @@ void Input_Process(GameState *game)
         Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
         int tx = (int)tile.x;
         int ty = (int)tile.y;
+        int unit_id = GameState_FindUnitAt(game, tx, ty);
         int resource_id = GameState_FindResourceAt(game, tx, ty);
+
+        if (unit_id >= 0)
+        {
+            const Unit *target = &game->units[unit_id];
+            if (target->owner_id != 0)
+            {
+                game->input.has_attack_order = true;
+                game->input.attack_target_unit_id = unit_id;
+                game->input.has_gather_order = false;
+                game->input.has_move_order = false;
+                return;
+            }
+        }
 
         if (resource_id >= 0)
         {
             game->input.has_gather_order = true;
             game->input.gather_resource_id = resource_id;
+            game->input.has_attack_order = false;
             game->input.has_move_order = false;
             return;
         }
 
         game->input.has_move_order = true;
+        game->input.has_attack_order = false;
+        game->input.has_gather_order = false;
         game->input.move_tx = tx;
         game->input.move_ty = ty;
     }

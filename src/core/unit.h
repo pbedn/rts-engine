@@ -22,11 +22,14 @@ typedef enum
 	UNIT_TASK_IDLE = 0,
 	UNIT_TASK_TO_RESOURCE,
 	UNIT_TASK_GATHERING,
-	UNIT_TASK_TO_DROPOFF
+	UNIT_TASK_TO_DROPOFF,
+	UNIT_TASK_TO_ATTACK
 } UnitTask;
 
 typedef struct {
 	int id;
+	bool active;
+	int owner_id;
 
 	// Logical position (simulation)
 	int tx;
@@ -55,6 +58,15 @@ typedef struct {
 	float gather_timer;
 	int carry_amount;
 	int carry_capacity;
+
+	// Combat state
+	int health;
+	int max_health;
+	int attack_damage;
+	int attack_range_tiles;
+	float attack_cooldown_seconds;
+	float attack_cooldown_remaining;
+	int target_unit_id;
 
 } Unit;
 

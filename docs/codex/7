@@ -1,0 +1,47 @@
+What’s implemented
+
+  1. Combat stats/state on units
+
+  - Added ownership, health, attack damage/range/cooldown, attack target, active/dead flag.
+  - Files: src/core/unit.h, src/core/unit.c, src/game/constants.h.
+
+  2. Attack command flow
+
+  - Right-clicking an enemy unit issues an attack order for selected player units.
+  - Files: src/input/input.c, src/core/gamestate.h, src/core/gamestate.c.
+
+  3. Combat simulation
+
+  - Units in UNIT_TASK_TO_ATTACK move into range, attack on cooldown, and stop when target dies/invalid.
+  - Death handling clears map occupancy and deactivates unit.
+  - Files: src/game/game.c.
+
+  4. Ownership-aware selection
+
+  - Selection now only selects active player units (owner_id == 0).
+  - Files: src/game/game.c.
+
+  5. Rendering updates
+
+  - Enemy units render in red.
+  - Health bars render above active units.
+  - Dead units are not rendered.
+  - Files: src/render/render.c.
+
+  6. Initial combat setup
+
+  - Added a few enemy units at start so combat is immediately testable.
+  - File: src/game/game.c.
+
+  Build status
+
+  - make -j4 passes and produces build/rts.
+
+  Controls
+
+  - LMB: select player units.
+  - RMB on enemy unit: attack order.
+  - RMB on resource: gather order.
+  - RMB on ground: move order.
+  - B: build mode.
+  - F1: path debug.

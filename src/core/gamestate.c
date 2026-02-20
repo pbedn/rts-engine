@@ -75,3 +75,22 @@ int GameState_FindResourceAt(const GameState *game, int tx, int ty)
 
     return -1;
 }
+
+int GameState_FindUnitAt(const GameState *game, int tx, int ty)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (!unit->active)
+        {
+            continue;
+        }
+
+        if (unit->tx == tx && unit->ty == ty)
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}

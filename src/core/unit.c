@@ -18,6 +18,8 @@ static bool Unit_StartNextStep(Unit *unit);
 
 void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 {
+    unit->active = true;
+    unit->owner_id = 0;
     unit->tx = tx;
     unit->ty = ty;
 
@@ -43,10 +45,28 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->gather_timer = 0.0f;
     unit->carry_amount = 0;
     unit->carry_capacity = UNIT_CARRY_CAPACITY;
+
+    unit->health = UNIT_MAX_HEALTH;
+    unit->max_health = UNIT_MAX_HEALTH;
+    unit->attack_damage = UNIT_ATTACK_DAMAGE;
+    unit->attack_range_tiles = UNIT_ATTACK_RANGE_TILES;
+    unit->attack_cooldown_seconds = UNIT_ATTACK_COOLDOWN_SECONDS;
+    unit->attack_cooldown_remaining = 0.0f;
+    unit->target_unit_id = -1;
 }
 
 void Unit_Update(Unit *unit, Map *map, float dt)
 {
+    if (!unit->active)
+        return;
+
+    if (unit->attack_cooldown_remaining > 0.0f)
+    {
+        unit->attack_cooldown_remaining -= dt;
+        if (unit->attack_cooldown_remaining < 0.0f)
+            unit->attack_cooldown_remaining = 0.0f;
+    }
+
     if (!unit->moving)
         Unit_StartNextStep(unit);
 

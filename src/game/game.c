@@ -10,7 +10,12 @@ static void Game_ApplySelection(GameState *game);
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static void Game_HandleBuildRequest(GameState *game);
 static void Game_HandleGatherOrder(GameState *game);
+static void Game_HandleAttackOrder(GameState *game);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
+static void Game_UpdateCombat(GameState *game);
+static bool Game_IsUnitAdjacentToUnit(const Unit *a, const Unit *b);
+static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
+static void Game_HandleUnitDeath(GameState *game, Unit *unit);
 static bool Game_IsUnitIdleForOrder(const Unit *unit);
 static bool Game_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int width, int height);
 static bool Game_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
@@ -36,7 +41,10 @@ void Game_Init(GameState *game)
         {5, 5},
         {7, 5},
         {5, 7},
-        {7, 7}
+        {7, 7},
+        {14, 5},
+        {14, 7},
+        {16, 6}
     };
     static const int initial_resources[][3] = {
         {12, 4, 180},
@@ -51,6 +59,7 @@ void Game_Init(GameState *game)
     {
         Unit_Init(&game->units[i], &game->map, initial_positions[i][0], initial_positions[i][1]);
         game->units[i].id = i;
+        game->units[i].owner_id = (i < 4) ? 0 : 1;
     }
 
     game->building_count = 0;
@@ -123,6 +132,12 @@ void Game_Update(GameState *game, float dt)
         game->input.has_gather_order = false;
     }
 
+    if (game->input.has_attack_order)
+    {
+        Game_HandleAttackOrder(game);
+        game->input.has_attack_order = false;
+    }
+
     if (game->input.has_move_order)
     {
         if (GameState_CanIssueMove(game, game->input.move_tx, game->input.move_ty))
@@ -130,10 +145,12 @@ void Game_Update(GameState *game, float dt)
             for (int i = 0; i < game->unit_count; ++i)
             {
                 Unit *unit = &game->units[i];
-                if (!unit->selected)
+                if (!unit->active || !unit->selected || unit->owner_id != 0)
                     continue;
 
                 Game_CancelUnitResourceJob(unit);
+                unit->task = UNIT_TASK_IDLE;
+                unit->target_unit_id = -1;
 
                 Command_MoveUnit(
                     unit,
@@ -154,6 +171,7 @@ void Game_Update(GameState *game, float dt)
     }
 
     Game_UpdateResourceJobs(game, dt);
+    Game_UpdateCombat(game);
 }
 
 void Game_Render(GameState *game)
@@ -185,7 +203,9 @@ static void Game_ApplySelection(GameState *game)
         for (int i = 0; i < game->unit_count; ++i)
         {
             Unit *unit = &game->units[i];
-            unit->selected = (unit->tx == click_tx && unit->ty == click_ty);
+            unit->selected = unit->active &&
+                             unit->owner_id == 0 &&
+                             (unit->tx == click_tx && unit->ty == click_ty);
             any_selected = any_selected || unit->selected;
         }
 
@@ -204,7 +224,9 @@ static void Game_ApplySelection(GameState *game)
         Unit *unit = &game->units[i];
         int center_x = (int)(unit->wx + TILE_SIZE / 2);
         int center_y = (int)(unit->wy + TILE_SIZE / 2);
-        unit->selected = Game_PointInsideRect(center_x, center_y, rx, ry, rw, rh);
+        unit->selected = unit->active &&
+                         unit->owner_id == 0 &&
+                         Game_PointInsideRect(center_x, center_y, rx, ry, rw, rh);
     }
 }
 
@@ -265,7 +287,7 @@ static void Game_HandleGatherOrder(GameState *game)
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *unit = &game->units[i];
-        if (!unit->selected)
+        if (!unit->active || !unit->selected || unit->owner_id != 0)
         {
             continue;
         }
@@ -273,6 +295,7 @@ static void Game_HandleGatherOrder(GameState *game)
         unit->target_resource_id = resource_id;
         unit->task = UNIT_TASK_TO_RESOURCE;
         unit->gather_timer = 0.0f;
+        unit->target_unit_id = -1;
 
         if (Game_IsUnitIdleForOrder(unit))
         {
@@ -288,13 +311,46 @@ static void Game_HandleGatherOrder(GameState *game)
     }
 }
 
+static void Game_HandleAttackOrder(GameState *game)
+{
+    int target_id = game->input.attack_target_unit_id;
+    if (target_id < 0 || target_id >= game->unit_count)
+    {
+        return;
+    }
+
+    Unit *target = &game->units[target_id];
+    if (!target->active || target->owner_id == 0)
+    {
+        return;
+    }
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        if (!unit->active || !unit->selected || unit->owner_id != 0)
+        {
+            continue;
+        }
+
+        Game_CancelUnitResourceJob(unit);
+        unit->task = UNIT_TASK_TO_ATTACK;
+        unit->target_unit_id = target_id;
+
+        if (Game_IsUnitIdleForOrder(unit) && !Game_IsUnitInAttackRange(unit, target))
+        {
+            Game_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
+        }
+    }
+}
+
 static void Game_UpdateResourceJobs(GameState *game, float dt)
 {
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *unit = &game->units[i];
 
-        if (unit->task == UNIT_TASK_IDLE)
+        if (!unit->active || unit->task == UNIT_TASK_IDLE || unit->task == UNIT_TASK_TO_ATTACK)
         {
             continue;
         }
@@ -451,10 +507,98 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
                 break;
             }
             case UNIT_TASK_IDLE:
+            case UNIT_TASK_TO_ATTACK:
             default:
                 break;
         }
     }
+}
+
+static void Game_UpdateCombat(GameState *game)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *attacker = &game->units[i];
+        if (!attacker->active || attacker->task != UNIT_TASK_TO_ATTACK)
+        {
+            continue;
+        }
+
+        int target_id = attacker->target_unit_id;
+        if (target_id < 0 || target_id >= game->unit_count)
+        {
+            attacker->task = UNIT_TASK_IDLE;
+            attacker->target_unit_id = -1;
+            continue;
+        }
+
+        Unit *target = &game->units[target_id];
+        if (!target->active || target->owner_id == attacker->owner_id)
+        {
+            attacker->task = UNIT_TASK_IDLE;
+            attacker->target_unit_id = -1;
+            continue;
+        }
+
+        if (!Game_IsUnitInAttackRange(attacker, target))
+        {
+            if (Game_IsUnitIdleForOrder(attacker))
+            {
+                Game_IssueMoveAdjacentToRect(game, attacker, target->tx, target->ty, 1, 1);
+            }
+            continue;
+        }
+
+        if (attacker->attack_cooldown_remaining > 0.0f)
+        {
+            continue;
+        }
+
+        target->health -= attacker->attack_damage;
+        attacker->attack_cooldown_remaining = attacker->attack_cooldown_seconds;
+        if (target->health <= 0)
+        {
+            Game_HandleUnitDeath(game, target);
+            attacker->task = UNIT_TASK_IDLE;
+            attacker->target_unit_id = -1;
+        }
+    }
+}
+
+static bool Game_IsUnitAdjacentToUnit(const Unit *a, const Unit *b)
+{
+    return a->tx >= b->tx - 1 && a->tx <= b->tx + 1 &&
+           a->ty >= b->ty - 1 && a->ty <= b->ty + 1 &&
+           !(a->tx == b->tx && a->ty == b->ty);
+}
+
+static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
+{
+    if (attacker->attack_range_tiles <= 1)
+    {
+        return Game_IsUnitAdjacentToUnit(attacker, target);
+    }
+
+    int dist = abs(attacker->tx - target->tx) + abs(attacker->ty - target->ty);
+    return dist <= attacker->attack_range_tiles;
+}
+
+static void Game_HandleUnitDeath(GameState *game, Unit *unit)
+{
+    if (!unit->active)
+    {
+        return;
+    }
+
+    Map_SetOccupied(&game->map, unit->tx, unit->ty, false);
+    unit->active = false;
+    unit->moving = false;
+    unit->selected = false;
+    unit->task = UNIT_TASK_IDLE;
+    unit->target_unit_id = -1;
+    unit->target_resource_id = -1;
+    unit->movement.count = 0;
+    unit->movement.current_index = 0;
 }
 
 static bool Game_IsUnitIdleForOrder(const Unit *unit)

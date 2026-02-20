@@ -25,6 +25,9 @@ typedef struct {
 
 	bool has_gather_order;
 	int gather_resource_id;
+
+	bool has_attack_order;
+	int attack_target_unit_id;
 } PendingInput;
 
 typedef struct {
@@ -66,5 +69,6 @@ bool GameState_CanPlaceBuilding(
 	int height
 );
 int GameState_FindResourceAt(const GameState *game, int tx, int ty);
+int GameState_FindUnitAt(const GameState *game, int tx, int ty);
 
 #endif
