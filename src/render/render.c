@@ -34,8 +34,22 @@ void Render_Draw(GameState *game)
     int screen_height = GetScreenHeight();
 
     DrawRectangle(0, 0, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
-    DrawRectangle(map_pixel_width, 0, screen_width - map_pixel_width, screen_height, (Color){16, 21, 27, 245});
-    DrawLine(map_pixel_width, 0, map_pixel_width, screen_height, (Color){70, 90, 110, 220});
+    DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
+    DrawRectangle(
+        0,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        screen_width,
+        HUD_BOTTOM_PANEL_HEIGHT,
+        (Color){16, 21, 27, 235}
+    );
+    DrawLine(0, HUD_TOP_PANEL_HEIGHT, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){70, 90, 110, 220});
+    DrawLine(
+        0,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        screen_width,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        (Color){70, 90, 110, 220}
+    );
 
     // Draw tile grid
     for (int y = 0; y < MAP_HEIGHT; y++)
@@ -325,22 +339,12 @@ static void Render_DrawBuildPreview(const GameState *game)
 
 static void Render_DrawHud(const GameState *game)
 {
-    const int panel_x = MAP_WIDTH * TILE_SIZE;
-    const int panel_w = GetScreenWidth() - panel_x;
-    if (panel_w <= 0)
-    {
-        return;
-    }
+    const int screen_width = GetScreenWidth();
+    const int screen_height = GetScreenHeight();
+    const int top_y = 10;
+    const int bottom_y = screen_height - HUD_BOTTOM_PANEL_HEIGHT;
 
-    const int x = panel_x + 12;
-    const int w = panel_w - 24;
-    int y = 12;
-
-    DrawText("Command Panel", x, y, 24, (Color){210, 225, 240, 255});
-    y += 34;
-    DrawLine(x, y, x + w, y, (Color){65, 95, 120, 220});
-    y += 10;
-
+    // Top status strip.
     char stockpile_text[128];
     snprintf(
         stockpile_text,
@@ -353,15 +357,35 @@ static void Render_DrawHud(const GameState *game)
         game->players[0].population_used,
         game->players[0].population_cap
     );
-    DrawText(stockpile_text, x, y, 18, (Color){230, 230, 230, 255});
-    y += 26;
+    DrawText(stockpile_text, 12, top_y + 4, 24, (Color){230, 230, 230, 255});
+
+    int enemies_alive = 0;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (unit->active && unit->owner_id != 0)
+        {
+            enemies_alive++;
+        }
+    }
+    char ai_text[72];
+    snprintf(ai_text, sizeof(ai_text), "Enemies: %d", enemies_alive);
+    DrawText(ai_text, screen_width - 220, top_y + 8, 20, (Color){220, 180, 180, 255});
+
+    // Bottom command strip.
+    const int mini_x = 12;
+    const int mini_y = bottom_y + 12;
+    const int mini_w = 260;
+    const int info_x = mini_x + mini_w + 14;
+    const int info_w = screen_width - info_x - 12;
+    int y = bottom_y + 14;
 
     if (game->build_mode_enabled)
     {
         const BuildingBlueprint *bp = Building_GetBlueprint(game->selected_build_type);
         if (bp)
         {
-            char build_text[180];
+            char build_text[220];
             snprintf(
                 build_text,
                 sizeof(build_text),
@@ -373,100 +397,10 @@ static void Render_DrawHud(const GameState *game)
                 bp->cost.gold,
                 bp->build_time_seconds
             );
-            DrawText(build_text, x, y, 16, (Color){255, 220, 140, 255});
+            DrawText(build_text, info_x, y, 18, (Color){255, 220, 140, 255});
             y += 20;
-            DrawText("RMB in build mode: cancel own construction site", x, y, 14, (Color){255, 210, 150, 230});
+            DrawText("RMB in build mode: cancel own construction site", info_x, y, 16, (Color){255, 210, 150, 230});
             y += 22;
-        }
-        else
-        {
-            DrawText("Build Mode (B)", x, y, 16, (Color){255, 220, 140, 255});
-            y += 22;
-        }
-    }
-
-    if (game->selected_building_id >= 0 && game->selected_building_id < game->building_count)
-    {
-        const Building *b = &game->buildings[game->selected_building_id];
-        if (b->active)
-        {
-            char selected_building_text[180];
-            snprintf(
-                selected_building_text,
-                sizeof(selected_building_text),
-                "Building #%d Type:%d %s Queue:%d",
-                b->id,
-                (int)b->type,
-                b->under_construction ? "Constructing" : "Completed",
-                b->training_queue_count
-            );
-            DrawText(selected_building_text, x, y, 16, (Color){210, 225, 245, 255});
-            y += 20;
-
-            if (b->training_queue_count > 0)
-            {
-                UnitType active_type = b->training_queue[0];
-                const UnitTemplate *active_template = Unit_GetTemplate(active_type);
-                float train_time_seconds = active_template ? active_template->train_time_seconds : 1.0f;
-                float ratio = b->training_progress_seconds / train_time_seconds;
-                if (ratio < 0.0f) ratio = 0.0f;
-                if (ratio > 1.0f) ratio = 1.0f;
-                DrawText("Train Queue Progress", x, y, 14, (Color){210, 225, 245, 255});
-                y += 16;
-                DrawRectangle(x, y, w, 10, (Color){35, 45, 60, 220});
-                DrawRectangle(x, y, (int)(w * ratio), 10, (Color){100, 190, 255, 230});
-                y += 16;
-
-                char queue_text[180];
-                snprintf(
-                    queue_text,
-                    sizeof(queue_text),
-                    "Active: %s  Pending:%d",
-                    Unit_TypeName(active_type),
-                    b->training_queue_count - 1
-                );
-                DrawText(queue_text, x, y, 14, (Color){190, 220, 255, 240});
-                y += 20;
-            }
-
-            if (b->type == BUILDING_TYPE_TOWN_CENTER && !b->under_construction)
-            {
-                const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
-                ResourceStockpile cost = villager ? villager->train_cost : (ResourceStockpile){0};
-                int population_cost = villager ? villager->population_cost : 1;
-                float train_time_seconds = villager ? villager->train_time_seconds : 0.0f;
-
-                bool can_train = GameState_CanSpawnUnitForPlayer(game, b->owner_id, population_cost) &&
-                                 GameState_CanAfford(game, b->owner_id, &cost) &&
-                                 b->training_queue_count < BUILDING_TRAIN_QUEUE_MAX &&
-                                 game->unit_count < MAX_UNITS;
-                const char *reason = "Ready";
-                if (game->unit_count >= MAX_UNITS)
-                    reason = "Disabled: Unit cap reached";
-                else if (b->training_queue_count >= BUILDING_TRAIN_QUEUE_MAX)
-                    reason = "Disabled: Queue full";
-                else if (!GameState_CanSpawnUnitForPlayer(game, b->owner_id, population_cost))
-                    reason = "Disabled: Pop cap reached";
-                else if (!GameState_CanAfford(game, b->owner_id, &cost))
-                    reason = "Disabled: Not enough resources";
-                char train_text[180];
-                snprintf(
-                    train_text,
-                    sizeof(train_text),
-                    "Q Train %s (F:%d W:%d S:%d G:%d, %.1fs): %s",
-                    Unit_TypeName(UNIT_TYPE_VILLAGER),
-                    cost.food,
-                    cost.wood,
-                    cost.stone,
-                    cost.gold,
-                    train_time_seconds,
-                    can_train ? "Ready" : reason
-                );
-                DrawText(train_text, x, y, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
-                y += 18;
-                DrawText("RMB sets rally point", x, y, 14, (Color){150, 210, 255, 240});
-                y += 22;
-            }
         }
     }
 
@@ -495,76 +429,111 @@ static void Render_DrawHud(const GameState *game)
         }
     }
 
-    if (selected_count > 0)
+    if (game->selected_building_id >= 0 && game->selected_building_id < game->building_count)
     {
-        char carry_text[128];
-        snprintf(
-            carry_text,
-            sizeof(carry_text),
-            "Selected: %d Carry:%d (F:%d W:%d S:%d G:%d)",
-            selected_count,
-            selected_carry_total,
-            selected_food,
-            selected_wood,
-            selected_stone,
-            selected_gold
-        );
-        DrawText(carry_text, x, y, 16, (Color){220, 220, 220, 255});
-        y += 20;
-
-        int selected_moving = 0;
-        int selected_gathering = 0;
-        int selected_attacking = 0;
-        for (int i = 0; i < game->unit_count; ++i)
+        const Building *b = &game->buildings[game->selected_building_id];
+        if (b->active)
         {
-            const Unit *unit = &game->units[i];
-            if (!(unit->active && unit->selected && unit->owner_id == 0))
-                continue;
+            char selected_building_text[220];
+            snprintf(
+                selected_building_text,
+                sizeof(selected_building_text),
+                "Building #%d Type:%d %s Queue:%d",
+                b->id,
+                (int)b->type,
+                b->under_construction ? "Constructing" : "Completed",
+                b->training_queue_count
+            );
+            DrawText(selected_building_text, info_x, y, 18, (Color){210, 225, 245, 255});
+            y += 20;
 
-            if (unit->task == UNIT_TASK_TO_ATTACK)
-                selected_attacking++;
-            else if (unit->task == UNIT_TASK_GATHERING || unit->task == UNIT_TASK_TO_RESOURCE || unit->task == UNIT_TASK_TO_DROPOFF)
-                selected_gathering++;
-            else if (unit->moving)
-                selected_moving++;
+            if (b->training_queue_count > 0)
+            {
+                UnitType active_type = b->training_queue[0];
+                const UnitTemplate *active_template = Unit_GetTemplate(active_type);
+                float train_time_seconds = active_template ? active_template->train_time_seconds : 1.0f;
+                float ratio = b->training_progress_seconds / train_time_seconds;
+                if (ratio < 0.0f) ratio = 0.0f;
+                if (ratio > 1.0f) ratio = 1.0f;
+                DrawRectangle(info_x, y, info_w, 10, (Color){35, 45, 60, 220});
+                DrawRectangle(info_x, y, (int)(info_w * ratio), 10, (Color){100, 190, 255, 230});
+                y += 14;
+
+                char queue_text[180];
+                snprintf(
+                    queue_text,
+                    sizeof(queue_text),
+                    "Active: %s  Pending:%d",
+                    Unit_TypeName(active_type),
+                    b->training_queue_count - 1
+                );
+                DrawText(queue_text, info_x, y, 16, (Color){190, 220, 255, 240});
+                y += 20;
+            }
+
+            if (b->type == BUILDING_TYPE_TOWN_CENTER && !b->under_construction)
+            {
+                const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+                ResourceStockpile cost = villager ? villager->train_cost : (ResourceStockpile){0};
+                int population_cost = villager ? villager->population_cost : 1;
+                float train_time_seconds = villager ? villager->train_time_seconds : 0.0f;
+
+                bool can_train = GameState_CanSpawnUnitForPlayer(game, b->owner_id, population_cost) &&
+                                 GameState_CanAfford(game, b->owner_id, &cost) &&
+                                 b->training_queue_count < BUILDING_TRAIN_QUEUE_MAX &&
+                                 game->unit_count < MAX_UNITS;
+                const char *reason = "Ready";
+                if (game->unit_count >= MAX_UNITS)
+                    reason = "Disabled: Unit cap reached";
+                else if (b->training_queue_count >= BUILDING_TRAIN_QUEUE_MAX)
+                    reason = "Disabled: Queue full";
+                else if (!GameState_CanSpawnUnitForPlayer(game, b->owner_id, population_cost))
+                    reason = "Disabled: Pop cap reached";
+                else if (!GameState_CanAfford(game, b->owner_id, &cost))
+                    reason = "Disabled: Not enough resources";
+
+                char train_text[220];
+                snprintf(
+                    train_text,
+                    sizeof(train_text),
+                    "Q Train %s (F:%d W:%d S:%d G:%d, %.1fs): %s",
+                    Unit_TypeName(UNIT_TYPE_VILLAGER),
+                    cost.food,
+                    cost.wood,
+                    cost.stone,
+                    cost.gold,
+                    train_time_seconds,
+                    can_train ? "Ready" : reason
+                );
+                DrawText(train_text, info_x, y, 16, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
+                y += 20;
+                DrawText("RMB sets rally point", info_x, y, 16, (Color){150, 210, 255, 240});
+                y += 20;
+            }
         }
-
-        char state_text[120];
-        snprintf(
-            state_text,
-            sizeof(state_text),
-            "Selected states M:%d G:%d A:%d",
-            selected_moving,
-            selected_gathering,
-            selected_attacking
-        );
-        DrawText(state_text, x, y, 16, (Color){220, 220, 220, 255});
-        y += 22;
     }
 
-    int enemies_alive = 0;
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        const Unit *unit = &game->units[i];
-        if (unit->active && unit->owner_id != 0)
-        {
-            enemies_alive++;
-        }
-    }
-    char ai_text[72];
-    snprintf(ai_text, sizeof(ai_text), "Enemies Alive: %d", enemies_alive);
-    DrawText(ai_text, x, y, 16, (Color){220, 180, 180, 255});
-    y += 22;
+    char carry_text[220];
+    snprintf(
+        carry_text,
+        sizeof(carry_text),
+        "Selected: %d  Carry:%d (F:%d W:%d S:%d G:%d)",
+        selected_count,
+        selected_carry_total,
+        selected_food,
+        selected_wood,
+        selected_stone,
+        selected_gold
+    );
+    DrawText(carry_text, info_x, bottom_y + HUD_BOTTOM_PANEL_HEIGHT - 42, 16, (Color){220, 220, 220, 255});
 
     if (game->players[0].defeated)
     {
-        DrawText("Alert: Player 0 Defeated", x, y, 16, (Color){255, 120, 120, 255});
-        y += 22;
+        DrawText("Alert: Player 0 Defeated", 520, top_y + 8, 20, (Color){255, 120, 120, 255});
     }
     else if (game->player_count > 1 && game->players[1].defeated)
     {
-        DrawText("Alert: Enemy Defeated", x, y, 16, (Color){120, 255, 150, 255});
-        y += 22;
+        DrawText("Alert: Enemy Defeated", 520, top_y + 8, 20, (Color){120, 255, 150, 255});
     }
 
     if (game->debug_show_tuning)
@@ -583,10 +552,10 @@ static void Render_DrawHud(const GameState *game)
             gather_rate,
             game->economy.unit_carry_capacity
         );
-        DrawText(tuning_line1, x, y, 16, (Color){170, 220, 255, 255});
-        y += 20;
-        DrawText("1-4 type  -/+ gather  [/] carry  F3 toggle", x, y, 14, (Color){170, 220, 255, 230});
+        DrawText(tuning_line1, 12, bottom_y - 28, 16, (Color){170, 220, 255, 255});
     }
+
+    DrawText("Minimap", mini_x + 6, mini_y - 2, 14, (Color){190, 210, 230, 230});
 }
 
 static Color Render_ColorForResourceType(ResourceType type)
@@ -666,17 +635,12 @@ static void Render_DrawCommandFeedback(const GameState *game)
 
 static void Render_DrawMinimap(const GameState *game)
 {
-    const int panel_x = MAP_WIDTH * TILE_SIZE;
-    const int panel_w = GetScreenWidth() - panel_x;
-    if (panel_w <= 0)
-    {
-        return;
-    }
-
-    const int mini_w = panel_w - 24;
-    const int mini_h = 220;
-    const int mini_x = panel_x + 12;
-    const int mini_y = GetScreenHeight() - mini_h - 12;
+    const int screen_height = GetScreenHeight();
+    const int bottom_y = screen_height - HUD_BOTTOM_PANEL_HEIGHT;
+    const int mini_w = 260;
+    const int mini_h = HUD_BOTTOM_PANEL_HEIGHT - 24;
+    const int mini_x = 12;
+    const int mini_y = bottom_y + 12;
     const float sx = (float)mini_w / (float)(MAP_WIDTH * TILE_SIZE);
     const float sy = (float)mini_h / (float)(MAP_HEIGHT * TILE_SIZE);
 

@@ -1,6 +1,7 @@
 #include "raylib.h"
 #include "input.h"
 #include "../game/balance.h"
+#include "../game/constants.h"
 #include "../core/gamestate.h"
 #include "../core/coords.h"
 
@@ -42,38 +43,52 @@ void Input_Process(GameState *game)
     if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
     {
         Vector2 mouse = GetMousePosition();
-        Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
-        int tx = (int)tile.x;
-        int ty = (int)tile.y;
-        int building_id = GameState_FindBuildingAt(game, tx, ty, 0, true);
-        if (building_id >= 0)
+        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
+                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        if (!mouse_over_hud)
         {
-            game->input.has_cancel_build_request = true;
-            game->input.cancel_building_id = building_id;
-            return;
+            Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+            int tx = (int)tile.x;
+            int ty = (int)tile.y;
+            int building_id = GameState_FindBuildingAt(game, tx, ty, 0, true);
+            if (building_id >= 0)
+            {
+                game->input.has_cancel_build_request = true;
+                game->input.cancel_building_id = building_id;
+                return;
+            }
         }
     }
 
     if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
     {
         Vector2 mouse = GetMousePosition();
-        Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
-        game->input.has_build_request = true;
-        game->input.build_tx = (int)tile.x;
-        game->input.build_ty = (int)tile.y;
-        game->input.build_type = game->selected_build_type;
-        return;
+        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
+                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        if (!mouse_over_hud)
+        {
+            Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+            game->input.has_build_request = true;
+            game->input.build_tx = (int)tile.x;
+            game->input.build_ty = (int)tile.y;
+            game->input.build_type = game->selected_build_type;
+            return;
+        }
     }
 
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
     {
         Vector2 mouse = GetMousePosition();
-
-        game->selection_box.active = true;
-        game->selection_box.start_x = (int)mouse.x;
-        game->selection_box.start_y = (int)mouse.y;
-        game->selection_box.end_x = (int)mouse.x;
-        game->selection_box.end_y = (int)mouse.y;
+        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
+                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        if (!mouse_over_hud)
+        {
+            game->selection_box.active = true;
+            game->selection_box.start_x = (int)mouse.x;
+            game->selection_box.start_y = (int)mouse.y;
+            game->selection_box.end_x = (int)mouse.x;
+            game->selection_box.end_y = (int)mouse.y;
+        }
     }
 
     if (game->selection_box.active && IsMouseButtonDown(MOUSE_LEFT_BUTTON))
@@ -101,6 +116,12 @@ void Input_Process(GameState *game)
     if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
     {
         Vector2 mouse = GetMousePosition();
+        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
+                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        if (mouse_over_hud)
+        {
+            return;
+        }
         Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
         int tx = (int)tile.x;
         int ty = (int)tile.y;
