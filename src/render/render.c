@@ -11,6 +11,7 @@
 #include "palette.h"
 #include "render.h"
 #include "../game/constants.h"
+#include "../game/ui_blocks.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../core/coords.h"
@@ -26,8 +27,6 @@ static void Render_DrawMenuScene(const GameState *game);
 static void Render_DrawTechScene(const GameState *game);
 static void Render_DrawOptionsScene(const GameState *game);
 static void Render_DrawGameOverScene(const GameState *game);
-static void Render_DrawBevelPanel(Rectangle rect, Color fill, Color light, Color dark);
-static void Render_DrawBevelButton(Rectangle rect, const char *label, bool active, bool disabled, bool hovered);
 static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
 static void Render_DrawCommandFeedback(const GameState *game);
@@ -417,7 +416,8 @@ static void Render_DrawHud(const GameState *game)
     const int top_y = 10;
     const int bottom_y = UiLayout_GetBottomPanelY();
     const Rectangle minimap = UiLayout_GetMinimapRect();
-    const Rectangle command_panel = UiLayout_GetCommandPanelRect();
+    const Rectangle info_panel = UiLayout_GetInfoPanelRect();
+    const Rectangle actions_panel = UiLayout_GetCommandPanelRect();
     const Vector2 raw_mouse = GetMousePosition();
     const Vector2 mouse = UiScale_ScreenToVirtual(raw_mouse);
     const bool mouse_in_view = UiScale_IsInViewport(raw_mouse);
@@ -435,7 +435,7 @@ static void Render_DrawHud(const GameState *game)
         game->players[0].population_used,
         game->players[0].population_cap
     );
-    Render_DrawBevelPanel((Rectangle){10.0f, 8.0f, 640.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
+    UiBlocks_DrawPanel((Rectangle){10.0f, 8.0f, 640.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
     DrawText(stockpile_text, 20, top_y + 4, 22, (Color){242, 225, 186, 255});
     Render_DrawSceneSwitchButton(game);
 
@@ -450,18 +450,19 @@ static void Render_DrawHud(const GameState *game)
     }
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies: %d", enemies_alive);
-    Render_DrawBevelPanel((Rectangle){(float)(screen_width - 230), 8.0f, 220.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
+    UiBlocks_DrawPanel((Rectangle){(float)(screen_width - 230), 8.0f, 220.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
     DrawText(ai_text, screen_width - 220, top_y + 10, 18, (Color){235, 190, 170, 255});
 
-    Render_DrawBevelPanel(minimap, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
-    Render_DrawBevelPanel(command_panel, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
+    UiBlocks_DrawPanel(minimap, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
+    UiBlocks_DrawPanel(info_panel, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
+    UiBlocks_DrawPanel(actions_panel, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
 
     // Bottom command strip.
     const int mini_x = (int)minimap.x;
     const int mini_y = (int)minimap.y;
-    const int info_x = (int)(minimap.x + minimap.width + 14.0f);
-    const int info_w = screen_width - info_x - 12;
-    int y = bottom_y + 18;
+    const int info_x = (int)info_panel.x + 10;
+    const int info_w = (int)info_panel.width - 20;
+    int y = (int)info_panel.y + 10;
 
     if (game->build_mode_enabled)
     {
@@ -612,7 +613,7 @@ static void Render_DrawHud(const GameState *game)
         selected_stone,
         selected_gold
     );
-    DrawText(carry_text, info_x, bottom_y + HUD_BOTTOM_PANEL_HEIGHT - 38, 14, (Color){220, 220, 220, 255});
+    DrawText(carry_text, info_x, (int)(info_panel.y + info_panel.height) - 24, 14, (Color){220, 220, 220, 255});
 
     if (game->players[0].defeated)
     {
@@ -651,14 +652,15 @@ static void Render_DrawHud(const GameState *game)
         bool hovered = mouse_in_view && CheckCollisionPointRec(mouse, button);
         bool active = false;
         bool disabled = false;
-        const char *label = "";
-        if (i == 0) { label = "Build [B]"; active = game->build_mode_enabled; }
-        if (i == 1) { label = "Train [Q]"; disabled = !can_train_button; }
-        if (i == 2) { label = "Tech [T]"; }
-        if (i == 3) { label = "House [1]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_HOUSE; disabled = !game->build_mode_enabled; }
-        if (i == 4) { label = "Storage [2]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_STORAGE_PIT; disabled = !game->build_mode_enabled; }
-        if (i == 5) { label = "Cancel"; disabled = !game->build_mode_enabled; }
-        Render_DrawBevelButton(button, label, active, disabled, hovered);
+        const char *title = "";
+        const char *hotkey = "";
+        if (i == 0) { title = "Build"; hotkey = "[B]"; active = game->build_mode_enabled; }
+        if (i == 1) { title = "Train"; hotkey = "[Q]"; disabled = !can_train_button; }
+        if (i == 2) { title = "Tech"; hotkey = "[T]"; }
+        if (i == 3) { title = "House"; hotkey = "[1]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_HOUSE; disabled = !game->build_mode_enabled; }
+        if (i == 4) { title = "Storage"; hotkey = "[2]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_STORAGE_PIT; disabled = !game->build_mode_enabled; }
+        if (i == 5) { title = "Cancel"; hotkey = ""; disabled = !game->build_mode_enabled; }
+        UiBlocks_DrawButton(button, title, hotkey, active, disabled, hovered);
     }
 }
 
@@ -668,9 +670,10 @@ static void Render_DrawSceneSwitchButton(const GameState *game)
     Vector2 raw_mouse = GetMousePosition();
     bool hovered = UiScale_IsInViewport(raw_mouse) &&
                    CheckCollisionPointRec(UiScale_ScreenToVirtual(raw_mouse), button);
-    Render_DrawBevelButton(
+    UiBlocks_DrawButton(
         button,
-        (game->active_scene == SCENE_MATCH) ? "Tech Tree [T]" : "Back To Match [T]",
+        (game->active_scene == SCENE_MATCH) ? "Tech Tree" : "Match",
+        "[T]",
         false,
         false,
         hovered
@@ -696,7 +699,7 @@ static void Render_DrawTechScene(const GameState *game)
     DrawText("Placeholder scene foundation (A4.2).", 20, 86, 24, (Color){200, 205, 220, 255});
     DrawText("Use [T] or top button to return to match.", 20, 122, 20, (Color){170, 195, 220, 255});
 
-    Render_DrawBevelPanel(window.frame, (Color){34, 38, 48, 240}, (Color){95, 120, 150, 220}, (Color){18, 22, 30, 230});
+    UiBlocks_DrawPanel(window.frame, (Color){34, 38, 48, 240}, (Color){95, 120, 150, 220}, (Color){18, 22, 30, 230});
     DrawLine((int)window.frame.x + 1, (int)window.header.y + (int)window.header.height, (int)(window.frame.x + window.frame.width) - 2, (int)window.header.y + (int)window.header.height, (Color){95, 120, 150, 220});
     DrawText("TECH TREE", (int)window.header.x + 20, (int)window.header.y + 18, 24, (Color){210, 220, 235, 255});
     DrawText("Tech tree nodes will be rendered here in A5.", (int)window.body.x + 30, (int)window.body.y + 24, 24, (Color){190, 210, 230, 255});
@@ -730,8 +733,7 @@ static void Render_DrawMenuScene(const GameState *game)
     DrawText("Main Menu", 30, 76, 24, (Color){166, 190, 220, 255});
 
     Rectangle panel = window.frame;
-    DrawRectangleRounded(panel, 0.03f, 6, (Color){28, 34, 45, 238});
-    DrawRectangleRoundedLinesEx(panel, 0.03f, 6, 2.0f, (Color){86, 118, 154, 230});
+    UiBlocks_DrawPanel(panel, (Color){28, 34, 45, 238}, (Color){114, 144, 176, 240}, (Color){20, 25, 36, 240});
 
     DrawText("Resolution Presets", (int)panel.x + 32, (int)panel.y + 28, 30, (Color){214, 226, 240, 255});
     DrawText("Choose one preset (applies immediately):", (int)panel.x + 34, (int)panel.y + 68, 20, (Color){170, 192, 218, 255});
@@ -765,7 +767,7 @@ static void Render_DrawOptionsScene(const GameState *game)
     UiWindowLayout window = UiLayout_GetWindowLayout((float)screen_w * 0.78f, (float)screen_h * 0.72f, 70.0f, 56.0f);
 
     DrawRectangle(0, 0, screen_w, screen_h, (Color){18, 20, 24, 255});
-    Render_DrawBevelPanel(window.frame, (Color){34, 38, 48, 240}, (Color){95, 120, 150, 220}, (Color){18, 22, 30, 230});
+    UiBlocks_DrawPanel(window.frame, (Color){34, 38, 48, 240}, (Color){95, 120, 150, 220}, (Color){18, 22, 30, 230});
     DrawText("OPTIONS", (int)window.header.x + 20, (int)window.header.y + 20, 28, (Color){214, 226, 240, 255});
     DrawText("Placeholder screen: input, graphics and audio panels go here.", (int)window.body.x + 20, (int)window.body.y + 26, 22, (Color){180, 200, 220, 255});
     DrawText("F10 - back to main menu", (int)window.footer.x + 20, (int)window.footer.y + 16, 20, (Color){160, 184, 210, 255});
@@ -779,55 +781,10 @@ static void Render_DrawGameOverScene(const GameState *game)
     UiWindowLayout window = UiLayout_GetWindowLayout((float)screen_w * 0.72f, (float)screen_h * 0.60f, 70.0f, 56.0f);
 
     DrawRectangle(0, 0, screen_w, screen_h, (Color){22, 12, 12, 255});
-    Render_DrawBevelPanel(window.frame, (Color){56, 28, 24, 240}, (Color){170, 114, 98, 220}, (Color){24, 11, 10, 230});
+    UiBlocks_DrawPanel(window.frame, (Color){56, 28, 24, 240}, (Color){170, 114, 98, 220}, (Color){24, 11, 10, 230});
     DrawText("GAME OVER", (int)window.header.x + 20, (int)window.header.y + 20, 32, (Color){245, 212, 186, 255});
     DrawText("Placeholder screen for result summary and rematch actions.", (int)window.body.x + 20, (int)window.body.y + 26, 22, (Color){235, 190, 170, 255});
     DrawText("F10 - back to main menu", (int)window.footer.x + 20, (int)window.footer.y + 16, 20, (Color){230, 170, 150, 255});
-}
-
-static void Render_DrawBevelPanel(Rectangle rect, Color fill, Color light, Color dark)
-{
-    DrawRectangleRec(rect, fill);
-    DrawRectangleLinesEx(rect, 2.0f, dark);
-    DrawLineEx((Vector2){rect.x, rect.y}, (Vector2){rect.x + rect.width, rect.y}, 2.0f, light);
-    DrawLineEx((Vector2){rect.x, rect.y}, (Vector2){rect.x, rect.y + rect.height}, 2.0f, light);
-    DrawLineEx((Vector2){rect.x + rect.width, rect.y}, (Vector2){rect.x + rect.width, rect.y + rect.height}, 2.0f, dark);
-    DrawLineEx((Vector2){rect.x, rect.y + rect.height}, (Vector2){rect.x + rect.width, rect.y + rect.height}, 2.0f, dark);
-}
-
-static void Render_DrawBevelButton(Rectangle rect, const char *label, bool active, bool disabled, bool hovered)
-{
-    Color fill = (Color){73, 58, 43, 248};
-    Color light = (Color){184, 154, 108, 255};
-    Color dark = (Color){31, 24, 16, 255};
-    Color text = (Color){242, 225, 186, 255};
-
-    if (active)
-    {
-        fill = (Color){111, 79, 42, 248};
-        light = (Color){218, 186, 125, 255};
-    }
-    if (hovered && !disabled)
-    {
-        fill.r += 16;
-        fill.g += 16;
-        fill.b += 16;
-    }
-    if (disabled)
-    {
-        fill = (Color){52, 47, 40, 230};
-        light = (Color){96, 88, 78, 230};
-        dark = (Color){30, 28, 24, 230};
-        text = (Color){144, 136, 122, 230};
-    }
-
-    Render_DrawBevelPanel(rect, fill, light, dark);
-
-    int font_size = 18;
-    int text_w = MeasureText(label, font_size);
-    int text_x = (int)(rect.x + (rect.width - text_w) * 0.5f);
-    int text_y = (int)(rect.y + (rect.height - font_size) * 0.5f);
-    DrawText(label, text_x, text_y, font_size, text);
 }
 
 static Color Render_ColorForResourceType(ResourceType type)

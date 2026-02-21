@@ -13,8 +13,10 @@ UiHudLayout UiLayout_GetHudLayout(void)
     layout.bottom_bar = (Rectangle){0.0f, vh - HUD_BOTTOM_PANEL_HEIGHT, vw, (float)HUD_BOTTOM_PANEL_HEIGHT};
     layout.scene_button = (Rectangle){vw * 0.5f - 110.0f, 10.0f, 220.0f, 34.0f};
     layout.minimap = (Rectangle){18.0f, layout.bottom_bar.y + 20.0f, 254.0f, HUD_BOTTOM_PANEL_HEIGHT - 40.0f};
-    layout.command_panel = (Rectangle){layout.minimap.x + layout.minimap.width + 18.0f, layout.bottom_bar.y + 16.0f, vw - (layout.minimap.x + layout.minimap.width + 36.0f), HUD_BOTTOM_PANEL_HEIGHT - 32.0f};
-    layout.info_panel = (Rectangle){layout.command_panel.x + 10.0f, layout.bottom_bar.y + 18.0f, layout.command_panel.width - 20.0f, 70.0f};
+    float right_x = layout.minimap.x + layout.minimap.width + 18.0f;
+    float right_w = vw - right_x - 18.0f;
+    layout.info_panel = (Rectangle){right_x, layout.bottom_bar.y + 16.0f, right_w * 0.60f - 6.0f, HUD_BOTTOM_PANEL_HEIGHT - 32.0f};
+    layout.actions_panel = (Rectangle){layout.info_panel.x + layout.info_panel.width + 12.0f, layout.info_panel.y, right_w * 0.40f - 6.0f, layout.info_panel.height};
     return layout;
 }
 
@@ -93,12 +95,17 @@ Rectangle UiLayout_GetMinimapRect(void)
 
 Rectangle UiLayout_GetCommandPanelRect(void)
 {
-    return UiLayout_GetHudLayout().command_panel;
+    return UiLayout_GetHudLayout().actions_panel;
 }
 
 Rectangle UiLayout_GetCommandButtonRect(int index)
 {
-    return UiLayout_GetGridSlot(UiLayout_GetCommandPanelRect(), 3, 3, index, 10.0f);
+    return UiLayout_GetGridSlot(UiLayout_GetCommandPanelRect(), 2, 3, index, 8.0f);
+}
+
+Rectangle UiLayout_GetInfoPanelRect(void)
+{
+    return UiLayout_GetHudLayout().info_panel;
 }
 
 int UiLayout_GetBottomPanelY(void)

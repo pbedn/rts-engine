@@ -9,8 +9,8 @@ typedef struct
     Rectangle bottom_bar;
     Rectangle scene_button;
     Rectangle minimap;
-    Rectangle command_panel;
     Rectangle info_panel;
+    Rectangle actions_panel;
 } UiHudLayout;
 
 typedef struct
@@ -31,6 +31,7 @@ Rectangle UiLayout_GetMenuLaptopButton(void);
 Rectangle UiLayout_GetMenuStartButton(void);
 Rectangle UiLayout_GetSceneSwitchButton(void);
 Rectangle UiLayout_GetMinimapRect(void);
+Rectangle UiLayout_GetInfoPanelRect(void);
 Rectangle UiLayout_GetCommandPanelRect(void);
 Rectangle UiLayout_GetCommandButtonRect(int index);
 int UiLayout_GetBottomPanelY(void);
