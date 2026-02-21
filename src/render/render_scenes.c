@@ -224,13 +224,13 @@ void Render_DrawEditorScene(const GameState *game)
     UiBlocks_DrawPanel(name_box, (Color){20, 27, 34, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
     DrawText("Map file:", (int)name_box.x + 8, (int)name_box.y + 6, 18, (Color){200, 220, 240, 255});
     DrawText("maps/", (int)name_box.x + 88, (int)name_box.y + 6, 18, (Color){180, 205, 232, 255});
-    const char *stem = game->editor.map_file_stem;
+    const char *stem = game->editor.map_name_box.text;
     int stem_x = (int)name_box.x + 140;
     int stem_y = (int)name_box.y + 6;
     DrawText(stem, stem_x, stem_y, 18, (Color){235, 244, 252, 255});
     int stem_w = MeasureText(stem, 18);
     DrawText(".map", stem_x + stem_w + 2, stem_y, 18, (Color){180, 205, 232, 255});
-    if (game->editor.editing_file_name && (((int)(GetTime() * 2.0f)) % 2 == 0))
+    if (game->editor.map_name_box.active && (((int)(GetTime() * 2.0f)) % 2 == 0))
     {
         DrawRectangle(stem_x + stem_w + 1, stem_y + 2, 2, 17, (Color){240, 248, 255, 255});
     }

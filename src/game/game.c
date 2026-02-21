@@ -87,12 +87,11 @@ void Game_Init(GameState *game)
         .player_slot = 0,
         .resource_type = RESOURCE_TYPE_WOOD,
         .resource_amount = 200,
-        .editing_file_name = false,
         .io_status_error = false,
         .dirty = false
     };
-    strncpy(game->editor.map_file_stem, "default_v1", sizeof(game->editor.map_file_stem) - 1);
-    game->editor.map_file_stem[sizeof(game->editor.map_file_stem) - 1] = '\0';
+    TextBox_Init(&game->editor.map_name_box, "default_v1");
+    game->editor_file_action = EDITOR_FILE_ACTION_NONE;
     strncpy(game->editor.io_status, "Ready", sizeof(game->editor.io_status) - 1);
     game->editor.io_status[sizeof(game->editor.io_status) - 1] = '\0';
     SceneManager_Init(game);

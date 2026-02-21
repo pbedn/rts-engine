@@ -227,8 +227,8 @@ static void test_editor_scene_entry_and_return_to_menu(void)
     GameState game = (GameState){0};
     Game_Init(&game);
     assert(game.active_scene == SCENE_MENU);
-    assert(game.editor.map_file_stem[0] != '\0');
-    assert(!game.editor.editing_file_name);
+    assert(game.editor.map_name_box.text[0] != '\0');
+    assert(!game.editor.map_name_box.active);
 
     Game_OpenEditor(&game);
     assert(game.active_scene == SCENE_EDITOR);

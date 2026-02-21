@@ -26,6 +26,7 @@ static void Input_EditorSetPlayerStart(GameState *game, int player_slot, int tx,
 static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, ResourceType type, int amount);
 static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size_t out_size);
 static void Input_EditorSetIoStatus(GameState *game, const char *text, bool is_error);
+static const char *Input_EditorFileActionName(EditorFileAction action);
 
 /*
     Input module interprets user intent.
@@ -469,31 +470,24 @@ static void Input_ClearFocus(GameState *game)
 
 static void Input_HandleEditorScene(GameState *game)
 {
-    if (game->editor.editing_file_name)
+    if (game->editor.map_name_box.active)
     {
         int key = GetCharPressed();
         while (key > 0)
         {
-            if ((isalnum(key) || key == '_' || key == '-') &&
-                strlen(game->editor.map_file_stem) < sizeof(game->editor.map_file_stem) - 1)
+            if (isalnum(key) || key == '_' || key == '-')
             {
-                size_t len = strlen(game->editor.map_file_stem);
-                game->editor.map_file_stem[len] = (char)key;
-                game->editor.map_file_stem[len + 1] = '\0';
+                TextBox_AppendChar(&game->editor.map_name_box, (char)key);
             }
             key = GetCharPressed();
         }
         if (IsKeyPressed(KEY_BACKSPACE))
         {
-            size_t len = strlen(game->editor.map_file_stem);
-            if (len > 0)
-            {
-                game->editor.map_file_stem[len - 1] = '\0';
-            }
+            TextBox_Backspace(&game->editor.map_name_box);
         }
         if (IsKeyPressed(KEY_ENTER))
         {
-            if (game->editor.map_file_stem[0] == '\0')
+            if (game->editor.map_name_box.text[0] == '\0')
             {
                 Input_EditorSetIoStatus(game, "Map name cannot be empty.", true);
             }
@@ -501,16 +495,38 @@ static void Input_HandleEditorScene(GameState *game)
             {
                 char map_path[128];
                 Input_EditorBuildMapPath(game, map_path, sizeof(map_path));
-                if (MapIO_SaveV1(&game->map, map_path))
+                bool ok = false;
+                if (game->editor_file_action == EDITOR_FILE_ACTION_LOAD)
                 {
-                    game->editor.dirty = false;
-                    Input_EditorSetIoStatus(game, "Map saved.", false);
+                    ok = MapIO_LoadV1(&game->map, map_path);
+                    if (ok)
+                    {
+                        game->editor.dirty = false;
+                    }
                 }
                 else
                 {
-                    Input_EditorSetIoStatus(game, "Save failed.", true);
+                    ok = MapIO_SaveV1(&game->map, map_path);
+                    if (ok)
+                    {
+                        game->editor.dirty = false;
+                    }
                 }
-                game->editor.editing_file_name = false;
+
+                if (ok)
+                {
+                    char status[128];
+                    snprintf(status, sizeof(status), "Map %s.", Input_EditorFileActionName(game->editor_file_action));
+                    Input_EditorSetIoStatus(game, status, false);
+                }
+                else
+                {
+                    char status[128];
+                    snprintf(status, sizeof(status), "%s failed.", Input_EditorFileActionName(game->editor_file_action));
+                    Input_EditorSetIoStatus(game, status, true);
+                }
+                TextBox_EndEdit(&game->editor.map_name_box);
+                game->editor_file_action = EDITOR_FILE_ACTION_NONE;
             }
         }
         return;
@@ -592,25 +608,17 @@ static void Input_HandleEditorScene(GameState *game)
 
     if (IsKeyPressed(KEY_F5))
     {
-        game->editor.editing_file_name = true;
+        game->editor_file_action = EDITOR_FILE_ACTION_SAVE;
+        TextBox_BeginEdit(&game->editor.map_name_box);
         Input_EditorSetIoStatus(game, "Type map name, then Enter to save.", false);
         return;
     }
     if (IsKeyPressed(KEY_F6))
     {
-        if (game->editor.map_file_stem[0] == '\0')
-        {
-            Input_EditorSetIoStatus(game, "Map name cannot be empty.", true);
-        }
-        else if (MapIO_LoadV1(&game->map, map_path))
-        {
-            game->editor.dirty = false;
-            Input_EditorSetIoStatus(game, "Map loaded.", false);
-        }
-        else
-        {
-            Input_EditorSetIoStatus(game, "Load failed.", true);
-        }
+        game->editor_file_action = EDITOR_FILE_ACTION_LOAD;
+        TextBox_BeginEdit(&game->editor.map_name_box);
+        Input_EditorSetIoStatus(game, "Type map name, then Enter to load.", false);
+        return;
     }
     if (IsKeyPressed(KEY_ENTER))
     {
@@ -763,7 +771,7 @@ static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size
         return;
     }
 
-    const char *stem = game->editor.map_file_stem;
+    const char *stem = game->editor.map_name_box.text;
 
     snprintf(out_path, out_size, "maps/%s.map", stem);
 }
@@ -778,4 +786,15 @@ static void Input_EditorSetIoStatus(GameState *game, const char *text, bool is_e
     strncpy(game->editor.io_status, text, sizeof(game->editor.io_status) - 1);
     game->editor.io_status[sizeof(game->editor.io_status) - 1] = '\0';
     game->editor.io_status_error = is_error;
+}
+
+static const char *Input_EditorFileActionName(EditorFileAction action)
+{
+    switch (action)
+    {
+        case EDITOR_FILE_ACTION_LOAD: return "loaded";
+        case EDITOR_FILE_ACTION_SAVE: return "saved";
+        case EDITOR_FILE_ACTION_NONE:
+        default: return "saved";
+    }
 }

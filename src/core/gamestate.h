@@ -8,6 +8,7 @@
 #include "player.h"
 #include "resource.h"
 #include "pathfinding.h"
+#include "text_box.h"
 
 /*
     GameState is the single in-memory snapshot of the whole match.
@@ -114,12 +115,18 @@ typedef struct
 	int player_slot;
 	ResourceType resource_type;
 	int resource_amount;
-	char map_file_stem[64];
-	bool editing_file_name;
+	TextBoxState map_name_box;
 	char io_status[128];
 	bool io_status_error;
 	bool dirty;
 } EditorState;
+
+typedef enum
+{
+	EDITOR_FILE_ACTION_NONE = 0,
+	EDITOR_FILE_ACTION_SAVE,
+	EDITOR_FILE_ACTION_LOAD
+} EditorFileAction;
 
 typedef struct {
 	Map map;
@@ -147,6 +154,7 @@ typedef struct {
 	SelectionBox selection_box;
 	PendingInput input;
 	EditorState editor;
+	EditorFileAction editor_file_action;
 	SceneType active_scene;
 	int menu_selected_resolution;
 } GameState;
