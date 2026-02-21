@@ -7,6 +7,7 @@
 #include "render_internal.h"
 #include "../game/constants.h"
 #include "../game/ui_blocks.h"
+#include "../game/ui_containers.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../core/coords.h"
@@ -84,14 +85,18 @@ void Render_DrawMenuScene(const GameState *game)
     int screen_h = UiScale_GetVirtualHeight();
     UiWindowLayout window = UiLayout_GetWindowLayout(760.0f, 360.0f, 94.0f, 70.0f);
     Rectangle panel = window.frame;
+    Rectangle content = UiContainer_Pad(panel, 24.0f);
+    UiContainer rows = UiContainer_MakeVertical(content, 5, 10.0f);
+    Rectangle heading_row = UiContainer_GetSlot(&rows, 0);
+    Rectangle status_row = UiContainer_GetSlot(&rows, 4);
 
     DrawRectangleGradientV(0, 0, screen_w, screen_h, (Color){23, 27, 36, 255}, (Color){16, 20, 28, 255});
     DrawText("RTS Prototype", 28, 24, 46, (Color){228, 234, 244, 255});
     DrawText("Main Menu", 30, 76, 24, (Color){166, 190, 220, 255});
     UiBlocks_DrawPanel(panel, (Color){28, 34, 45, 238}, (Color){114, 144, 176, 240}, (Color){20, 25, 36, 240});
 
-    DrawText("Resolution Presets", (int)panel.x + 32, (int)panel.y + 28, 30, (Color){214, 226, 240, 255});
-    DrawText("Choose one preset (applies immediately):", (int)panel.x + 34, (int)panel.y + 68, 20, (Color){170, 192, 218, 255});
+    DrawText("Resolution Presets", (int)heading_row.x + 4, (int)heading_row.y + 2, 30, (Color){214, 226, 240, 255});
+    DrawText("Choose one preset (applies immediately):", (int)heading_row.x + 4, (int)heading_row.y + 30, 19, (Color){170, 192, 218, 255});
 
     Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
     Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
@@ -121,13 +126,13 @@ void Render_DrawMenuScene(const GameState *game)
     DrawRectangleRoundedLinesEx(editor_button, 0.2f, 4, focus_editor ? 3.0f : 2.0f, focus_editor ? focus_color : (Color){136, 172, 210, 230});
     DrawText("Map Editor [E]", (int)editor_button.x + 14, (int)editor_button.y + 10, 20, (Color){236, 244, 252, 255});
 
-    DrawText("Arrows move focus, Enter activate, [1]/[2] set resolution.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 66, 18, (Color){160, 184, 210, 255});
-    DrawText("F10 returns to this menu from in-game scenes.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 42, 18, (Color){160, 184, 210, 255});
+    DrawText("Arrows move focus, Enter activate, [1]/[2] set resolution.", (int)status_row.x + 4, (int)status_row.y + 2, 17, (Color){160, 184, 210, 255});
+    DrawText("F10 returns to this menu from in-game scenes.", (int)status_row.x + 4, (int)status_row.y + 20, 17, (Color){160, 184, 210, 255});
     DrawText(
         game->menu_status,
-        (int)panel.x + 40,
-        (int)panel.y + (int)panel.height - 22,
-        18,
+        (int)status_row.x + 4,
+        (int)status_row.y + 38,
+        16,
         game->menu_status_error ? (Color){248, 174, 174, 255} : (Color){168, 210, 178, 255}
     );
 
@@ -288,23 +293,20 @@ void Render_DrawEditorScene(const GameState *game)
     Rectangle bottom_panel = (Rectangle){14.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 12.0f, (float)screen_w - 28.0f, HUD_BOTTOM_PANEL_HEIGHT - 24.0f};
     UiBlocks_DrawPanel(bottom_panel, (Color){29, 36, 44, 248}, (Color){110, 136, 164, 230}, (Color){15, 20, 26, 240});
 
-    const float stack_margin = 8.0f;
-    Rectangle file_container = (Rectangle){bottom_panel.x + 10.0f, bottom_panel.y + 10.0f, bottom_panel.width - 20.0f, 64.0f};
-    Rectangle tool_container = (Rectangle){
-        bottom_panel.x + 10.0f,
-        file_container.y + file_container.height + stack_margin,
-        bottom_panel.width - 20.0f,
-        bottom_panel.height - file_container.height - stack_margin - 20.0f
-    };
-    if (tool_container.height < 72.0f)
-    {
-        tool_container.height = 72.0f;
-    }
+    Rectangle stack_root = UiContainer_Pad(bottom_panel, 10.0f);
+    UiContainer stack = UiContainer_MakeVertical(stack_root, 2, 8.0f);
+    Rectangle file_container = UiContainer_GetSlot(&stack, 0);
+    Rectangle tool_container = UiContainer_GetSlot(&stack, 1);
 
     UiBlocks_DrawPanel(file_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
     UiBlocks_DrawPanel(tool_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
 
-    Rectangle name_box = (Rectangle){file_container.x + 8.0f, file_container.y + 8.0f, 560.0f, 30.0f};
+    Rectangle file_inner = UiContainer_Pad(file_container, 8.0f);
+    Rectangle name_box = file_inner;
+    if (name_box.height > 32.0f)
+    {
+        name_box.height = 32.0f;
+    }
     UiBlocks_DrawPanel(name_box, (Color){20, 27, 34, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
     DrawText("Map file:", (int)name_box.x + 8, (int)name_box.y + 6, 18, (Color){200, 220, 240, 255});
     DrawText("maps/", (int)name_box.x + 88, (int)name_box.y + 6, 18, (Color){180, 205, 232, 255});

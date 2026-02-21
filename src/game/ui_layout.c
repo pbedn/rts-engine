@@ -1,7 +1,20 @@
 #include "ui_layout.h"
 
 #include "constants.h"
+#include "ui_containers.h"
 #include "ui_scale.h"
+
+static Rectangle UiLayout_GetMenuContentRect(void)
+{
+    Rectangle panel = UiLayout_GetMenuPanel();
+    return UiContainer_Pad(panel, 24.0f);
+}
+
+static Rectangle UiLayout_GetMenuRow(int index)
+{
+    UiContainer rows = UiContainer_MakeVertical(UiLayout_GetMenuContentRect(), 5, 10.0f);
+    return UiContainer_GetSlot(&rows, index);
+}
 
 UiHudLayout UiLayout_GetHudLayout(void)
 {
@@ -67,26 +80,28 @@ Rectangle UiLayout_GetMenuPanel(void)
 
 Rectangle UiLayout_GetMenuMonitorButton(void)
 {
-    Rectangle panel = UiLayout_GetMenuPanel();
-    return (Rectangle){panel.x + 40.0f, panel.y + 110.0f, panel.width - 80.0f, 56.0f};
+    Rectangle row = UiLayout_GetMenuRow(1);
+    return row;
 }
 
 Rectangle UiLayout_GetMenuLaptopButton(void)
 {
-    Rectangle panel = UiLayout_GetMenuPanel();
-    return (Rectangle){panel.x + 40.0f, panel.y + 190.0f, panel.width - 80.0f, 56.0f};
+    Rectangle row = UiLayout_GetMenuRow(2);
+    return row;
 }
 
 Rectangle UiLayout_GetMenuStartButton(void)
 {
-    Rectangle panel = UiLayout_GetMenuPanel();
-    return (Rectangle){panel.x + panel.width - 210.0f, panel.y + panel.height - 70.0f, 170.0f, 42.0f};
+    Rectangle row = UiLayout_GetMenuRow(3);
+    UiContainer split = UiContainer_MakeHorizontal(row, 2, 14.0f);
+    return UiContainer_GetSlot(&split, 1);
 }
 
 Rectangle UiLayout_GetMenuEditorButton(void)
 {
-    Rectangle panel = UiLayout_GetMenuPanel();
-    return (Rectangle){panel.x + 40.0f, panel.y + panel.height - 70.0f, 170.0f, 42.0f};
+    Rectangle row = UiLayout_GetMenuRow(3);
+    UiContainer split = UiContainer_MakeHorizontal(row, 2, 14.0f);
+    return UiContainer_GetSlot(&split, 0);
 }
 
 UiWindowLayout UiLayout_GetMenuMapPickerWindow(void)
@@ -97,7 +112,7 @@ UiWindowLayout UiLayout_GetMenuMapPickerWindow(void)
 Rectangle UiLayout_GetMenuMapListRect(void)
 {
     UiWindowLayout window = UiLayout_GetMenuMapPickerWindow();
-    return (Rectangle){window.body.x + 24.0f, window.body.y + 16.0f, window.body.width - 48.0f, window.body.height - 32.0f};
+    return UiContainer_Pad(window.body, 18.0f);
 }
 
 Rectangle UiLayout_GetMenuMapRowRect(int index)

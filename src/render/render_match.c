@@ -12,6 +12,7 @@
 #include "render_internal.h"
 #include "../game/constants.h"
 #include "../game/ui_blocks.h"
+#include "../game/ui_containers.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../core/coords.h"
@@ -395,8 +396,12 @@ static void Render_DrawHud(const GameState *game)
         game->players[0].population_used,
         game->players[0].population_cap
     );
-    UiBlocks_DrawPanel((Rectangle){10.0f, 8.0f, 640.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
-    DrawText(stockpile_text, 20, top_y + 4, 22, (Color){242, 225, 186, 255});
+    Rectangle top_strip = (Rectangle){10.0f, 8.0f, (float)screen_width - 20.0f, 38.0f};
+    Rectangle top_remain = top_strip;
+    Rectangle enemy_panel = UiContainer_TakeRight(&top_remain, 220.0f, 10.0f);
+    Rectangle stockpile_panel = top_remain;
+    UiBlocks_DrawPanel(stockpile_panel, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
+    DrawText(stockpile_text, (int)stockpile_panel.x + 10, top_y + 4, 22, (Color){242, 225, 186, 255});
     Render_DrawSceneSwitchButton(game);
 
     int enemies_alive = 0;
@@ -410,8 +415,8 @@ static void Render_DrawHud(const GameState *game)
     }
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies: %d", enemies_alive);
-    UiBlocks_DrawPanel((Rectangle){(float)(screen_width - 230), 8.0f, 220.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
-    DrawText(ai_text, screen_width - 220, top_y + 10, 18, (Color){235, 190, 170, 255});
+    UiBlocks_DrawPanel(enemy_panel, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
+    DrawText(ai_text, (int)enemy_panel.x + 10, top_y + 10, 18, (Color){235, 190, 170, 255});
 
     UiBlocks_DrawPanel(minimap, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
     UiBlocks_DrawPanel(info_panel, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
@@ -600,11 +605,11 @@ static void Render_DrawHud(const GameState *game)
 
     if (game->players[0].defeated)
     {
-        DrawText("Alert: Player 0 Defeated", 520, top_y + 8, 20, (Color){255, 120, 120, 255});
+        DrawText("Alert: Player 0 Defeated", (int)stockpile_panel.x + (int)stockpile_panel.width - 250, top_y + 8, 20, (Color){255, 120, 120, 255});
     }
     else if (game->player_count > 1 && game->players[1].defeated)
     {
-        DrawText("Alert: Enemy Defeated", 520, top_y + 8, 20, (Color){120, 255, 150, 255});
+        DrawText("Alert: Enemy Defeated", (int)stockpile_panel.x + (int)stockpile_panel.width - 220, top_y + 8, 20, (Color){120, 255, 150, 255});
     }
 
     if (game->debug_show_tuning)
