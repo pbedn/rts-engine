@@ -222,6 +222,62 @@ void OrderSystem_HandleGatherOrder(GameState *game)
     );
 }
 
+void OrderSystem_HandleDropoffOrder(GameState *game)
+{
+    int building_id = game->input.dropoff_building_id;
+    if (building_id < 0 || building_id >= game->building_count)
+    {
+        return;
+    }
+
+    Building *building = &game->buildings[building_id];
+    if (!building->active || building->owner_id != 0)
+    {
+        return;
+    }
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        if (!unit->active || !unit->selected || unit->owner_id != 0)
+        {
+            continue;
+        }
+
+        if (unit->carry_amount <= 0)
+        {
+            continue;
+        }
+
+        unit->order_group_id = -1;
+        unit->group_leader_id = -1;
+        unit->task = UNIT_TASK_TO_DROPOFF;
+        unit->target_unit_id = -1;
+        unit->target_building_id = building_id;
+
+        if (InteractionSlots_IsUnitIdleForOrder(unit))
+        {
+            InteractionSlots_IssueMoveAdjacentToRect(
+                game,
+                unit,
+                building->tx,
+                building->ty,
+                building->width,
+                building->height
+            );
+        }
+    }
+
+    GameState_PushCommandFeedback(
+        game,
+        COMMAND_FEEDBACK_RALLY,
+        building->tx,
+        building->ty,
+        -1,
+        0.7f
+    );
+}
+
 void OrderSystem_HandleAttackOrder(GameState *game)
 {
     int target_id = game->input.attack_target_unit_id;

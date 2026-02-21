@@ -402,6 +402,52 @@ static void test_two_gatherers_both_complete_dropoff_cycles(void)
     assert(deposit_cycles[1] > 0);
 }
 
+static void test_manual_dropoff_order_deposits_existing_carried_resources(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        game.units[i].selected = false;
+        if (game.units[i].owner_id != 0)
+        {
+            game.units[i].active = false;
+        }
+    }
+
+    Unit *worker = &game.units[0];
+    worker->selected = true;
+    worker->carry_resource_type = RESOURCE_TYPE_WOOD;
+    worker->carry_amount = 20;
+    worker->task = UNIT_TASK_IDLE;
+    worker->target_resource_id = -1;
+
+    Building *tc = &game.buildings[0];
+    assert(tc->active);
+    int wood_before = game.players[0].stockpile.wood;
+
+    game.input.has_dropoff_order = true;
+    game.input.dropoff_building_id = tc->id;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    bool deposited = false;
+    for (int step = 0; step < 400; ++step)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+        if (worker->carry_amount == 0)
+        {
+            deposited = true;
+            break;
+        }
+    }
+
+    assert(deposited);
+    assert(game.players[0].stockpile.wood == wood_before + 20);
+    assert(worker->task == UNIT_TASK_IDLE);
+}
+
 static void test_two_builders_joint_construction_completes_faster(void)
 {
     GameState game = (GameState){0};
@@ -555,6 +601,7 @@ void Test_GameIntegration_Run(void)
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();
     test_two_gatherers_both_complete_dropoff_cycles();
+    test_manual_dropoff_order_deposits_existing_carried_resources();
     test_two_builders_joint_construction_completes_faster();
     test_two_attackers_do_not_deadlock_behind_each_other();
 }

@@ -220,6 +220,12 @@ void Game_Update(GameState *game, float dt)
         game->input.has_gather_order = false;
     }
 
+    if (game->input.has_dropoff_order)
+    {
+        OrderSystem_HandleDropoffOrder(game);
+        game->input.has_dropoff_order = false;
+    }
+
     if (game->input.has_attack_order)
     {
         OrderSystem_HandleAttackOrder(game);

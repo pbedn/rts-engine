@@ -21,6 +21,7 @@ static void Input_MenuRefreshMapList(GameState *game);
 static int Input_MenuFindMapIndex(const GameState *game, const char *stem);
 static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse);
 static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id);
+static bool Input_HasSelectedCarryingUnit(const GameState *game, int owner_id);
 static void Input_ClearFocus(GameState *game);
 static void Input_HandleEditorScene(GameState *game);
 static void Input_EditorApplyAtTile(GameState *game, int tx, int ty, bool erase);
@@ -251,6 +252,17 @@ void Input_Process(GameState *game)
         {
             game->input.has_build_assist_request = true;
             game->input.assist_building_id = assist_building_id;
+            return;
+        }
+
+        int dropoff_building_id = GameState_FindBuildingAt(game, tx, ty, 0, false);
+        if (!game->build_mode_enabled && dropoff_building_id >= 0 && Input_HasSelectedCarryingUnit(game, 0))
+        {
+            game->input.has_dropoff_order = true;
+            game->input.dropoff_building_id = dropoff_building_id;
+            game->input.has_attack_order = false;
+            game->input.has_gather_order = false;
+            game->input.has_move_order = false;
             return;
         }
 
@@ -724,6 +736,22 @@ static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id)
     {
         const Unit *unit = &game->units[i];
         if (unit->active && unit->owner_id == owner_id && unit->selected)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool Input_HasSelectedCarryingUnit(const GameState *game, int owner_id)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (unit->active &&
+            unit->owner_id == owner_id &&
+            unit->selected &&
+            unit->carry_amount > 0)
         {
             return true;
         }

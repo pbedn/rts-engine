@@ -32,18 +32,19 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
         }
 
         int resource_id = unit->target_resource_id;
-        if (resource_id < 0 || resource_id >= game->resource_count)
-        {
-            Economy_CancelUnitResourceJob(unit);
-            continue;
-        }
-
-        ResourceNode *resource = &game->resources[resource_id];
+        bool has_resource_target = resource_id >= 0 && resource_id < game->resource_count;
+        ResourceNode *resource = has_resource_target ? &game->resources[resource_id] : NULL;
 
         switch (unit->task)
         {
             case UNIT_TASK_TO_RESOURCE:
             {
+                if (!has_resource_target)
+                {
+                    Economy_CancelUnitResourceJob(unit);
+                    break;
+                }
+
                 if (unit->carry_amount > 0 && unit->carry_resource_type != resource->type)
                 {
                     unit->task = UNIT_TASK_TO_DROPOFF;
@@ -84,6 +85,12 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
             }
             case UNIT_TASK_GATHERING:
             {
+                if (!has_resource_target)
+                {
+                    Economy_CancelUnitResourceJob(unit);
+                    break;
+                }
+
                 if (!resource->active)
                 {
                     if (unit->carry_amount > 0)
@@ -147,7 +154,7 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
                 if (unit->carry_amount <= 0)
                 {
                     unit->carry_resource_type = RESOURCE_TYPE_NONE;
-                    if (resource->active)
+                    if (has_resource_target && resource->active)
                     {
                         unit->task = UNIT_TASK_TO_RESOURCE;
                     }
@@ -158,7 +165,17 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
                     break;
                 }
 
-                int building_index = Economy_FindNearestDropoffBuilding(game, unit);
+                int building_index = -1;
+                if (unit->target_building_id >= 0 &&
+                    unit->target_building_id < game->building_count &&
+                    game->buildings[unit->target_building_id].active)
+                {
+                    building_index = unit->target_building_id;
+                }
+                else
+                {
+                    building_index = Economy_FindNearestDropoffBuilding(game, unit);
+                }
                 if (building_index < 0)
                 {
                     break;
@@ -168,8 +185,9 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
                 if (InteractionSlots_IsUnitAdjacentToRect(unit, building->tx, building->ty, building->width, building->height))
                 {
                     Economy_DepositCarry(game, unit);
+                    unit->target_building_id = -1;
 
-                    if (resource->active)
+                    if (has_resource_target && resource->active)
                     {
                         unit->task = UNIT_TASK_TO_RESOURCE;
                     }
