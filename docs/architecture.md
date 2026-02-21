@@ -10,12 +10,13 @@ Goals
 - Build architecture consciously
 - Avoid copy–paste coding
 - Prefer clarity over speed
+- Keep code and docs educational for long-term understanding
+- Build toward production-ready quality over phases
 
 Non-Goals
-- No production-ready polish
-- No engine-like abstraction early
-- No premature optimization
-- No feature explosion
+- No premature abstraction before a clear need appears
+- No premature optimization without profiling/measurement
+- No uncontrolled feature explosion that breaks architecture discipline
 
 ## 1. Core Architectural Principles
 
@@ -25,6 +26,9 @@ Non-Goals
 - No hidden global state
 - Small incremental features
 - Data ownership is explicit
+- Prefer simple, explicit C that is easy to reason about
+- Introduce advanced techniques only when they clearly improve correctness or maintainability
+- If advanced patterns/algorithms are used, document both intent and implementation
 
 ## 2. High-Level System Overview
 
@@ -239,12 +243,19 @@ Not early, but roadmap:
 - Save/Load serialization
 - Replay system
 
+As project maturity grows:
+- Add abstractions when repeated patterns prove they are needed.
+- Optimize when bottlenecks are observed in real workloads.
+- Continue gradual feature delivery without sacrificing determinism or readability.
+
 ## 8. Architecture Rules
 
 - No module should know the internal structure of another module
 - Communication via functions only
 - No circular includes
 - No “quick hacks in main.c”
+- Prefer module APIs that are understandable for a learner revisiting code months later
+- Keep advanced C syntax to a minimum unless there is clear benefit and documentation
 
 Every feature must answer:
 - Which system owns this?
@@ -292,5 +303,8 @@ Small but complete RTS simulation:
 - AI opponent
 - Replay capability
 
-Not visually impressive.
-Architecturally clean.
+Production-ready polish is now in scope:
+- Architecture remains clean
+- Systems are deterministic and testable
+- Abstractions and optimization are applied intentionally when needed
+- Features are added gradually with documentation and tests
