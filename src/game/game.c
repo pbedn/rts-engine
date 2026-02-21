@@ -213,6 +213,26 @@ void Game_UpdateFrame(GameState *game, float frame_dt)
     }
 }
 
+/*
+    Deterministic tick runner for tests/replay tooling.
+
+    How:
+    - executes exact fixed simulation steps
+    - ignores render-frame accumulator and variable dt chunking
+*/
+void Game_RunTicks(GameState *game, int tick_count)
+{
+    if (!game || tick_count <= 0)
+    {
+        return;
+    }
+
+    for (int i = 0; i < tick_count; ++i)
+    {
+        Game_Update(game, SIM_FIXED_DT_SECONDS);
+    }
+}
+
 void Game_Update(GameState *game, float dt)
 {
     if (!SceneManager_BeginFrame(game))
