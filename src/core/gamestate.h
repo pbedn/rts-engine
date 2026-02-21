@@ -104,6 +104,7 @@ typedef enum
 	EDITOR_TOOL_MOVE_COST,
 	EDITOR_TOOL_PLAYER_START,
 	EDITOR_TOOL_RESOURCE_SPAWN,
+	EDITOR_TOOL_SCRIPT_OBJECT,
 	EDITOR_TOOL_COUNT
 } EditorTool;
 
@@ -116,6 +117,8 @@ typedef struct
 	int player_slot;
 	ResourceType resource_type;
 	int resource_amount;
+	int script_object_type;
+	int script_object_param;
 	TextBoxState map_name_box;
 	char io_status[128];
 	bool io_status_error;

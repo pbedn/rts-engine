@@ -26,8 +26,10 @@ static void Input_HandleEditorScene(GameState *game);
 static void Input_EditorApplyAtTile(GameState *game, int tx, int ty, bool erase);
 static void Input_EditorRemovePlayerStartAt(GameState *game, int tx, int ty);
 static void Input_EditorRemoveResourceSpawnAt(GameState *game, int tx, int ty);
+static void Input_EditorRemoveScriptObjectAt(GameState *game, int tx, int ty);
 static void Input_EditorSetPlayerStart(GameState *game, int player_slot, int tx, int ty);
 static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, ResourceType type, int amount);
+static void Input_EditorSetScriptObject(GameState *game, int tx, int ty, int type, int param);
 static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size_t out_size);
 static void Input_EditorSetIoStatus(GameState *game, const char *text, bool is_error);
 static void Input_EditorSetMapStem(GameState *game, const char *stem);
@@ -775,11 +777,14 @@ static void Input_HandleEditorScene(GameState *game)
                     ok = MapIO_LoadV1(&game->map, map_path);
                     if (ok)
                     {
+                        Input_EditorSetMapStem(game, game->map.header.name);
                         game->editor.dirty = false;
                     }
                 }
                 else
                 {
+                    strncpy(game->map.header.name, game->editor.map_name_box.text, sizeof(game->map.header.name) - 1);
+                    game->map.header.name[sizeof(game->map.header.name) - 1] = '\0';
                     ok = MapIO_SaveV1(&game->map, map_path);
                     if (ok)
                     {
@@ -815,11 +820,24 @@ static void Input_HandleEditorScene(GameState *game)
     {
         game->editor.player_slot = (game->editor.player_slot + 1) % MAX_PLAYERS;
     }
+    if (IsKeyPressed(KEY_H))
+    {
+        game->map.header.rule_flags ^= MAP_RULE_NO_RUSH;
+    }
+    if (IsKeyPressed(KEY_V))
+    {
+        char reason[128];
+        bool ok = MapIO_ValidateV1Detailed(&game->map, reason, (int)sizeof(reason));
+        Input_EditorSetIoStatus(game, reason, !ok);
+        return;
+    }
 
     if (IsKeyPressed(KEY_ONE))
     {
         if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
             game->editor.resource_type = RESOURCE_TYPE_FOOD;
+        else if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+            game->editor.script_object_type = MAP_SCRIPT_OBJECT_WAYPOINT;
         else
             game->editor.terrain_type = MAP_TERRAIN_GRASS;
     }
@@ -827,6 +845,8 @@ static void Input_HandleEditorScene(GameState *game)
     {
         if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
             game->editor.resource_type = RESOURCE_TYPE_WOOD;
+        else if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+            game->editor.script_object_type = MAP_SCRIPT_OBJECT_TRIGGER_ZONE;
         else
             game->editor.terrain_type = MAP_TERRAIN_DIRT;
     }
@@ -834,6 +854,8 @@ static void Input_HandleEditorScene(GameState *game)
     {
         if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
             game->editor.resource_type = RESOURCE_TYPE_STONE;
+        else if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+            game->editor.script_object_type = MAP_SCRIPT_OBJECT_AMBIENT_SPAWNER;
         else
             game->editor.terrain_type = MAP_TERRAIN_WATER;
     }
@@ -864,6 +886,8 @@ static void Input_HandleEditorScene(GameState *game)
             game->editor.move_cost++;
         else if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
             game->editor.resource_amount += 25;
+        else if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+            game->editor.script_object_param += 1;
     }
     if (IsKeyPressed(KEY_MINUS))
     {
@@ -871,11 +895,15 @@ static void Input_HandleEditorScene(GameState *game)
             game->editor.move_cost--;
         else if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
             game->editor.resource_amount -= 25;
+        else if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+            game->editor.script_object_param -= 1;
     }
     if (game->editor.move_cost < 1) game->editor.move_cost = 1;
     if (game->editor.move_cost > 255) game->editor.move_cost = 255;
     if (game->editor.resource_amount < 25) game->editor.resource_amount = 25;
     if (game->editor.resource_amount > 5000) game->editor.resource_amount = 5000;
+    if (game->editor.script_object_param < 1) game->editor.script_object_param = 1;
+    if (game->editor.script_object_param > 999) game->editor.script_object_param = 999;
 
     char map_path[128];
     Input_EditorBuildMapPath(game, map_path, sizeof(map_path));
@@ -976,6 +1004,16 @@ static void Input_EditorApplyAtTile(GameState *game, int tx, int ty, bool erase)
         game->editor.dirty = true;
         return;
     }
+
+    if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+    {
+        if (erase)
+            Input_EditorRemoveScriptObjectAt(game, tx, ty);
+        else
+            Input_EditorSetScriptObject(game, tx, ty, game->editor.script_object_type, game->editor.script_object_param);
+        game->editor.dirty = true;
+        return;
+    }
 }
 
 static void Input_EditorRemovePlayerStartAt(GameState *game, int tx, int ty)
@@ -1040,6 +1078,37 @@ static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, Resour
     (void)Map_AddResourceSpawn(&game->map, tx, ty, type, amount);
 }
 
+static void Input_EditorRemoveScriptObjectAt(GameState *game, int tx, int ty)
+{
+    for (int i = 0; i < game->map.script_object_count; ++i)
+    {
+        if (game->map.script_objects[i].tx != tx || game->map.script_objects[i].ty != ty)
+        {
+            continue;
+        }
+        for (int j = i + 1; j < game->map.script_object_count; ++j)
+        {
+            game->map.script_objects[j - 1] = game->map.script_objects[j];
+        }
+        game->map.script_object_count--;
+        return;
+    }
+}
+
+static void Input_EditorSetScriptObject(GameState *game, int tx, int ty, int type, int param)
+{
+    for (int i = 0; i < game->map.script_object_count; ++i)
+    {
+        if (game->map.script_objects[i].tx == tx && game->map.script_objects[i].ty == ty)
+        {
+            game->map.script_objects[i].type = type;
+            game->map.script_objects[i].param = param;
+            return;
+        }
+    }
+    (void)Map_AddScriptObject(&game->map, tx, ty, type, param);
+}
+
 static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size_t out_size)
 {
     if (!game || !out_path || out_size == 0)
@@ -1073,6 +1142,8 @@ static void Input_EditorSetMapStem(GameState *game, const char *stem)
 
     strncpy(game->editor.map_name_box.text, stem, sizeof(game->editor.map_name_box.text) - 1);
     game->editor.map_name_box.text[sizeof(game->editor.map_name_box.text) - 1] = '\0';
+    strncpy(game->map.header.name, game->editor.map_name_box.text, sizeof(game->map.header.name) - 1);
+    game->map.header.name[sizeof(game->map.header.name) - 1] = '\0';
 }
 
 static const char *Input_EditorFileActionName(EditorFileAction action)

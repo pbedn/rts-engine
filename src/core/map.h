@@ -56,7 +56,31 @@ typedef struct
     int height;
     int tile_size;
     uint32_t seed;
+    char name[64];
+    uint32_t rule_flags;
 } MapHeader;
+
+typedef enum
+{
+    MAP_RULE_NONE = 0,
+    MAP_RULE_NO_RUSH = 1 << 0
+} MapRuleFlags;
+
+typedef enum
+{
+    MAP_SCRIPT_OBJECT_WAYPOINT = 0,
+    MAP_SCRIPT_OBJECT_TRIGGER_ZONE,
+    MAP_SCRIPT_OBJECT_AMBIENT_SPAWNER,
+    MAP_SCRIPT_OBJECT_COUNT
+} MapScriptObjectType;
+
+typedef struct
+{
+    int tx;
+    int ty;
+    int type;
+    int param;
+} MapScriptObject;
 
 typedef struct {
     MapHeader header;
@@ -79,6 +103,8 @@ typedef struct {
     int player_start_count;
     MapResourceSpawn resource_spawns[MAX_RESOURCES];
     int resource_spawn_count;
+    MapScriptObject script_objects[MAX_RESOURCES];
+    int script_object_count;
 } Map;
 
 void Map_Init(Map *map);
@@ -114,6 +140,7 @@ void Map_ClearRuntimeBlockers(Map *map);
 // Authored entity helpers for map files/editor.
 bool Map_AddPlayerStart(Map *map, int player_slot, int tx, int ty);
 bool Map_AddResourceSpawn(Map *map, int tx, int ty, int type, int amount);
+bool Map_AddScriptObject(Map *map, int tx, int ty, int type, int param);
 void Map_ClearAuthoredEntities(Map *map);
 
 #endif

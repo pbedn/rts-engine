@@ -21,6 +21,7 @@ static const char *Render_EditorToolName(EditorTool tool)
         case EDITOR_TOOL_MOVE_COST: return "Move Cost";
         case EDITOR_TOOL_PLAYER_START: return "Player Start";
         case EDITOR_TOOL_RESOURCE_SPAWN: return "Resource Spawn";
+        case EDITOR_TOOL_SCRIPT_OBJECT: return "Script Object";
         case EDITOR_TOOL_COUNT:
         default: return "Unknown";
     }
@@ -205,7 +206,7 @@ void Render_DrawEditorScene(const GameState *game)
     DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
     DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
     DrawText("Map Editor", 16, 14, 26, (Color){228, 236, 246, 255});
-    DrawText("Tab Tool  F5 Save As  F6 Load  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
+    DrawText("Tab Tool  F5 Save As  F6 Load  V Validate  H Rule(NoRush)  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
 
     for (int ty = 0; ty < MAP_HEIGHT; ++ty)
     {
@@ -273,6 +274,32 @@ void Render_DrawEditorScene(const GameState *game)
         int x = world_x + start->tx * TILE_SIZE;
         int y = world_y + start->ty * TILE_SIZE;
         DrawRectangleLinesEx((Rectangle){(float)x + 3, (float)y + 3, TILE_SIZE - 6.0f, TILE_SIZE - 6.0f}, 2.0f, c);
+    }
+
+    for (int i = 0; i < game->map.script_object_count; ++i)
+    {
+        const MapScriptObject *obj = &game->map.script_objects[i];
+        int cx = world_x + obj->tx * TILE_SIZE + TILE_SIZE / 2;
+        int cy = world_y + obj->ty * TILE_SIZE + TILE_SIZE / 2;
+        Color c = (Color){160, 200, 255, 235};
+        const char *label = "W";
+        if (obj->type == MAP_SCRIPT_OBJECT_TRIGGER_ZONE)
+        {
+            c = (Color){242, 170, 92, 235};
+            label = "T";
+            DrawRectangleLinesEx((Rectangle){(float)cx - 8, (float)cy - 8, 16.0f, 16.0f}, 2.0f, c);
+        }
+        else if (obj->type == MAP_SCRIPT_OBJECT_AMBIENT_SPAWNER)
+        {
+            c = (Color){198, 132, 236, 235};
+            label = "S";
+            DrawCircleLines(cx, cy, 8.0f, c);
+        }
+        else
+        {
+            DrawCircle(cx, cy, 4.0f, c);
+        }
+        DrawText(label, cx - 4, cy - 18, 12, c);
     }
 
     Vector2 raw_mouse = GetMousePosition();
@@ -390,6 +417,30 @@ void Render_DrawEditorScene(const GameState *game)
         );
         DrawText(resource_line, tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
     }
+    else if (game->editor.tool == EDITOR_TOOL_SCRIPT_OBJECT)
+    {
+        char script_line[220];
+        snprintf(
+            script_line,
+            sizeof(script_line),
+            "Script tool: type %d (1 Waypoint 2 Trigger 3 Spawner) param %d (+/-)  |  LMB Place/Update  RMB Remove",
+            game->editor.script_object_type + 1,
+            game->editor.script_object_param
+        );
+        DrawText(script_line, tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
+    }
+
+    char metadata_line[220];
+    snprintf(
+        metadata_line,
+        sizeof(metadata_line),
+        "Map metadata: name '%s' size %dx%d fixed  rule NoRush:%s",
+        game->map.header.name,
+        game->map.header.width,
+        game->map.header.height,
+        (game->map.header.rule_flags & MAP_RULE_NO_RUSH) ? "on" : "off"
+    );
+    DrawText(metadata_line, tool_text_x, (int)(tool_container.y + tool_container.height) - 20, 16, (Color){184, 206, 228, 255});
 
 }
 

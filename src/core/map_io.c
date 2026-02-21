@@ -3,6 +3,16 @@
 #include <dirent.h>
 #include "map_io.h"
 
+static void MapIO_SetReason(char *out_reason, int out_reason_size, const char *text)
+{
+    if (!out_reason || out_reason_size <= 0 || !text)
+    {
+        return;
+    }
+    strncpy(out_reason, text, (size_t)out_reason_size - 1);
+    out_reason[out_reason_size - 1] = '\0';
+}
+
 static bool MapIO_ExpectToken(FILE *file, const char *expected)
 {
     char token[64];
@@ -103,6 +113,8 @@ bool MapIO_SaveV1(const Map *map, const char *path)
     fprintf(file, "HEIGHT %d\n", map->header.height);
     fprintf(file, "TILE_SIZE %d\n", map->header.tile_size);
     fprintf(file, "SEED %u\n", map->header.seed);
+    fprintf(file, "MAP_NAME %s\n", map->header.name);
+    fprintf(file, "RULE_FLAGS %u\n", map->header.rule_flags);
 
     fprintf(file, "TERRAIN_TYPE\n");
     for (int y = 0; y < MAP_HEIGHT; ++y)
@@ -158,6 +170,13 @@ bool MapIO_SaveV1(const Map *map, const char *path)
         fprintf(file, "%d %d %d %d\n", spawn->tx, spawn->ty, spawn->type, spawn->amount);
     }
 
+    fprintf(file, "SCRIPT_OBJECTS %d\n", map->script_object_count);
+    for (int i = 0; i < map->script_object_count; ++i)
+    {
+        const MapScriptObject *obj = &map->script_objects[i];
+        fprintf(file, "%d %d %d %d\n", obj->tx, obj->ty, obj->type, obj->param);
+    }
+
     fprintf(file, "END\n");
 
     int close_result = fclose(file);
@@ -210,7 +229,51 @@ bool MapIO_LoadV1(Map *map, const char *path)
         return false;
     }
 
-    if (!MapIO_ExpectToken(file, "TERRAIN_TYPE"))
+    char section[64];
+    if (fscanf(file, "%63s", section) != 1)
+    {
+        fclose(file);
+        return false;
+    }
+
+    if (strcmp(section, "MAP_NAME") == 0)
+    {
+        if (fscanf(file, "%63s", map->header.name) != 1)
+        {
+            fclose(file);
+            return false;
+        }
+        if (fscanf(file, "%63s", section) != 1)
+        {
+            fclose(file);
+            return false;
+        }
+    }
+    else
+    {
+        strncpy(map->header.name, "default_v1", sizeof(map->header.name) - 1);
+        map->header.name[sizeof(map->header.name) - 1] = '\0';
+    }
+
+    if (strcmp(section, "RULE_FLAGS") == 0)
+    {
+        if (!MapIO_ReadUnsigned(file, &map->header.rule_flags))
+        {
+            fclose(file);
+            return false;
+        }
+        if (fscanf(file, "%63s", section) != 1)
+        {
+            fclose(file);
+            return false;
+        }
+    }
+    else
+    {
+        map->header.rule_flags = MAP_RULE_NONE;
+    }
+
+    if (strcmp(section, "TERRAIN_TYPE") != 0)
     {
         fclose(file);
         return false;
@@ -289,7 +352,6 @@ bool MapIO_LoadV1(Map *map, const char *path)
     Map_ClearAuthoredEntities(map);
     while (true)
     {
-        char section[64];
         if (fscanf(file, "%63s", section) != 1)
         {
             fclose(file);
@@ -373,6 +435,43 @@ bool MapIO_LoadV1(Map *map, const char *path)
             continue;
         }
 
+        if (strcmp(section, "SCRIPT_OBJECTS") == 0)
+        {
+            int count = 0;
+            if (!MapIO_ReadInt(file, &count))
+            {
+                fclose(file);
+                return false;
+            }
+            if (count < 0 || count > MAX_RESOURCES)
+            {
+                fclose(file);
+                return false;
+            }
+
+            for (int i = 0; i < count; ++i)
+            {
+                int tx = 0;
+                int ty = 0;
+                int type = 0;
+                int param = 0;
+                if (!MapIO_ReadInt(file, &tx) ||
+                    !MapIO_ReadInt(file, &ty) ||
+                    !MapIO_ReadInt(file, &type) ||
+                    !MapIO_ReadInt(file, &param))
+                {
+                    fclose(file);
+                    return false;
+                }
+                if (!Map_AddScriptObject(map, tx, ty, type, param))
+                {
+                    fclose(file);
+                    return false;
+                }
+            }
+            continue;
+        }
+
         fclose(file);
         return false;
     }
@@ -388,24 +487,32 @@ bool MapIO_LoadV1(Map *map, const char *path)
         }
     }
 
-    return MapIO_ValidateV1(map);
+    return MapIO_ValidateV1Detailed(map, NULL, 0);
 }
 
 bool MapIO_ValidateV1(const Map *map)
 {
+    return MapIO_ValidateV1Detailed(map, NULL, 0);
+}
+
+bool MapIO_ValidateV1Detailed(const Map *map, char *out_reason, int out_reason_size)
+{
     if (!map)
     {
+        MapIO_SetReason(out_reason, out_reason_size, "Map pointer is null.");
         return false;
     }
 
     if (map->header.version != 1)
     {
+        MapIO_SetReason(out_reason, out_reason_size, "Header version must be 1.");
         return false;
     }
     if (map->header.width != MAP_WIDTH ||
         map->header.height != MAP_HEIGHT ||
         map->header.tile_size != TILE_SIZE)
     {
+        MapIO_SetReason(out_reason, out_reason_size, "Header width/height/tile_size mismatch fixed runtime grid.");
         return false;
     }
 
@@ -415,12 +522,14 @@ bool MapIO_ValidateV1(const Map *map)
         {
             if (map->terrain_type[y][x] >= MAP_TERRAIN_COUNT)
             {
+                MapIO_SetReason(out_reason, out_reason_size, "Terrain type is out of range.");
                 return false;
             }
 
             // Move cost zero is invalid in v1.
             if (map->move_cost[y][x] == 0)
             {
+                MapIO_SetReason(out_reason, out_reason_size, "Move cost cannot be zero.");
                 return false;
             }
 
@@ -428,6 +537,7 @@ bool MapIO_ValidateV1(const Map *map)
             if (map->blocked_building[y][x] != 0 ||
                 map->blocked_resource[y][x] != 0)
             {
+                MapIO_SetReason(out_reason, out_reason_size, "Runtime blockers must not be serialized.");
                 return false;
             }
         }
@@ -438,15 +548,18 @@ bool MapIO_ValidateV1(const Map *map)
         const MapPlayerStart *start = &map->player_starts[i];
         if (start->player_slot < 0 || start->player_slot >= MAX_PLAYERS)
         {
+            MapIO_SetReason(out_reason, out_reason_size, "Player start slot out of range.");
             return false;
         }
         if (!Map_IsInside(map, start->tx, start->ty))
         {
+            MapIO_SetReason(out_reason, out_reason_size, "Player start out of bounds.");
             return false;
         }
         if (!Map_IsWalkableStatic(map, start->tx, start->ty) ||
             !Map_IsBuildableStatic(map, start->tx, start->ty))
         {
+            MapIO_SetReason(out_reason, out_reason_size, "Player start must be walkable and buildable.");
             return false;
         }
     }
@@ -456,14 +569,32 @@ bool MapIO_ValidateV1(const Map *map)
         const MapResourceSpawn *spawn = &map->resource_spawns[i];
         if (!Map_IsInside(map, spawn->tx, spawn->ty))
         {
+            MapIO_SetReason(out_reason, out_reason_size, "Resource spawn out of bounds.");
             return false;
         }
         if (spawn->amount <= 0)
         {
+            MapIO_SetReason(out_reason, out_reason_size, "Resource amount must be positive.");
             return false;
         }
         if ((map->terrain_flags[spawn->ty][spawn->tx] & MAP_TILEFLAG_RESOURCE_ALLOWED) == 0)
         {
+            MapIO_SetReason(out_reason, out_reason_size, "Resource spawn must be on resource-allowed tile.");
+            return false;
+        }
+    }
+
+    for (int i = 0; i < map->script_object_count; ++i)
+    {
+        const MapScriptObject *obj = &map->script_objects[i];
+        if (!Map_IsInside(map, obj->tx, obj->ty))
+        {
+            MapIO_SetReason(out_reason, out_reason_size, "Script object out of bounds.");
+            return false;
+        }
+        if (obj->type < 0 || obj->type >= MAP_SCRIPT_OBJECT_COUNT)
+        {
+            MapIO_SetReason(out_reason, out_reason_size, "Script object type out of range.");
             return false;
         }
     }
@@ -477,11 +608,13 @@ bool MapIO_ValidateV1(const Map *map)
             const MapPlayerStart *b = &map->player_starts[j];
             if (!MapIO_HasStaticPath(map, a->tx, a->ty, b->tx, b->ty))
             {
+                MapIO_SetReason(out_reason, out_reason_size, "Player starts are not mutually reachable.");
                 return false;
             }
         }
     }
 
+    MapIO_SetReason(out_reason, out_reason_size, "Validation OK.");
     return true;
 }
 

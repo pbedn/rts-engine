@@ -14,6 +14,8 @@ static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
     Map source;
     make_empty_map(&source);
     source.header.seed = 4242;
+    strcpy(source.header.name, "roundtrip_meta");
+    source.header.rule_flags = MAP_RULE_NO_RUSH;
 
     Map_SetTerrainType(&source, 2, 3, MAP_TERRAIN_DIRT);
     Map_SetTerrainFlags(&source, 2, 3, MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_RESOURCE_ALLOWED);
@@ -30,6 +32,7 @@ static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
     assert(Map_AddPlayerStart(&source, 0, 1, 1));
     assert(Map_AddPlayerStart(&source, 1, 12, 10));
     assert(Map_AddResourceSpawn(&source, 9, 5, 3, 150));
+    assert(Map_AddScriptObject(&source, 4, 4, MAP_SCRIPT_OBJECT_WAYPOINT, 9));
 
     assert(MapIO_SaveV1(&source, path));
 
@@ -44,6 +47,9 @@ static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
     assert(loaded.header.seed == 4242);
     assert(loaded.player_start_count == 2);
     assert(loaded.resource_spawn_count == 1);
+    assert(loaded.script_object_count == 1);
+    assert(strcmp(loaded.header.name, "roundtrip_meta") == 0);
+    assert(loaded.header.rule_flags == MAP_RULE_NO_RUSH);
 
     assert(loaded.terrain_type[3][2] == MAP_TERRAIN_DIRT);
     assert(loaded.terrain_flags[3][2] == (MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_RESOURCE_ALLOWED));
@@ -55,6 +61,9 @@ static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
 
     assert(!Map_IsBlockedRuntime(&loaded, 2, 3));
     assert(!Map_IsBlockedRuntime(&loaded, 9, 5));
+    assert(loaded.script_objects[0].tx == 4);
+    assert(loaded.script_objects[0].type == MAP_SCRIPT_OBJECT_WAYPOINT);
+    assert(loaded.script_objects[0].param == 9);
 }
 
 static void test_map_v1_load_rejects_invalid_header_dimensions(void)
@@ -148,6 +157,17 @@ static void test_map_v1_validation_rejects_unreachable_player_starts(void)
     assert(!MapIO_ValidateV1(&map));
 }
 
+static void test_map_v1_detailed_validation_returns_reason(void)
+{
+    Map map;
+    make_empty_map(&map);
+    map.move_cost[0][0] = 0;
+
+    char reason[128] = {0};
+    assert(!MapIO_ValidateV1Detailed(&map, reason, (int)sizeof(reason)));
+    assert(strstr(reason, "Move cost") != NULL);
+}
+
 static void test_map_list_returns_sorted_map_stems_only(void)
 {
     const char *dir = "/tmp/rts_map_list_test";
@@ -183,5 +203,6 @@ void Test_MapIO_Run(void)
     test_map_v1_load_rejects_invalid_header_dimensions();
     test_map_v1_validation_rejects_invalid_cell_data();
     test_map_v1_validation_rejects_unreachable_player_starts();
+    test_map_v1_detailed_validation_returns_reason();
     test_map_list_returns_sorted_map_stems_only();
 }

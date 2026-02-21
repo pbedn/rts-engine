@@ -1,4 +1,5 @@
 #include "map.h"
+#include <string.h>
 
 /*
     Map module owns spatial grid.
@@ -34,8 +35,12 @@ void Map_Init(Map *map)
     map->header.height = MAP_HEIGHT;
     map->header.tile_size = TILE_SIZE;
     map->header.seed = 0;
+    strncpy(map->header.name, "default_v1", sizeof(map->header.name) - 1);
+    map->header.name[sizeof(map->header.name) - 1] = '\0';
+    map->header.rule_flags = MAP_RULE_NONE;
     map->player_start_count = 0;
     map->resource_spawn_count = 0;
+    map->script_object_count = 0;
 
     for (int y = 0; y < MAP_HEIGHT; y++)
     {
@@ -296,6 +301,30 @@ bool Map_AddResourceSpawn(Map *map, int tx, int ty, int type, int amount)
     return true;
 }
 
+bool Map_AddScriptObject(Map *map, int tx, int ty, int type, int param)
+{
+    if (!map || !Map_IsInside(map, tx, ty))
+    {
+        return false;
+    }
+    if (type < 0 || type >= MAP_SCRIPT_OBJECT_COUNT)
+    {
+        return false;
+    }
+    if (map->script_object_count >= MAX_RESOURCES)
+    {
+        return false;
+    }
+
+    MapScriptObject *obj = &map->script_objects[map->script_object_count];
+    obj->tx = tx;
+    obj->ty = ty;
+    obj->type = type;
+    obj->param = param;
+    map->script_object_count++;
+    return true;
+}
+
 void Map_ClearAuthoredEntities(Map *map)
 {
     if (!map)
@@ -305,4 +334,5 @@ void Map_ClearAuthoredEntities(Map *map)
 
     map->player_start_count = 0;
     map->resource_spawn_count = 0;
+    map->script_object_count = 0;
 }

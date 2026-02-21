@@ -62,6 +62,8 @@ void Game_Init(GameState *game)
         .player_slot = 0,
         .resource_type = RESOURCE_TYPE_WOOD,
         .resource_amount = 200,
+        .script_object_type = MAP_SCRIPT_OBJECT_WAYPOINT,
+        .script_object_param = 1,
         .io_status_error = false,
         .dirty = false
     };
