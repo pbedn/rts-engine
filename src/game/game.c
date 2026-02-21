@@ -27,6 +27,7 @@ static void Game_UpdateCombat(GameState *game);
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
 static void Game_HandleUnitDeath(GameState *game, Unit *unit);
+static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static int Game_GatherAmountForType(const GameState *game, ResourceType type);
 static void Game_DepositCarry(GameState *game, Unit *unit);
 static bool Game_IsUnitIdleForOrder(const Unit *unit);
@@ -100,6 +101,7 @@ void Game_Init(GameState *game)
         Unit_Init(unit, &game->map, initial_positions[i][0], initial_positions[i][1]);
         unit->id = game->unit_count;
         unit->owner_id = owner_id;
+        Game_ApplyOwnerCombatTuning(unit);
         unit->ai_state = (owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
         unit->carry_capacity = game->economy.unit_carry_capacity;
         game->players[owner_id].population_used += unit->population_cost;
@@ -750,6 +752,7 @@ static void Game_UpdateTrainingQueues(GameState *game, float dt)
         Unit_Init(unit, &game->map, spawn_tx, spawn_ty);
         unit->id = game->unit_count;
         unit->owner_id = building->owner_id;
+        Game_ApplyOwnerCombatTuning(unit);
         unit->ai_state = (building->owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
         unit->carry_capacity = game->economy.unit_carry_capacity;
         game->unit_count++;
@@ -1142,6 +1145,19 @@ static void Game_HandleUnitDeath(GameState *game, Unit *unit)
     unit->carry_amount = 0;
     unit->movement.count = 0;
     unit->movement.current_index = 0;
+}
+
+static void Game_ApplyOwnerCombatTuning(Unit *unit)
+{
+    if (unit->owner_id != 1)
+    {
+        return;
+    }
+
+    // Testing aid: keep enemy villagers weaker so early manual testing is easier.
+    unit->max_health = 70;
+    unit->health = 70;
+    unit->attack_damage = 6;
 }
 
 static void Game_ApplyUnitSeparation(GameState *game)

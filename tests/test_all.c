@@ -444,6 +444,29 @@ static void test_build_assist_reassigns_builder_immediately(void)
     ));
 }
 
+static void test_enemy_units_are_weaker_for_testing(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    bool found_enemy = false;
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        const Unit *unit = &game.units[i];
+        if (!unit->active || unit->owner_id != 1)
+        {
+            continue;
+        }
+
+        found_enemy = true;
+        assert(unit->max_health == 70);
+        assert(unit->health == 70);
+        assert(unit->attack_damage == 6);
+    }
+
+    assert(found_enemy);
+}
+
 int main(void)
 {
     printf("Running core test suite...\n");
@@ -465,6 +488,7 @@ int main(void)
     test_building_blueprint_and_init_fields();
     test_gamestate_afford_spend_refund_and_prereq();
     test_build_assist_reassigns_builder_immediately();
+    test_enemy_units_are_weaker_for_testing();
 
     printf("All core tests passed.\n");
     return 0;
