@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <math.h>
 #include "../core/gamestate.h"
 #include "../input/input.h"
 #include "../render/render.h"
@@ -13,6 +14,7 @@ static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static void Game_HandleBuildRequest(GameState *game);
 static void Game_HandleGatherOrder(GameState *game);
 static void Game_HandleAttackOrder(GameState *game);
+static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
 static void Game_UpdateAI(GameState *game);
 static void Game_UpdateCombat(GameState *game);
@@ -27,6 +29,7 @@ static bool Game_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int widt
 static bool Game_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
 static int Game_FindNearestDropoffBuilding(const GameState *game, const Unit *unit);
 static void Game_CancelUnitResourceJob(Unit *unit);
+static float Game_ClampFloat(float value, float min_value, float max_value);
 
 /*
     Game module orchestrates subsystems.
@@ -210,6 +213,7 @@ void Game_Update(GameState *game, float dt)
         Unit_Update(&game->units[i], &game->map, dt);
     }
 
+    Game_ApplyUnitSeparation(game);
     Game_UpdateResourceJobs(game, dt);
     Game_UpdateAI(game);
     Game_UpdateCombat(game);
@@ -731,12 +735,13 @@ static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeke
 
 static void Game_HandleUnitDeath(GameState *game, Unit *unit)
 {
+    (void)game;
+
     if (!unit->active)
     {
         return;
     }
 
-    Map_SetOccupied(&game->map, unit->tx, unit->ty, false);
     unit->active = false;
     unit->moving = false;
     unit->selected = false;
@@ -748,6 +753,71 @@ static void Game_HandleUnitDeath(GameState *game, Unit *unit)
     unit->carry_amount = 0;
     unit->movement.count = 0;
     unit->movement.current_index = 0;
+}
+
+static void Game_ApplyUnitSeparation(GameState *game)
+{
+    const float min_center_distance = UNIT_COLLISION_RADIUS_PIXELS * 2.0f;
+    const float min_center_distance_sq = min_center_distance * min_center_distance;
+    const float max_wx = MAP_WIDTH * TILE_SIZE - TILE_SIZE;
+    const float max_wy = MAP_HEIGHT * TILE_SIZE - TILE_SIZE;
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *a = &game->units[i];
+        if (!a->active)
+            continue;
+
+        float a_cx = a->wx + TILE_SIZE * 0.5f;
+        float a_cy = a->wy + TILE_SIZE * 0.5f;
+
+        for (int j = i + 1; j < game->unit_count; ++j)
+        {
+            Unit *b = &game->units[j];
+            if (!b->active)
+                continue;
+
+            float b_cx = b->wx + TILE_SIZE * 0.5f;
+            float b_cy = b->wy + TILE_SIZE * 0.5f;
+
+            float dx = b_cx - a_cx;
+            float dy = b_cy - a_cy;
+            float dist_sq = dx * dx + dy * dy;
+
+            if (dist_sq >= min_center_distance_sq)
+            {
+                continue;
+            }
+
+            // Deterministic fallback axis for near-overlapping centers.
+            if (dist_sq < 0.0001f)
+            {
+                float dir = (a->id < b->id) ? -1.0f : 1.0f;
+                dx = dir;
+                dy = 0.0f;
+                dist_sq = 1.0f;
+            }
+
+            float dist = sqrtf(dist_sq);
+            float nx = dx / dist;
+            float ny = dy / dist;
+            float overlap = min_center_distance - dist;
+            float push = overlap * 0.5f * UNIT_SEPARATION_STRENGTH;
+
+            a->wx -= nx * push;
+            a->wy -= ny * push;
+            b->wx += nx * push;
+            b->wy += ny * push;
+
+            a->wx = Game_ClampFloat(a->wx, 0.0f, max_wx);
+            a->wy = Game_ClampFloat(a->wy, 0.0f, max_wy);
+            b->wx = Game_ClampFloat(b->wx, 0.0f, max_wx);
+            b->wy = Game_ClampFloat(b->wy, 0.0f, max_wy);
+
+            a_cx = a->wx + TILE_SIZE * 0.5f;
+            a_cy = a->wy + TILE_SIZE * 0.5f;
+        }
+    }
 }
 
 static bool Game_IsUnitIdleForOrder(const Unit *unit)
@@ -845,6 +915,15 @@ static void Game_CancelUnitResourceJob(Unit *unit)
     unit->task = UNIT_TASK_IDLE;
     unit->target_resource_id = -1;
     unit->gather_timer = 0.0f;
+}
+
+static float Game_ClampFloat(float value, float min_value, float max_value)
+{
+    if (value < min_value)
+        return min_value;
+    if (value > max_value)
+        return max_value;
+    return value;
 }
 
 static int Game_GatherAmountForType(const GameState *game, ResourceType type)

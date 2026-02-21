@@ -18,13 +18,13 @@ static bool Unit_StartNextStep(Unit *unit);
 
 void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 {
+    (void)map;
+
     unit->active = true;
     unit->owner_id = 0;
     unit->population_cost = 1;
     unit->tx = tx;
     unit->ty = ty;
-
-    Map_SetOccupied(map, tx, ty, true);
 
     // Start world position aligned with tile
     unit->wx = tx * TILE_SIZE;
@@ -60,6 +60,8 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 
 void Unit_Update(Unit *unit, Map *map, float dt)
 {
+    (void)map;
+
     if (!unit->active)
         return;
 
@@ -94,11 +96,9 @@ void Unit_Update(Unit *unit, Map *map, float dt)
             unit->wx = target_wx;
             unit->wy = target_wy;
 
-            Map_SetOccupied(map, unit->tx, unit->ty, false);
             // Commit tile position
             unit->tx = unit->target_tx;
             unit->ty = unit->target_ty;
-            Map_SetOccupied(map, unit->tx, unit->ty, true);
 
             unit->moving = false;
 

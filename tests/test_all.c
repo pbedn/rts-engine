@@ -83,7 +83,27 @@ static void test_unit_init_defaults(void)
     assert(unit.carry_amount == 0);
     assert(unit.carry_resource_type == RESOURCE_TYPE_NONE);
     assert(unit.ai_state == UNIT_AI_NONE);
-    assert(Map_IsOccupied(&map, 2, 3));
+    assert(!Map_IsOccupied(&map, 2, 3));
+}
+
+static void test_unit_movement_does_not_touch_map_occupancy(void)
+{
+    Map map;
+    Unit unit = (Unit){0};
+    Path debug_path = (Path){0};
+    make_empty_map(&map);
+
+    Unit_Init(&unit, &map, 1, 1);
+    assert(!Map_IsOccupied(&map, 1, 1));
+
+    Command_MoveUnit(&unit, &map, 4, 1, &debug_path);
+    for (int i = 0; i < 300; ++i)
+    {
+        Unit_Update(&unit, &map, 1.0f / 60.0f);
+    }
+
+    // Units are now continuous movers and should not reserve tile occupancy.
+    assert(!Map_IsOccupied(&map, unit.tx, unit.ty));
 }
 
 static void test_command_move_unit_queue_population(void)
@@ -255,6 +275,7 @@ int main(void)
     test_pathfinding_blocked_goal();
     test_pathfinding_same_tile();
     test_unit_init_defaults();
+    test_unit_movement_does_not_touch_map_occupancy();
     test_command_move_unit_queue_population();
     test_command_move_unit_failed_path_clears_queue();
     test_resource_init_and_names();

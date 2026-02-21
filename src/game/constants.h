@@ -7,8 +7,8 @@
 #define MAX_PLAYERS 2
 
 // Map properties
-#define MAP_WIDTH 20
-#define MAP_HEIGHT 15
+#define MAP_WIDTH 30
+#define MAP_HEIGHT 20
 #define TILE_SIZE 32
 
 // Phase 5
@@ -33,3 +33,7 @@
 
 // Phase 8
 #define AI_AGGRO_RANGE_TILES 8
+
+// Phase A2.5
+#define UNIT_COLLISION_RADIUS_PIXELS 10.0f
+#define UNIT_SEPARATION_STRENGTH 0.35f

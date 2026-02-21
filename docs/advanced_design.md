@@ -111,6 +111,26 @@ Deliverables:
 - `PlayerState`, pop cap buildings, unit pop cost checks.
 - Defeat if no surviving critical assets (configurable rule).
 
+### Phase A2.5 - Unit Locomotion Model Upgrade
+Goal:
+- Move units from strict tile occupancy to continuous movement occupancy.
+- Keep terrain/buildings/resources as tile blockers.
+Deliverables:
+- Units no longer reserve tiles in map occupancy.
+- Unit collision radius and local separation/repulsion.
+- Grid pathfinding retained; path execution becomes continuous with crowd handling.
+- Group movement pressure tests to avoid deadlocks and unit clumping.
+
+### Phase A2.6 - Readability and UX Layer (No Art/Audio)
+Goal:
+- Make the shape-based simulation clearly playable before deeper systems.
+Deliverables:
+- Ownership colors for units/buildings and stronger selection clarity.
+- Command feedback markers (move/gather/attack).
+- Unit state visualization (idle/moving/gathering/returning/attacking).
+- Expanded HUD: resources, pop, selected-unit summary, alerts.
+- Optional logic-only minimap for battlefield awareness.
+
 ### Phase A3 - Construction Pipeline
 Goal:
 - Construction takes time and builder commitment.
@@ -118,6 +138,14 @@ Goal:
 Deliverables:
 - `BuildingType` definitions.
 - Build progress system, interruption/cancel behavior.
+
+### Phase A3.5 - Production UX Layer
+Goal:
+- Make construction/training systems operationally readable.
+Deliverables:
+- Build/train queue visualization and progress display.
+- Disabled-action reasons in HUD (cost/prereq/pop-cap).
+- Rally point and spawn feedback markers.
 
 ### Phase A4 - Unit Production System
 Goal:
@@ -143,6 +171,14 @@ Deliverables:
 - Unit combat stats schema, projectile subsystem.
 - Targeting priorities, attack-move behavior.
 
+### Phase A6.5 - Combat Readability Layer
+Goal:
+- Improve tactical clarity without art/sound dependencies.
+Deliverables:
+- Attack range previews and cooldown feedback.
+- Target/focus indicators and hit feedback.
+- Better visibility of unit roles and threat focus.
+
 ### Phase A7 - Formations and Group Commands
 Goal:
 - Stable control groups and formation movement.
@@ -157,6 +193,14 @@ Goal:
 Deliverables:
 - Visibility grids (`visible`, `explored`) per player.
 - Enemy information gating based on visibility.
+
+### Phase A8.5 - Fog and Intel UX Layer
+Goal:
+- Make fog-of-war information readable and actionable.
+Deliverables:
+- Distinct visible/explored/unexplored presentation.
+- Last-known enemy ghosting/silhouette markers.
+- Scouting and contact alerts in HUD.
 
 ### Phase A9 - Map Objects and Economy Extensions
 Goal:
@@ -186,6 +230,14 @@ Deliverables:
 - Fixed tick loop, deterministic RNG handling.
 - Replay event log and snapshot/load format.
 
+### Phase A12.5 - Debug and Replay Inspector
+Goal:
+- Improve balance iteration and desync/debug speed.
+Deliverables:
+- Tick-step, pause, and simulation speed controls.
+- Overlay toggles for pathing, collision, AI states, and economy rates.
+- Replay inspection hooks for core events.
+
 ### Phase A13 - Scale and Optimization
 Goal:
 - Support AoE-like match scale smoothly.
@@ -198,13 +250,15 @@ Deliverables:
 ## 4. Implementation Order Notes
 
 Recommended strict order:
-1. `A1 -> A2 -> A3 -> A4 -> A5` (economy/production/tech backbone first)
-2. `A6 -> A7 -> A8` (combat + control + visibility)
+1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A5` (economy/ownership/locomotion/ux backbone first)
+2. `A6 -> A6.5 -> A7 -> A8 -> A8.5` (combat/control/visibility with readability support)
 3. `A9 -> A10 -> A11` (full game loop + AI)
-4. `A12 -> A13` (stability + performance hardening)
+4. `A12 -> A12.5 -> A13` (stability/debugability/performance hardening)
 
 Rationale:
 - Economy and production systems are prerequisites for meaningful strategy.
+- Continuous locomotion before production/combat expansion prevents heavy rework.
+- Readability layers should ship alongside core systems, not after them.
 - Advanced combat without production/tech causes rework.
 - AI should be implemented after systemic rules are stable.
 
