@@ -7,12 +7,23 @@
 #include "../core/building.h"
 #include "../core/player.h"
 #include "../core/resource.h"
+#include "../core/map_io.h"
 #include "balance.h"
 #include "scene_manager.h"
 #include "combat_ai.h"
 #include "order_system.h"
 #include "build_system.h"
 #include "economy_system.h"
+
+#define DEFAULT_MAP_PATH "assets/maps/default_v1.map"
+
+static bool Game_LoadMapOrFallback(Map *map);
+static void Game_BuildFallbackMapData(Map *map);
+static bool Game_FindPlayerStart(const Map *map, int player_slot, int *out_tx, int *out_ty);
+static void Game_SpawnInitialUnitsFromMap(GameState *game);
+static void Game_SpawnInitialTownCenter(GameState *game);
+static void Game_SpawnResourcesFromMap(GameState *game);
+static void Game_SpawnUnitForOwner(GameState *game, int owner_id, int tx, int ty);
 
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_RepathStuckUnits(GameState *game, float dt);
@@ -34,29 +45,7 @@ static float Game_ClampFloat(float value, float min_value, float max_value);
 
 void Game_Init(GameState *game)
 {
-    static const int initial_positions[][2] = {
-        {5, 5},
-        {7, 5},
-        {5, 7},
-        {7, 7},
-        {14, 5},
-        {14, 7},
-        {16, 6}
-    };
-    static const struct
-    {
-        int tx;
-        int ty;
-        int amount;
-        ResourceType type;
-    } initial_resources[] = {
-        {12, 4, 220, RESOURCE_TYPE_WOOD},
-        {14, 10, 170, RESOURCE_TYPE_GOLD},
-        {3, 11, 260, RESOURCE_TYPE_FOOD},
-        {9, 11, 240, RESOURCE_TYPE_STONE}
-    };
-
-    Map_Init(&game->map);
+    Game_LoadMapOrFallback(&game->map);
 
     Balance_InitEconomy(game);
 
@@ -67,63 +56,12 @@ void Game_Init(GameState *game)
     }
 
     game->unit_count = 0;
-    int initial_unit_count = (int)(sizeof(initial_positions) / sizeof(initial_positions[0]));
-    for (int i = 0; i < initial_unit_count; ++i)
-    {
-        int owner_id = (i < 4) ? 0 : 1;
-        if (!GameState_CanSpawnUnitForPlayer(game, owner_id, 1))
-        {
-            continue;
-        }
-
-        Unit *unit = &game->units[game->unit_count];
-        Unit_Init(unit, &game->map, initial_positions[i][0], initial_positions[i][1]);
-        unit->id = game->unit_count;
-        unit->owner_id = owner_id;
-        Game_ApplyOwnerCombatTuning(unit);
-        unit->ai_state = (owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
-        unit->carry_capacity = game->economy.unit_carry_capacity;
-        game->players[owner_id].population_used += unit->population_cost;
-        game->unit_count++;
-    }
+    Game_SpawnInitialUnitsFromMap(game);
 
     game->building_count = 0;
-    Building_Init(
-        &game->buildings[game->building_count],
-        game->building_count,
-        0,
-        1,
-        1,
-        BUILDING_FOOTPRINT_W,
-        BUILDING_FOOTPRINT_H,
-        BUILDING_POP_CAP_BONUS,
-        BUILDING_TYPE_TOWN_CENTER,
-        false,
-        0.0f,
-        -1
-    );
-    for (int y = 1; y < 1 + BUILDING_FOOTPRINT_H; ++y)
-    {
-        for (int x = 1; x < 1 + BUILDING_FOOTPRINT_W; ++x)
-        {
-            Map_SetOccupied(&game->map, x, y, true);
-        }
-    }
-    game->building_count++;
+    Game_SpawnInitialTownCenter(game);
 
-    game->resource_count = (int)(sizeof(initial_resources) / sizeof(initial_resources[0]));
-    for (int i = 0; i < game->resource_count; ++i)
-    {
-        int tx = initial_resources[i].tx;
-        int ty = initial_resources[i].ty;
-        int amount = initial_resources[i].amount;
-        ResourceType type = initial_resources[i].type;
-        Resource_Init(&game->resources[i], i, tx, ty, amount, type);
-        if (game->resources[i].active)
-        {
-            Map_SetOccupied(&game->map, tx, ty, true);
-        }
-    }
+    Game_SpawnResourcesFromMap(game);
 
     game->time = 0.0f;
 
@@ -267,6 +205,180 @@ static void Game_ApplyOwnerCombatTuning(Unit *unit)
     unit->max_health = 30;
     unit->health = 30;
     unit->attack_damage = 6;
+}
+
+static bool Game_LoadMapOrFallback(Map *map)
+{
+    if (MapIO_LoadV1(map, DEFAULT_MAP_PATH))
+    {
+        return true;
+    }
+
+    Game_BuildFallbackMapData(map);
+    return false;
+}
+
+static void Game_BuildFallbackMapData(Map *map)
+{
+    Map_Init(map);
+    Map_ClearAuthoredEntities(map);
+    map->header.seed = 1337;
+
+    Map_AddPlayerStart(map, 0, 1, 1);
+    Map_AddPlayerStart(map, 1, 14, 5);
+
+    Map_AddResourceSpawn(map, 12, 4, RESOURCE_TYPE_WOOD, 220);
+    Map_AddResourceSpawn(map, 14, 10, RESOURCE_TYPE_GOLD, 170);
+    Map_AddResourceSpawn(map, 3, 11, RESOURCE_TYPE_FOOD, 260);
+    Map_AddResourceSpawn(map, 9, 11, RESOURCE_TYPE_STONE, 240);
+}
+
+static bool Game_FindPlayerStart(const Map *map, int player_slot, int *out_tx, int *out_ty)
+{
+    if (!map || !out_tx || !out_ty)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < map->player_start_count; ++i)
+    {
+        const MapPlayerStart *start = &map->player_starts[i];
+        if (start->player_slot == player_slot)
+        {
+            *out_tx = start->tx;
+            *out_ty = start->ty;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void Game_SpawnUnitForOwner(GameState *game, int owner_id, int tx, int ty)
+{
+    if (game->unit_count >= MAX_UNITS)
+    {
+        return;
+    }
+    if (!Map_IsInside(&game->map, tx, ty) || !Map_IsWalkable(&game->map, tx, ty))
+    {
+        return;
+    }
+    if (!GameState_CanSpawnUnitForPlayer(game, owner_id, 1))
+    {
+        return;
+    }
+
+    Unit *unit = &game->units[game->unit_count];
+    Unit_Init(unit, &game->map, tx, ty);
+    unit->id = game->unit_count;
+    unit->owner_id = owner_id;
+    Game_ApplyOwnerCombatTuning(unit);
+    unit->ai_state = (owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
+    unit->carry_capacity = game->economy.unit_carry_capacity;
+    game->players[owner_id].population_used += unit->population_cost;
+    game->unit_count++;
+}
+
+static void Game_SpawnInitialUnitsFromMap(GameState *game)
+{
+    static const int p0_offsets[][2] = {
+        {4, 4},
+        {6, 4},
+        {4, 6},
+        {6, 6}
+    };
+    static const int p1_offsets[][2] = {
+        {0, 0},
+        {0, 2},
+        {2, 1}
+    };
+
+    int start0_tx = 1;
+    int start0_ty = 1;
+    int start1_tx = 14;
+    int start1_ty = 5;
+    (void)Game_FindPlayerStart(&game->map, 0, &start0_tx, &start0_ty);
+    (void)Game_FindPlayerStart(&game->map, 1, &start1_tx, &start1_ty);
+
+    for (int i = 0; i < (int)(sizeof(p0_offsets) / sizeof(p0_offsets[0])); ++i)
+    {
+        Game_SpawnUnitForOwner(game, 0, start0_tx + p0_offsets[i][0], start0_ty + p0_offsets[i][1]);
+    }
+    for (int i = 0; i < (int)(sizeof(p1_offsets) / sizeof(p1_offsets[0])); ++i)
+    {
+        Game_SpawnUnitForOwner(game, 1, start1_tx + p1_offsets[i][0], start1_ty + p1_offsets[i][1]);
+    }
+}
+
+static void Game_SpawnInitialTownCenter(GameState *game)
+{
+    int start_tx = 1;
+    int start_ty = 1;
+    (void)Game_FindPlayerStart(&game->map, 0, &start_tx, &start_ty);
+    if (!Map_IsInside(&game->map, start_tx, start_ty))
+    {
+        start_tx = 1;
+        start_ty = 1;
+    }
+
+    Building_Init(
+        &game->buildings[game->building_count],
+        game->building_count,
+        0,
+        start_tx,
+        start_ty,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS,
+        BUILDING_TYPE_TOWN_CENTER,
+        false,
+        0.0f,
+        -1
+    );
+    for (int y = start_ty; y < start_ty + BUILDING_FOOTPRINT_H; ++y)
+    {
+        for (int x = start_tx; x < start_tx + BUILDING_FOOTPRINT_W; ++x)
+        {
+            Map_SetOccupied(&game->map, x, y, true);
+        }
+    }
+    game->building_count++;
+}
+
+static void Game_SpawnResourcesFromMap(GameState *game)
+{
+    game->resource_count = 0;
+
+    int spawn_count = game->map.resource_spawn_count;
+    if (spawn_count > MAX_RESOURCES)
+    {
+        spawn_count = MAX_RESOURCES;
+    }
+
+    for (int i = 0; i < spawn_count; ++i)
+    {
+        const MapResourceSpawn *spawn = &game->map.resource_spawns[i];
+        ResourceType type = RESOURCE_TYPE_NONE;
+        if (spawn->type > RESOURCE_TYPE_NONE && spawn->type < RESOURCE_TYPE_COUNT)
+        {
+            type = (ResourceType)spawn->type;
+        }
+
+        Resource_Init(
+            &game->resources[game->resource_count],
+            game->resource_count,
+            spawn->tx,
+            spawn->ty,
+            spawn->amount,
+            type
+        );
+        if (game->resources[game->resource_count].active)
+        {
+            Map_SetOccupied(&game->map, spawn->tx, spawn->ty, true);
+        }
+        game->resource_count++;
+    }
 }
 
 static void Game_ApplyUnitSeparation(GameState *game)

@@ -222,6 +222,32 @@ static void test_scene_toggle_roundtrip(void)
     assert(game.active_scene == SCENE_MATCH);
 }
 
+static void test_game_init_uses_map_authored_spawns(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    assert(game.map.player_start_count >= 1);
+    assert(game.map.resource_spawn_count == game.resource_count);
+    assert(game.building_count >= 1);
+
+    int start0_tx = -1;
+    int start0_ty = -1;
+    for (int i = 0; i < game.map.player_start_count; ++i)
+    {
+        if (game.map.player_starts[i].player_slot == 0)
+        {
+            start0_tx = game.map.player_starts[i].tx;
+            start0_ty = game.map.player_starts[i].ty;
+            break;
+        }
+    }
+    assert(start0_tx >= 0 && start0_ty >= 0);
+    assert(game.buildings[0].tx == start0_tx);
+    assert(game.buildings[0].ty == start0_ty);
+}
+
 static void test_tech_scene_blocks_world_orders(void)
 {
     GameState game = (GameState){0};
@@ -402,6 +428,7 @@ void Test_GameIntegration_Run(void)
     test_enemy_units_are_weaker_for_testing();
     test_training_queue_deterministic_multi_spawn();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
+    test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();
