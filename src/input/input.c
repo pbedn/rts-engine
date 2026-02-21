@@ -492,14 +492,14 @@ static void Input_HandleEditorScene(GameState *game)
         }
         if (IsKeyPressed(KEY_ENTER))
         {
+            char map_path[128];
+            Input_EditorBuildMapPath(game, map_path, sizeof(map_path));
+            if (MapIO_SaveV1(&game->map, map_path))
+            {
+                game->editor.dirty = false;
+            }
             game->editor.editing_file_name = false;
         }
-        return;
-    }
-
-    if (IsKeyPressed(KEY_N))
-    {
-        game->editor.editing_file_name = true;
         return;
     }
 
@@ -579,10 +579,8 @@ static void Input_HandleEditorScene(GameState *game)
 
     if (IsKeyPressed(KEY_F5))
     {
-        if (MapIO_SaveV1(&game->map, map_path))
-        {
-            game->editor.dirty = false;
-        }
+        game->editor.editing_file_name = true;
+        return;
     }
     if (IsKeyPressed(KEY_F6))
     {

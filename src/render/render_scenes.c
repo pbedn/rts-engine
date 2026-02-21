@@ -129,7 +129,7 @@ void Render_DrawEditorScene(const GameState *game)
     DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
     DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
     DrawText("Map Editor", 16, 14, 26, (Color){228, 236, 246, 255});
-    DrawText("F5 Save  F6 Load  N Edit Name  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
+    DrawText("F5 Save As  F6 Load  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
 
     for (int ty = 0; ty < MAP_HEIGHT; ++ty)
     {
@@ -220,16 +220,27 @@ void Render_DrawEditorScene(const GameState *game)
         (Color){15, 20, 26, 240}
     );
 
-    char map_path_line[160];
-    snprintf(
-        map_path_line,
-        sizeof(map_path_line),
-        "Map file: maps/%s.map %s %s",
-        game->editor.map_file_stem[0] ? game->editor.map_file_stem : "default_v1",
-        game->editor.editing_file_name ? "[typing name]" : "",
-        game->editor.dirty ? "[unsaved]" : "[saved]"
+    Rectangle name_box = (Rectangle){24.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 20.0f, 560.0f, 30.0f};
+    UiBlocks_DrawPanel(name_box, (Color){20, 27, 34, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
+    DrawText("Map file:", (int)name_box.x + 8, (int)name_box.y + 6, 18, (Color){200, 220, 240, 255});
+    DrawText("maps/", (int)name_box.x + 88, (int)name_box.y + 6, 18, (Color){180, 205, 232, 255});
+    const char *stem = game->editor.map_file_stem[0] ? game->editor.map_file_stem : "default_v1";
+    int stem_x = (int)name_box.x + 140;
+    int stem_y = (int)name_box.y + 6;
+    DrawText(stem, stem_x, stem_y, 18, (Color){235, 244, 252, 255});
+    int stem_w = MeasureText(stem, 18);
+    DrawText(".map", stem_x + stem_w + 2, stem_y, 18, (Color){180, 205, 232, 255});
+    if (game->editor.editing_file_name && (((int)(GetTime() * 2.0f)) % 2 == 0))
+    {
+        DrawRectangle(stem_x + stem_w + 1, stem_y + 2, 2, 17, (Color){240, 248, 255, 255});
+    }
+    DrawText(
+        game->editor.dirty ? "[unsaved]" : "[saved]",
+        (int)name_box.x + (int)name_box.width - 102,
+        (int)name_box.y + 6,
+        18,
+        game->editor.dirty ? (Color){252, 210, 130, 255} : (Color){164, 228, 176, 255}
     );
-    DrawText(map_path_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 24, 20, (Color){226, 236, 248, 255});
 
     char line0[256];
     snprintf(
@@ -275,7 +286,7 @@ void Render_DrawEditorScene(const GameState *game)
         DrawText(resource_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
     }
 
-    DrawText("Global: Tab tool  N filename  F5 save  F6 load  Enter play map", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 126, 18, (Color){184, 206, 228, 255});
+    DrawText("Global: Tab tool  F5 edit+save name  F6 load  Enter play map", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 126, 18, (Color){184, 206, 228, 255});
 }
 
 void Render_DrawOptionsScene(const GameState *game)
