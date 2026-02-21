@@ -1,0 +1,130 @@
+#include <assert.h>
+#include <stdio.h>
+
+#include "test_common.h"
+#include "../src/core/map_io.h"
+
+static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
+{
+    const char *path = "/tmp/rts_map_v1_roundtrip.map";
+
+    Map source;
+    make_empty_map(&source);
+    source.header.seed = 4242;
+
+    Map_SetTerrainType(&source, 2, 3, MAP_TERRAIN_DIRT);
+    Map_SetTerrainFlags(&source, 2, 3, MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_RESOURCE_ALLOWED);
+    Map_SetMoveCost(&source, 2, 3, 4);
+    Map_SetRegionId(&source, 2, 3, 7);
+
+    Map_SetTerrainType(&source, 9, 5, MAP_TERRAIN_WATER);
+    Map_SetRegionId(&source, 9, 5, 11);
+
+    // Runtime blockers must not be serialized in v1.
+    Map_SetBuildingBlocked(&source, 2, 3, true);
+    Map_SetResourceBlocked(&source, 9, 5, true);
+
+    assert(MapIO_SaveV1(&source, path));
+
+    Map loaded;
+    assert(MapIO_LoadV1(&loaded, path));
+    assert(MapIO_ValidateV1(&loaded));
+
+    assert(loaded.header.version == 1);
+    assert(loaded.header.width == MAP_WIDTH);
+    assert(loaded.header.height == MAP_HEIGHT);
+    assert(loaded.header.tile_size == TILE_SIZE);
+    assert(loaded.header.seed == 4242);
+
+    assert(loaded.terrain_type[3][2] == MAP_TERRAIN_DIRT);
+    assert(loaded.terrain_flags[3][2] == (MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_RESOURCE_ALLOWED));
+    assert(loaded.move_cost[3][2] == 4);
+    assert(loaded.region_id[3][2] == 7);
+
+    assert(loaded.terrain_type[5][9] == MAP_TERRAIN_WATER);
+    assert(loaded.region_id[5][9] == 11);
+
+    assert(!Map_IsBlockedRuntime(&loaded, 2, 3));
+    assert(!Map_IsBlockedRuntime(&loaded, 9, 5));
+}
+
+static void test_map_v1_load_rejects_invalid_header_dimensions(void)
+{
+    const char *path = "/tmp/rts_map_v1_invalid_dimensions.map";
+    FILE *file = fopen(path, "w");
+    assert(file != NULL);
+
+    fprintf(file, "RTSMAP_V1\n");
+    fprintf(file, "VERSION 1\n");
+    fprintf(file, "WIDTH 1\n");
+    fprintf(file, "HEIGHT 1\n");
+    fprintf(file, "TILE_SIZE %d\n", TILE_SIZE);
+    fprintf(file, "SEED 0\n");
+
+    fprintf(file, "TERRAIN_TYPE\n");
+    for (int y = 0; y < MAP_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MAP_WIDTH; ++x)
+        {
+            fprintf(file, "0 ");
+        }
+        fprintf(file, "\n");
+    }
+
+    fprintf(file, "TERRAIN_FLAGS\n");
+    for (int y = 0; y < MAP_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MAP_WIDTH; ++x)
+        {
+            fprintf(file, "%u ", (unsigned int)(MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_BUILDABLE));
+        }
+        fprintf(file, "\n");
+    }
+
+    fprintf(file, "MOVE_COST\n");
+    for (int y = 0; y < MAP_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MAP_WIDTH; ++x)
+        {
+            fprintf(file, "1 ");
+        }
+        fprintf(file, "\n");
+    }
+
+    fprintf(file, "REGION_ID\n");
+    for (int y = 0; y < MAP_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MAP_WIDTH; ++x)
+        {
+            fprintf(file, "-1 ");
+        }
+        fprintf(file, "\n");
+    }
+
+    fprintf(file, "END\n");
+    fclose(file);
+
+    Map map;
+    assert(!MapIO_LoadV1(&map, path));
+}
+
+static void test_map_v1_validation_rejects_invalid_cell_data(void)
+{
+    Map map;
+    make_empty_map(&map);
+    assert(MapIO_ValidateV1(&map));
+
+    map.terrain_type[0][0] = MAP_TERRAIN_COUNT;
+    assert(!MapIO_ValidateV1(&map));
+
+    make_empty_map(&map);
+    map.move_cost[0][0] = 0;
+    assert(!MapIO_ValidateV1(&map));
+}
+
+void Test_MapIO_Run(void)
+{
+    test_map_v1_save_load_roundtrip_preserves_static_layers();
+    test_map_v1_load_rejects_invalid_header_dimensions();
+    test_map_v1_validation_rejects_invalid_cell_data();
+}
