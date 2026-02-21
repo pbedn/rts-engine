@@ -139,6 +139,10 @@ void Unit_Update(Unit *unit, Map *map, float dt)
     if (dist > 0.0f)
     {
         float step = unit->speed * dt;
+        if (dist <= 1.0f)
+        {
+            step = dist;
+        }
 
         if (step >= dist)
         {

@@ -221,7 +221,7 @@ static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
 {
     int best_tx = -1;
     int best_ty = -1;
-    int best_dist = 1000000;
+    int best_score = 1000000000;
 
     for (int y = ty - 1; y <= ty + height; ++y)
     {
@@ -255,9 +255,11 @@ static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
             }
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
-            if (dist < best_dist)
+            int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
+            int score = dist * 1024 + (tie % 1024);
+            if (score < best_score)
             {
-                best_dist = dist;
+                best_score = score;
                 best_tx = x;
                 best_ty = y;
             }
