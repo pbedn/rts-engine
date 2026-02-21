@@ -213,14 +213,26 @@ void Render_DrawEditorScene(const GameState *game)
         }
     }
 
-    UiBlocks_DrawPanel(
-        (Rectangle){14.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 12.0f, (float)screen_w - 28.0f, HUD_BOTTOM_PANEL_HEIGHT - 24.0f},
-        (Color){29, 36, 44, 248},
-        (Color){110, 136, 164, 230},
-        (Color){15, 20, 26, 240}
-    );
+    Rectangle bottom_panel = (Rectangle){14.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 12.0f, (float)screen_w - 28.0f, HUD_BOTTOM_PANEL_HEIGHT - 24.0f};
+    UiBlocks_DrawPanel(bottom_panel, (Color){29, 36, 44, 248}, (Color){110, 136, 164, 230}, (Color){15, 20, 26, 240});
 
-    Rectangle name_box = (Rectangle){24.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 20.0f, 560.0f, 30.0f};
+    const float stack_margin = 8.0f;
+    Rectangle file_container = (Rectangle){bottom_panel.x + 10.0f, bottom_panel.y + 10.0f, bottom_panel.width - 20.0f, 64.0f};
+    Rectangle tool_container = (Rectangle){
+        bottom_panel.x + 10.0f,
+        file_container.y + file_container.height + stack_margin,
+        bottom_panel.width - 20.0f,
+        bottom_panel.height - file_container.height - stack_margin - 20.0f
+    };
+    if (tool_container.height < 72.0f)
+    {
+        tool_container.height = 72.0f;
+    }
+
+    UiBlocks_DrawPanel(file_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
+    UiBlocks_DrawPanel(tool_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
+
+    Rectangle name_box = (Rectangle){file_container.x + 8.0f, file_container.y + 8.0f, 560.0f, 30.0f};
     UiBlocks_DrawPanel(name_box, (Color){20, 27, 34, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
     DrawText("Map file:", (int)name_box.x + 8, (int)name_box.y + 6, 18, (Color){200, 220, 240, 255});
     DrawText("maps/", (int)name_box.x + 88, (int)name_box.y + 6, 18, (Color){180, 205, 232, 255});
@@ -243,8 +255,8 @@ void Render_DrawEditorScene(const GameState *game)
     );
     DrawText(
         game->editor.io_status,
-        (int)name_box.x,
-        (int)name_box.y + 34,
+        (int)file_container.x + 8,
+        (int)file_container.y + 42,
         16,
         game->editor.io_status_error ? (Color){255, 170, 170, 255} : (Color){166, 224, 184, 255}
     );
@@ -256,29 +268,31 @@ void Render_DrawEditorScene(const GameState *game)
         "Tool: %s",
         Render_EditorToolName(game->editor.tool)
     );
-    DrawText(line0, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 52, 20, (Color){226, 236, 248, 255});
+    int tool_text_x = (int)tool_container.x + 10;
+    int tool_text_y = (int)tool_container.y + 8;
+    DrawText(line0, tool_text_x, tool_text_y, 20, (Color){226, 236, 248, 255});
 
     if (game->editor.tool == EDITOR_TOOL_TERRAIN)
     {
-        DrawText("Terrain tool: 1 Grass  2 Dirt  3 Water  4 Cliff  |  LMB Paint  RMB Reset to Grass", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+        DrawText("Terrain tool: 1 Grass  2 Dirt  3 Water  4 Cliff  |  LMB Paint  RMB Reset to Grass", tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
     }
     else if (game->editor.tool == EDITOR_TOOL_FLAGS)
     {
-        DrawText("Flags tool: W Walkable  B Buildable  R ResourceAllowed  |  LMB Apply  RMB Reset defaults", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
-        DrawText("Legend: red X = not walkable, orange border = not buildable, purple dot = resource not allowed", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 102, 18, (Color){184, 206, 228, 255});
+        DrawText("Flags tool: W Walkable  B Buildable  R ResourceAllowed  |  LMB Apply  RMB Reset defaults", tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
+        DrawText("Legend: red X = not walkable, orange border = not buildable, purple dot = resource not allowed", tool_text_x, tool_text_y + 48, 18, (Color){184, 206, 228, 255});
     }
     else if (game->editor.tool == EDITOR_TOOL_MOVE_COST)
     {
         char cost_line[160];
         snprintf(cost_line, sizeof(cost_line), "Move cost tool: current cost %d  |  +/- change  LMB Apply  RMB Reset to 1", game->editor.move_cost);
-        DrawText(cost_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
-        DrawText("Yellow number in a tile means movement is slower there.", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 102, 18, (Color){184, 206, 228, 255});
+        DrawText(cost_line, tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
+        DrawText("Yellow number in a tile means movement is slower there.", tool_text_x, tool_text_y + 48, 18, (Color){184, 206, 228, 255});
     }
     else if (game->editor.tool == EDITOR_TOOL_PLAYER_START)
     {
         char start_line[180];
         snprintf(start_line, sizeof(start_line), "Player start tool: slot %d (P to change)  |  LMB Set start  RMB Remove start on tile", game->editor.player_slot);
-        DrawText(start_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+        DrawText(start_line, tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
     }
     else if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
     {
@@ -290,10 +304,10 @@ void Render_DrawEditorScene(const GameState *game)
             Resource_TypeShortName(game->editor.resource_type),
             game->editor.resource_amount
         );
-        DrawText(resource_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+        DrawText(resource_line, tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
     }
 
-    DrawText("Global: Tab tool  F5 edit+save name  F6 load  Enter play map", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 126, 18, (Color){184, 206, 228, 255});
+    DrawText("Global: Tab tool  F5 save-as  F6 load-as  Enter play map", tool_text_x, (int)(tool_container.y + tool_container.height) - 22, 18, (Color){184, 206, 228, 255});
 }
 
 void Render_DrawOptionsScene(const GameState *game)
