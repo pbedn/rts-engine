@@ -18,6 +18,21 @@ typedef struct {
 	int occupied;  // 1 - unit present, 0 - free
 } Tile;
 
+typedef struct
+{
+    int player_slot;
+    int tx;
+    int ty;
+} MapPlayerStart;
+
+typedef struct
+{
+    int tx;
+    int ty;
+    int type;
+    int amount;
+} MapResourceSpawn;
+
 typedef enum
 {
     MAP_TERRAIN_GRASS = 0,
@@ -58,6 +73,12 @@ typedef struct {
     // Runtime hard blockers.
     uint8_t blocked_building[MAP_HEIGHT][MAP_WIDTH];
     uint8_t blocked_resource[MAP_HEIGHT][MAP_WIDTH];
+
+    // Authored entities.
+    MapPlayerStart player_starts[MAX_PLAYERS];
+    int player_start_count;
+    MapResourceSpawn resource_spawns[MAX_RESOURCES];
+    int resource_spawn_count;
 } Map;
 
 void Map_Init(Map *map);
@@ -89,5 +110,10 @@ void Map_SetRegionId(Map *map, int tx, int ty, int16_t region_id);
 void Map_SetBuildingBlocked(Map *map, int tx, int ty, bool value);
 void Map_SetResourceBlocked(Map *map, int tx, int ty, bool value);
 void Map_ClearRuntimeBlockers(Map *map);
+
+// Authored entity helpers for map files/editor.
+bool Map_AddPlayerStart(Map *map, int player_slot, int tx, int ty);
+bool Map_AddResourceSpawn(Map *map, int tx, int ty, int type, int amount);
+void Map_ClearAuthoredEntities(Map *map);
 
 #endif

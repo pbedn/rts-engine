@@ -19,10 +19,14 @@ static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
 
     Map_SetTerrainType(&source, 9, 5, MAP_TERRAIN_WATER);
     Map_SetRegionId(&source, 9, 5, 11);
+    Map_SetTerrainFlags(&source, 9, 5, MAP_TILEFLAG_RESOURCE_ALLOWED);
 
     // Runtime blockers must not be serialized in v1.
     Map_SetBuildingBlocked(&source, 2, 3, true);
     Map_SetResourceBlocked(&source, 9, 5, true);
+    assert(Map_AddPlayerStart(&source, 0, 1, 1));
+    assert(Map_AddPlayerStart(&source, 1, 12, 10));
+    assert(Map_AddResourceSpawn(&source, 9, 5, 3, 150));
 
     assert(MapIO_SaveV1(&source, path));
 
@@ -35,6 +39,8 @@ static void test_map_v1_save_load_roundtrip_preserves_static_layers(void)
     assert(loaded.header.height == MAP_HEIGHT);
     assert(loaded.header.tile_size == TILE_SIZE);
     assert(loaded.header.seed == 4242);
+    assert(loaded.player_start_count == 2);
+    assert(loaded.resource_spawn_count == 1);
 
     assert(loaded.terrain_type[3][2] == MAP_TERRAIN_DIRT);
     assert(loaded.terrain_flags[3][2] == (MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_RESOURCE_ALLOWED));
@@ -122,9 +128,27 @@ static void test_map_v1_validation_rejects_invalid_cell_data(void)
     assert(!MapIO_ValidateV1(&map));
 }
 
+static void test_map_v1_validation_rejects_unreachable_player_starts(void)
+{
+    Map map;
+    make_empty_map(&map);
+
+    assert(Map_AddPlayerStart(&map, 0, 1, 1));
+    assert(Map_AddPlayerStart(&map, 1, 8, 1));
+    assert(MapIO_ValidateV1(&map));
+
+    for (int y = 0; y < MAP_HEIGHT; ++y)
+    {
+        Map_SetTerrainFlags(&map, 4, y, MAP_TILEFLAG_BUILDABLE | MAP_TILEFLAG_RESOURCE_ALLOWED);
+    }
+
+    assert(!MapIO_ValidateV1(&map));
+}
+
 void Test_MapIO_Run(void)
 {
     test_map_v1_save_load_roundtrip_preserves_static_layers();
     test_map_v1_load_rejects_invalid_header_dimensions();
     test_map_v1_validation_rejects_invalid_cell_data();
+    test_map_v1_validation_rejects_unreachable_player_starts();
 }

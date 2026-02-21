@@ -59,9 +59,32 @@ static void test_runtime_blockers_stack_and_clear_without_desync(void)
     assert(!Map_IsBlockedRuntime(&map, 10, 8));
 }
 
+static void test_authored_entities_add_and_clear(void)
+{
+    Map map;
+    make_empty_map(&map);
+
+    assert(Map_AddPlayerStart(&map, 0, 4, 4));
+    assert(Map_AddPlayerStart(&map, 1, 10, 10));
+    assert(map.player_start_count == 2);
+    assert(map.player_starts[0].tx == 4 && map.player_starts[1].ty == 10);
+
+    assert(Map_AddResourceSpawn(&map, 6, 6, 1, 200));
+    assert(map.resource_spawn_count == 1);
+    assert(map.resource_spawns[0].amount == 200);
+
+    assert(!Map_AddPlayerStart(&map, 2, 1, 1));
+    assert(!Map_AddResourceSpawn(&map, 1, 1, 0, 0));
+
+    Map_ClearAuthoredEntities(&map);
+    assert(map.player_start_count == 0);
+    assert(map.resource_spawn_count == 0);
+}
+
 void Test_MapLayers_Run(void)
 {
     test_map_header_defaults_match_constants();
     test_static_flags_control_walkable_and_buildable();
     test_runtime_blockers_stack_and_clear_without_desync();
+    test_authored_entities_add_and_clear();
 }

@@ -22,6 +22,67 @@ static bool MapIO_ReadUnsigned(FILE *file, unsigned int *out_value)
     return fscanf(file, "%u", out_value) == 1;
 }
 
+static bool MapIO_HasStaticPath(const Map *map, int start_tx, int start_ty, int goal_tx, int goal_ty)
+{
+    if (!Map_IsInside(map, start_tx, start_ty) ||
+        !Map_IsInside(map, goal_tx, goal_ty))
+    {
+        return false;
+    }
+    if (!Map_IsWalkableStatic(map, start_tx, start_ty) ||
+        !Map_IsWalkableStatic(map, goal_tx, goal_ty))
+    {
+        return false;
+    }
+
+    bool visited[MAP_HEIGHT][MAP_WIDTH] = {false};
+    int queue[MAP_WIDTH * MAP_HEIGHT][2];
+    int head = 0;
+    int tail = 0;
+
+    visited[start_ty][start_tx] = true;
+    queue[tail][0] = start_tx;
+    queue[tail][1] = start_ty;
+    tail++;
+
+    const int offsets[4][2] = {
+        {0, -1}, {1, 0}, {0, 1}, {-1, 0}
+    };
+
+    while (head < tail)
+    {
+        int cx = queue[head][0];
+        int cy = queue[head][1];
+        head++;
+
+        if (cx == goal_tx && cy == goal_ty)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < 4; ++i)
+        {
+            int nx = cx + offsets[i][0];
+            int ny = cy + offsets[i][1];
+            if (!Map_IsInside(map, nx, ny))
+            {
+                continue;
+            }
+            if (visited[ny][nx] || !Map_IsWalkableStatic(map, nx, ny))
+            {
+                continue;
+            }
+
+            visited[ny][nx] = true;
+            queue[tail][0] = nx;
+            queue[tail][1] = ny;
+            tail++;
+        }
+    }
+
+    return false;
+}
+
 bool MapIO_SaveV1(const Map *map, const char *path)
 {
     if (!map || !path)
@@ -80,6 +141,20 @@ bool MapIO_SaveV1(const Map *map, const char *path)
             fprintf(file, "%d ", (int)map->region_id[y][x]);
         }
         fprintf(file, "\n");
+    }
+
+    fprintf(file, "PLAYER_STARTS %d\n", map->player_start_count);
+    for (int i = 0; i < map->player_start_count; ++i)
+    {
+        const MapPlayerStart *start = &map->player_starts[i];
+        fprintf(file, "%d %d %d\n", start->player_slot, start->tx, start->ty);
+    }
+
+    fprintf(file, "RESOURCE_SPAWNS %d\n", map->resource_spawn_count);
+    for (int i = 0; i < map->resource_spawn_count; ++i)
+    {
+        const MapResourceSpawn *spawn = &map->resource_spawns[i];
+        fprintf(file, "%d %d %d %d\n", spawn->tx, spawn->ty, spawn->type, spawn->amount);
     }
 
     fprintf(file, "END\n");
@@ -210,8 +285,93 @@ bool MapIO_LoadV1(Map *map, const char *path)
         }
     }
 
-    if (!MapIO_ExpectToken(file, "END"))
+    Map_ClearAuthoredEntities(map);
+    while (true)
     {
+        char section[64];
+        if (fscanf(file, "%63s", section) != 1)
+        {
+            fclose(file);
+            return false;
+        }
+
+        if (strcmp(section, "END") == 0)
+        {
+            break;
+        }
+
+        if (strcmp(section, "PLAYER_STARTS") == 0)
+        {
+            int count = 0;
+            if (!MapIO_ReadInt(file, &count))
+            {
+                fclose(file);
+                return false;
+            }
+            if (count < 0 || count > MAX_PLAYERS)
+            {
+                fclose(file);
+                return false;
+            }
+
+            for (int i = 0; i < count; ++i)
+            {
+                int slot = 0;
+                int tx = 0;
+                int ty = 0;
+                if (!MapIO_ReadInt(file, &slot) ||
+                    !MapIO_ReadInt(file, &tx) ||
+                    !MapIO_ReadInt(file, &ty))
+                {
+                    fclose(file);
+                    return false;
+                }
+                if (!Map_AddPlayerStart(map, slot, tx, ty))
+                {
+                    fclose(file);
+                    return false;
+                }
+            }
+            continue;
+        }
+
+        if (strcmp(section, "RESOURCE_SPAWNS") == 0)
+        {
+            int count = 0;
+            if (!MapIO_ReadInt(file, &count))
+            {
+                fclose(file);
+                return false;
+            }
+            if (count < 0 || count > MAX_RESOURCES)
+            {
+                fclose(file);
+                return false;
+            }
+
+            for (int i = 0; i < count; ++i)
+            {
+                int tx = 0;
+                int ty = 0;
+                int type = 0;
+                int amount = 0;
+                if (!MapIO_ReadInt(file, &tx) ||
+                    !MapIO_ReadInt(file, &ty) ||
+                    !MapIO_ReadInt(file, &type) ||
+                    !MapIO_ReadInt(file, &amount))
+                {
+                    fclose(file);
+                    return false;
+                }
+                if (!Map_AddResourceSpawn(map, tx, ty, type, amount))
+                {
+                    fclose(file);
+                    return false;
+                }
+            }
+            continue;
+        }
+
         fclose(file);
         return false;
     }
@@ -266,6 +426,55 @@ bool MapIO_ValidateV1(const Map *map)
             // Runtime blockers are not persisted in v1 map files.
             if (map->blocked_building[y][x] != 0 ||
                 map->blocked_resource[y][x] != 0)
+            {
+                return false;
+            }
+        }
+    }
+
+    for (int i = 0; i < map->player_start_count; ++i)
+    {
+        const MapPlayerStart *start = &map->player_starts[i];
+        if (start->player_slot < 0 || start->player_slot >= MAX_PLAYERS)
+        {
+            return false;
+        }
+        if (!Map_IsInside(map, start->tx, start->ty))
+        {
+            return false;
+        }
+        if (!Map_IsWalkableStatic(map, start->tx, start->ty) ||
+            !Map_IsBuildableStatic(map, start->tx, start->ty))
+        {
+            return false;
+        }
+    }
+
+    for (int i = 0; i < map->resource_spawn_count; ++i)
+    {
+        const MapResourceSpawn *spawn = &map->resource_spawns[i];
+        if (!Map_IsInside(map, spawn->tx, spawn->ty))
+        {
+            return false;
+        }
+        if (spawn->amount <= 0)
+        {
+            return false;
+        }
+        if ((map->terrain_flags[spawn->ty][spawn->tx] & MAP_TILEFLAG_RESOURCE_ALLOWED) == 0)
+        {
+            return false;
+        }
+    }
+
+    // Critical spawn reachability check: all starts must be mutually reachable.
+    for (int i = 0; i < map->player_start_count; ++i)
+    {
+        for (int j = i + 1; j < map->player_start_count; ++j)
+        {
+            const MapPlayerStart *a = &map->player_starts[i];
+            const MapPlayerStart *b = &map->player_starts[j];
+            if (!MapIO_HasStaticPath(map, a->tx, a->ty, b->tx, b->ty))
             {
                 return false;
             }

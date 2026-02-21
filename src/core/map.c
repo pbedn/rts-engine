@@ -34,6 +34,8 @@ void Map_Init(Map *map)
     map->header.height = MAP_HEIGHT;
     map->header.tile_size = TILE_SIZE;
     map->header.seed = 0;
+    map->player_start_count = 0;
+    map->resource_spawn_count = 0;
 
     for (int y = 0; y < MAP_HEIGHT; y++)
     {
@@ -245,4 +247,62 @@ void Map_ClearRuntimeBlockers(Map *map)
             map->tiles[y][x].occupied = 0;
         }
     }
+}
+
+bool Map_AddPlayerStart(Map *map, int player_slot, int tx, int ty)
+{
+    if (!map || !Map_IsInside(map, tx, ty))
+    {
+        return false;
+    }
+    if (player_slot < 0 || player_slot >= MAX_PLAYERS)
+    {
+        return false;
+    }
+    if (map->player_start_count >= MAX_PLAYERS)
+    {
+        return false;
+    }
+
+    MapPlayerStart *start = &map->player_starts[map->player_start_count];
+    start->player_slot = player_slot;
+    start->tx = tx;
+    start->ty = ty;
+    map->player_start_count++;
+    return true;
+}
+
+bool Map_AddResourceSpawn(Map *map, int tx, int ty, int type, int amount)
+{
+    if (!map || !Map_IsInside(map, tx, ty))
+    {
+        return false;
+    }
+    if (amount <= 0)
+    {
+        return false;
+    }
+    if (map->resource_spawn_count >= MAX_RESOURCES)
+    {
+        return false;
+    }
+
+    MapResourceSpawn *spawn = &map->resource_spawns[map->resource_spawn_count];
+    spawn->tx = tx;
+    spawn->ty = ty;
+    spawn->type = type;
+    spawn->amount = amount;
+    map->resource_spawn_count++;
+    return true;
+}
+
+void Map_ClearAuthoredEntities(Map *map)
+{
+    if (!map)
+    {
+        return;
+    }
+
+    map->player_start_count = 0;
+    map->resource_spawn_count = 0;
 }
