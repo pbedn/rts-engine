@@ -95,6 +95,36 @@ int GameState_FindUnitAt(const GameState *game, int tx, int ty)
     return -1;
 }
 
+int GameState_FindBuildingAt(const GameState *game, int tx, int ty, int owner_filter, bool include_under_construction_only)
+{
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *building = &game->buildings[i];
+        if (!building->active)
+        {
+            continue;
+        }
+
+        if (owner_filter >= 0 && building->owner_id != owner_filter)
+        {
+            continue;
+        }
+
+        if (include_under_construction_only && !building->under_construction)
+        {
+            continue;
+        }
+
+        if (tx >= building->tx && tx < building->tx + building->width &&
+            ty >= building->ty && ty < building->ty + building->height)
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
 bool GameState_CanSpawnUnitForPlayer(const GameState *game, int player_id, int population_cost)
 {
     if (player_id < 0 || player_id >= game->player_count)
@@ -114,6 +144,74 @@ bool GameState_CanSpawnUnitForPlayer(const GameState *game, int player_id, int p
     }
 
     return (player->population_used + population_cost) <= player->population_cap;
+}
+
+bool GameState_CanAfford(const GameState *game, int player_id, const ResourceStockpile *cost)
+{
+    if (player_id < 0 || player_id >= game->player_count || !cost)
+    {
+        return false;
+    }
+
+    const ResourceStockpile *s = &game->players[player_id].stockpile;
+    return s->food >= cost->food &&
+           s->wood >= cost->wood &&
+           s->stone >= cost->stone &&
+           s->gold >= cost->gold;
+}
+
+void GameState_SpendResources(GameState *game, int player_id, const ResourceStockpile *cost)
+{
+    if (player_id < 0 || player_id >= game->player_count || !cost)
+    {
+        return;
+    }
+
+    ResourceStockpile *s = &game->players[player_id].stockpile;
+    s->food -= cost->food;
+    s->wood -= cost->wood;
+    s->stone -= cost->stone;
+    s->gold -= cost->gold;
+}
+
+void GameState_RefundResources(GameState *game, int player_id, const ResourceStockpile *cost, float ratio)
+{
+    if (player_id < 0 || player_id >= game->player_count || !cost || ratio <= 0.0f)
+    {
+        return;
+    }
+
+    if (ratio > 1.0f)
+    {
+        ratio = 1.0f;
+    }
+
+    ResourceStockpile *s = &game->players[player_id].stockpile;
+    s->food += (int)(cost->food * ratio);
+    s->wood += (int)(cost->wood * ratio);
+    s->stone += (int)(cost->stone * ratio);
+    s->gold += (int)(cost->gold * ratio);
+}
+
+bool GameState_HasBuildingType(const GameState *game, int player_id, BuildingType type, bool require_completed)
+{
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *b = &game->buildings[i];
+        if (!b->active || b->owner_id != player_id || b->type != type)
+        {
+            continue;
+        }
+
+        if (require_completed && b->under_construction)
+        {
+            continue;
+        }
+
+        return true;
+    }
+
+    return false;
 }
 
 void GameState_RecalculatePlayers(GameState *game)
@@ -137,7 +235,10 @@ void GameState_RecalculatePlayers(GameState *game)
             continue;
         }
 
-        game->players[building->owner_id].population_cap += building->pop_cap_bonus;
+        if (!building->under_construction)
+        {
+            game->players[building->owner_id].population_cap += building->pop_cap_bonus;
+        }
     }
 
     for (int i = 0; i < game->unit_count; ++i)
@@ -177,7 +278,7 @@ void GameState_UpdateDefeatStatus(GameState *game)
         for (int i = 0; i < game->building_count; ++i)
         {
             const Building *building = &game->buildings[i];
-            if (building->active && building->owner_id == p)
+            if (building->active && building->owner_id == p && !building->under_construction)
             {
                 has_any_building = true;
                 break;

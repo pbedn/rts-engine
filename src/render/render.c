@@ -214,8 +214,26 @@ static void Render_DrawBuildings(const GameState *game)
         Color fill = (building->owner_id == 0) ? (Color){150, 105, 65, 255} : (Color){145, 80, 80, 255};
         Color border = (building->owner_id == 0) ? (Color){95, 65, 38, 255} : (Color){95, 40, 40, 255};
 
+        if (building->under_construction)
+        {
+            fill.a = 140;
+            border = (Color){220, 180, 70, 255};
+        }
+
         DrawRectangle(world_x, world_y, width, height, fill);
         DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, border);
+
+        if (building->under_construction && building->build_time_seconds > 0.0f)
+        {
+            float ratio = building->build_progress_seconds / building->build_time_seconds;
+            if (ratio < 0.0f) ratio = 0.0f;
+            if (ratio > 1.0f) ratio = 1.0f;
+            int bar_w = width - 6;
+            int bar_x = world_x + 3;
+            int bar_y = world_y + height / 2 - 2;
+            DrawRectangle(bar_x, bar_y, bar_w, 4, (Color){60, 45, 35, 200});
+            DrawRectangle(bar_x, bar_y, (int)(bar_w * ratio), 4, (Color){230, 200, 90, 235});
+        }
     }
 }
 
@@ -253,15 +271,24 @@ static void Render_DrawResources(const GameState *game)
 
 static void Render_DrawBuildPreview(const GameState *game)
 {
+    const BuildingBlueprint *blueprint = Building_GetBlueprint(game->selected_build_type);
+    if (!blueprint)
+    {
+        return;
+    }
+
     Vector2 mouse = GetMousePosition();
     Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
     int tx = (int)tile.x;
     int ty = (int)tile.y;
     int world_x = tx * TILE_SIZE;
     int world_y = ty * TILE_SIZE;
-    int width = BUILDING_FOOTPRINT_W * TILE_SIZE;
-    int height = BUILDING_FOOTPRINT_H * TILE_SIZE;
-    bool valid = GameState_CanPlaceBuilding(game, tx, ty, BUILDING_FOOTPRINT_W, BUILDING_FOOTPRINT_H);
+    int width = blueprint->width * TILE_SIZE;
+    int height = blueprint->height * TILE_SIZE;
+    bool valid = GameState_CanPlaceBuilding(game, tx, ty, blueprint->width, blueprint->height) &&
+                 GameState_CanAfford(game, 0, &blueprint->cost) &&
+                 (blueprint->prerequisite_type == BUILDING_PREREQ_NONE ||
+                  GameState_HasBuildingType(game, 0, (BuildingType)blueprint->prerequisite_type, true));
     Color fill = valid ? (Color){40, 210, 110, 75} : (Color){220, 60, 60, 75};
     Color border = valid ? (Color){55, 230, 130, 220} : (Color){230, 75, 75, 220};
 
@@ -287,7 +314,28 @@ static void Render_DrawHud(const GameState *game)
 
     if (game->build_mode_enabled)
     {
-        DrawText("Build Mode (B)", 8, 30, 16, (Color){255, 220, 140, 255});
+        const BuildingBlueprint *bp = Building_GetBlueprint(game->selected_build_type);
+        if (bp)
+        {
+            char build_text[180];
+            snprintf(
+                build_text,
+                sizeof(build_text),
+                "Build Mode (B)  Type:%d [1/2]  Cost F:%d W:%d S:%d G:%d  Time:%.1fs",
+                (int)bp->type,
+                bp->cost.food,
+                bp->cost.wood,
+                bp->cost.stone,
+                bp->cost.gold,
+                bp->build_time_seconds
+            );
+            DrawText(build_text, 8, 30, 16, (Color){255, 220, 140, 255});
+            DrawText("RMB in build mode cancels own construction site", 8, 48, 14, (Color){255, 210, 150, 230});
+        }
+        else
+        {
+            DrawText("Build Mode (B)", 8, 30, 16, (Color){255, 220, 140, 255});
+        }
     }
 
     int selected_count = 0;
@@ -329,7 +377,7 @@ static void Render_DrawHud(const GameState *game)
             selected_stone,
             selected_gold
         );
-        DrawText(carry_text, 8, 50, 16, (Color){220, 220, 220, 255});
+        DrawText(carry_text, 8, 68, 16, (Color){220, 220, 220, 255});
 
         int selected_moving = 0;
         int selected_gathering = 0;
@@ -357,7 +405,7 @@ static void Render_DrawHud(const GameState *game)
             selected_gathering,
             selected_attacking
         );
-        DrawText(state_text, 8, 70, 16, (Color){220, 220, 220, 255});
+        DrawText(state_text, 8, 88, 16, (Color){220, 220, 220, 255});
     }
 
     int enemies_alive = 0;
@@ -371,15 +419,15 @@ static void Render_DrawHud(const GameState *game)
     }
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies Alive: %d", enemies_alive);
-    DrawText(ai_text, 8, 90, 16, (Color){220, 180, 180, 255});
+    DrawText(ai_text, 8, 108, 16, (Color){220, 180, 180, 255});
 
     if (game->players[0].defeated)
     {
-        DrawText("Alert: Player 0 Defeated", 8, 110, 16, (Color){255, 120, 120, 255});
+        DrawText("Alert: Player 0 Defeated", 8, 128, 16, (Color){255, 120, 120, 255});
     }
     else if (game->player_count > 1 && game->players[1].defeated)
     {
-        DrawText("Alert: Enemy Defeated", 8, 110, 16, (Color){120, 255, 150, 255});
+        DrawText("Alert: Enemy Defeated", 8, 128, 16, (Color){120, 255, 150, 255});
     }
 
     if (game->debug_show_tuning)
@@ -398,8 +446,8 @@ static void Render_DrawHud(const GameState *game)
             gather_rate,
             game->economy.unit_carry_capacity
         );
-        DrawText(tuning_line1, 8, 92, 16, (Color){170, 220, 255, 255});
-        DrawText("1-4 type  -/+ gather  [/] carry  F3 toggle", 8, 112, 14, (Color){170, 220, 255, 230});
+        DrawText(tuning_line1, 8, 146, 16, (Color){170, 220, 255, 255});
+        DrawText("1-4 type  -/+ gather  [/] carry  F3 toggle", 8, 166, 14, (Color){170, 220, 255, 230});
     }
 }
 
@@ -428,6 +476,8 @@ static Color Render_ColorForUnitState(const Unit *unit)
         case UNIT_TASK_GATHERING: return (Color){40, 170, 60, 255};
         case UNIT_TASK_TO_DROPOFF: return (Color){200, 180, 70, 255};
         case UNIT_TASK_TO_ATTACK: return (Color){210, 70, 70, 255};
+        case UNIT_TASK_TO_BUILD: return (Color){220, 170, 80, 255};
+        case UNIT_TASK_BUILDING: return (Color){240, 210, 90, 255};
         case UNIT_TASK_IDLE:
         default: return (Color){150, 150, 150, 255};
     }

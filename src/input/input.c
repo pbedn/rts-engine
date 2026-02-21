@@ -19,9 +19,33 @@ void Input_Process(GameState *game)
 {
     Balance_ProcessDebugHotkeys(game);
 
+    if (game->build_mode_enabled && IsKeyPressed(KEY_ONE))
+    {
+        game->selected_build_type = BUILDING_TYPE_HOUSE;
+    }
+    if (game->build_mode_enabled && IsKeyPressed(KEY_TWO))
+    {
+        game->selected_build_type = BUILDING_TYPE_STORAGE_PIT;
+    }
+
     if (IsKeyPressed(KEY_B))
     {
         game->build_mode_enabled = !game->build_mode_enabled;
+    }
+
+    if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
+    {
+        Vector2 mouse = GetMousePosition();
+        Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+        int tx = (int)tile.x;
+        int ty = (int)tile.y;
+        int building_id = GameState_FindBuildingAt(game, tx, ty, 0, true);
+        if (building_id >= 0)
+        {
+            game->input.has_cancel_build_request = true;
+            game->input.cancel_building_id = building_id;
+            return;
+        }
     }
 
     if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
@@ -31,6 +55,7 @@ void Input_Process(GameState *game)
         game->input.has_build_request = true;
         game->input.build_tx = (int)tile.x;
         game->input.build_ty = (int)tile.y;
+        game->input.build_type = game->selected_build_type;
         return;
     }
 

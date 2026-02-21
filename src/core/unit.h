@@ -24,7 +24,9 @@ typedef enum
 	UNIT_TASK_TO_RESOURCE,
 	UNIT_TASK_GATHERING,
 	UNIT_TASK_TO_DROPOFF,
-	UNIT_TASK_TO_ATTACK
+	UNIT_TASK_TO_ATTACK,
+	UNIT_TASK_TO_BUILD,
+	UNIT_TASK_BUILDING
 } UnitTask;
 
 typedef enum
@@ -79,6 +81,7 @@ typedef struct {
 	float attack_cooldown_seconds;
 	float attack_cooldown_remaining;
 	int target_unit_id;
+	int target_building_id;
 	UnitAIState ai_state;
 
 } Unit;

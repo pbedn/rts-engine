@@ -12,9 +12,11 @@
 static void Game_ApplySelection(GameState *game);
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static void Game_HandleBuildRequest(GameState *game);
+static void Game_HandleCancelBuildRequest(GameState *game);
 static void Game_HandleGatherOrder(GameState *game);
 static void Game_HandleAttackOrder(GameState *game);
 static void Game_ApplyUnitSeparation(GameState *game);
+static void Game_UpdateConstruction(GameState *game, float dt);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
 static void Game_UpdateAI(GameState *game);
 static void Game_UpdateCombat(GameState *game);
@@ -30,6 +32,7 @@ static bool Game_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, in
 static int Game_FindNearestDropoffBuilding(const GameState *game, const Unit *unit);
 static void Game_CancelUnitResourceJob(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
+static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id);
 
 /*
     Game module orchestrates subsystems.
@@ -107,7 +110,11 @@ void Game_Init(GameState *game)
         1,
         BUILDING_FOOTPRINT_W,
         BUILDING_FOOTPRINT_H,
-        BUILDING_POP_CAP_BONUS
+        BUILDING_POP_CAP_BONUS,
+        BUILDING_TYPE_TOWN_CENTER,
+        false,
+        0.0f,
+        -1
     );
     for (int y = 1; y < 1 + BUILDING_FOOTPRINT_H; ++y)
     {
@@ -117,7 +124,6 @@ void Game_Init(GameState *game)
         }
     }
     game->building_count++;
-    game->players[0].population_cap += BUILDING_POP_CAP_BONUS;
 
     game->resource_count = (int)(sizeof(initial_resources) / sizeof(initial_resources[0]));
     for (int i = 0; i < game->resource_count; ++i)
@@ -135,11 +141,12 @@ void Game_Init(GameState *game)
 
     game->time = 0.0f;
 
-    game->players[0].stockpile = (ResourceStockpile){0};
+    game->players[0].stockpile = (ResourceStockpile){ .food = 200, .wood = 200, .stone = 150, .gold = 100 };
     game->players[1].stockpile = (ResourceStockpile){0};
     game->debug_draw_pathfinding = false;
     game->debug_last_path = (Path){0};
     game->build_mode_enabled = false;
+    game->selected_build_type = BUILDING_TYPE_HOUSE;
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
@@ -171,6 +178,12 @@ void Game_Update(GameState *game, float dt)
         game->input.has_build_request = false;
     }
 
+    if (game->input.has_cancel_build_request)
+    {
+        Game_HandleCancelBuildRequest(game);
+        game->input.has_cancel_build_request = false;
+    }
+
     if (game->input.has_gather_order)
     {
         Game_HandleGatherOrder(game);
@@ -196,6 +209,7 @@ void Game_Update(GameState *game, float dt)
                 Game_CancelUnitResourceJob(unit);
                 unit->task = UNIT_TASK_IDLE;
                 unit->target_unit_id = -1;
+                unit->target_building_id = -1;
 
                 Command_MoveUnit(
                     unit,
@@ -224,6 +238,7 @@ void Game_Update(GameState *game, float dt)
     }
 
     Game_ApplyUnitSeparation(game);
+    Game_UpdateConstruction(game, dt);
     Game_UpdateResourceJobs(game, dt);
     Game_UpdateAI(game);
     Game_UpdateCombat(game);
@@ -295,48 +310,123 @@ static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh)
 
 static void Game_HandleBuildRequest(GameState *game)
 {
-    int tx = game->input.build_tx;
-    int ty = game->input.build_ty;
+    const int owner_id = 0;
+    const int tx = game->input.build_tx;
+    const int ty = game->input.build_ty;
+    const BuildingType type = game->input.build_type;
+    const BuildingBlueprint *blueprint = Building_GetBlueprint(type);
 
-    if (game->building_count >= MAX_BUILDINGS)
+    if (!blueprint || game->building_count >= MAX_BUILDINGS)
     {
         return;
     }
 
-    if (!GameState_CanPlaceBuilding(game, tx, ty, BUILDING_FOOTPRINT_W, BUILDING_FOOTPRINT_H))
+    if (blueprint->prerequisite_type != BUILDING_PREREQ_NONE &&
+        !GameState_HasBuildingType(game, owner_id, (BuildingType)blueprint->prerequisite_type, true))
     {
         return;
     }
+
+    if (!GameState_CanAfford(game, owner_id, &blueprint->cost))
+    {
+        return;
+    }
+
+    if (!GameState_CanPlaceBuilding(game, tx, ty, blueprint->width, blueprint->height))
+    {
+        return;
+    }
+
+    int builder_id = Game_FindBuilderForBuildRequest(game, owner_id);
+    if (builder_id < 0)
+    {
+        return;
+    }
+
+    GameState_SpendResources(game, owner_id, &blueprint->cost);
 
     Building *building = &game->buildings[game->building_count];
     Building_Init(
         building,
         game->building_count,
-        0,
+        owner_id,
         tx,
         ty,
-        BUILDING_FOOTPRINT_W,
-        BUILDING_FOOTPRINT_H,
-        BUILDING_POP_CAP_BONUS
+        blueprint->width,
+        blueprint->height,
+        blueprint->pop_cap_bonus,
+        blueprint->type,
+        true,
+        blueprint->build_time_seconds,
+        builder_id
     );
     game->building_count++;
 
-    for (int y = ty; y < ty + BUILDING_FOOTPRINT_H; ++y)
+    for (int y = ty; y < ty + blueprint->height; ++y)
     {
-        for (int x = tx; x < tx + BUILDING_FOOTPRINT_W; ++x)
+        for (int x = tx; x < tx + blueprint->width; ++x)
         {
             Map_SetOccupied(&game->map, x, y, true);
         }
     }
 
-    GameState_PushCommandFeedback(
-        game,
-        COMMAND_FEEDBACK_BUILD,
-        tx,
-        ty,
-        -1,
-        0.8f
-    );
+    Unit *builder = &game->units[builder_id];
+    builder->task = UNIT_TASK_TO_BUILD;
+    builder->target_building_id = building->id;
+    builder->target_resource_id = -1;
+    builder->target_unit_id = -1;
+    builder->gather_timer = 0.0f;
+
+    if (Game_IsUnitIdleForOrder(builder))
+    {
+        Game_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+    }
+
+    GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, tx, ty, -1, 0.8f);
+}
+
+static void Game_HandleCancelBuildRequest(GameState *game)
+{
+    int building_id = game->input.cancel_building_id;
+    if (building_id < 0 || building_id >= game->building_count)
+    {
+        return;
+    }
+
+    Building *building = &game->buildings[building_id];
+    if (!building->active || !building->under_construction || building->owner_id != 0)
+    {
+        return;
+    }
+
+    const BuildingBlueprint *blueprint = Building_GetBlueprint(building->type);
+    if (blueprint)
+    {
+        GameState_RefundResources(game, building->owner_id, &blueprint->cost, 0.7f);
+    }
+
+    for (int y = building->ty; y < building->ty + building->height; ++y)
+    {
+        for (int x = building->tx; x < building->tx + building->width; ++x)
+        {
+            Map_SetOccupied(&game->map, x, y, false);
+        }
+    }
+
+    if (building->builder_unit_id >= 0 && building->builder_unit_id < game->unit_count)
+    {
+        Unit *builder = &game->units[building->builder_unit_id];
+        if (builder->active && builder->target_building_id == building_id)
+        {
+            builder->task = UNIT_TASK_IDLE;
+            builder->target_building_id = -1;
+        }
+    }
+
+    building->active = false;
+    building->under_construction = false;
+    building->builder_unit_id = -1;
+    GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.6f);
 }
 
 static void Game_HandleGatherOrder(GameState *game)
@@ -371,6 +461,7 @@ static void Game_HandleGatherOrder(GameState *game)
         }
         unit->gather_timer = 0.0f;
         unit->target_unit_id = -1;
+        unit->target_building_id = -1;
 
         if (Game_IsUnitIdleForOrder(unit))
         {
@@ -420,6 +511,7 @@ static void Game_HandleAttackOrder(GameState *game)
         Game_CancelUnitResourceJob(unit);
         unit->task = UNIT_TASK_TO_ATTACK;
         unit->target_unit_id = target_id;
+        unit->target_building_id = -1;
 
         if (Game_IsUnitIdleForOrder(unit) && !Game_IsUnitInAttackRange(unit, target))
         {
@@ -437,13 +529,71 @@ static void Game_HandleAttackOrder(GameState *game)
     );
 }
 
+static void Game_UpdateConstruction(GameState *game, float dt)
+{
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        Building *building = &game->buildings[i];
+        if (!building->active || !building->under_construction)
+        {
+            continue;
+        }
+
+        int builder_id = building->builder_unit_id;
+        if (builder_id < 0 || builder_id >= game->unit_count)
+        {
+            continue;
+        }
+
+        Unit *builder = &game->units[builder_id];
+        if (!builder->active)
+        {
+            building->builder_unit_id = -1;
+            continue;
+        }
+
+        if (builder->target_building_id != i ||
+            (builder->task != UNIT_TASK_TO_BUILD && builder->task != UNIT_TASK_BUILDING))
+        {
+            continue;
+        }
+
+        if (!Game_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
+        {
+            if (Game_IsUnitIdleForOrder(builder))
+            {
+                Game_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+            }
+            builder->task = UNIT_TASK_TO_BUILD;
+            continue;
+        }
+
+        builder->task = UNIT_TASK_BUILDING;
+        building->build_progress_seconds += dt;
+        if (building->build_progress_seconds < building->build_time_seconds)
+        {
+            continue;
+        }
+
+        building->build_progress_seconds = building->build_time_seconds;
+        building->under_construction = false;
+        builder->task = UNIT_TASK_IDLE;
+        builder->target_building_id = -1;
+        GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
+    }
+}
+
 static void Game_UpdateResourceJobs(GameState *game, float dt)
 {
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *unit = &game->units[i];
 
-        if (!unit->active || unit->task == UNIT_TASK_IDLE || unit->task == UNIT_TASK_TO_ATTACK)
+        if (!unit->active ||
+            unit->task == UNIT_TASK_IDLE ||
+            unit->task == UNIT_TASK_TO_ATTACK ||
+            unit->task == UNIT_TASK_TO_BUILD ||
+            unit->task == UNIT_TASK_BUILDING)
         {
             continue;
         }
@@ -612,6 +762,8 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
             }
             case UNIT_TASK_IDLE:
             case UNIT_TASK_TO_ATTACK:
+            case UNIT_TASK_TO_BUILD:
+            case UNIT_TASK_BUILDING:
             default:
                 break;
         }
@@ -785,6 +937,7 @@ static void Game_HandleUnitDeath(GameState *game, Unit *unit)
     unit->task = UNIT_TASK_IDLE;
     unit->ai_state = UNIT_AI_DEAD;
     unit->target_unit_id = -1;
+    unit->target_building_id = -1;
     unit->target_resource_id = -1;
     unit->carry_resource_type = RESOURCE_TYPE_NONE;
     unit->carry_amount = 0;
@@ -952,6 +1105,27 @@ static void Game_CancelUnitResourceJob(Unit *unit)
     unit->task = UNIT_TASK_IDLE;
     unit->target_resource_id = -1;
     unit->gather_timer = 0.0f;
+}
+
+static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (!unit->active || !unit->selected || unit->owner_id != owner_id)
+        {
+            continue;
+        }
+
+        if (unit->task == UNIT_TASK_TO_ATTACK)
+        {
+            continue;
+        }
+
+        return i;
+    }
+
+    return -1;
 }
 
 static float Game_ClampFloat(float value, float min_value, float max_value)

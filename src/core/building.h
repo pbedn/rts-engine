@@ -2,6 +2,28 @@
 #define BUILDING_H
 
 #include <stdbool.h>
+#include "resource.h"
+
+#define BUILDING_PREREQ_NONE (-1)
+
+typedef enum
+{
+    BUILDING_TYPE_TOWN_CENTER = 0,
+    BUILDING_TYPE_HOUSE,
+    BUILDING_TYPE_STORAGE_PIT,
+    BUILDING_TYPE_COUNT
+} BuildingType;
+
+typedef struct
+{
+    BuildingType type;
+    int width;
+    int height;
+    int pop_cap_bonus;
+    float build_time_seconds;
+    ResourceStockpile cost;
+    int prerequisite_type;
+} BuildingBlueprint;
 
 typedef struct
 {
@@ -13,6 +35,11 @@ typedef struct
     int width;
     int height;
     int pop_cap_bonus;
+    BuildingType type;
+    bool under_construction;
+    float build_progress_seconds;
+    float build_time_seconds;
+    int builder_unit_id;
 } Building;
 
 void Building_Init(
@@ -23,7 +50,12 @@ void Building_Init(
     int ty,
     int width,
     int height,
-    int pop_cap_bonus
+    int pop_cap_bonus,
+    BuildingType type,
+    bool under_construction,
+    float build_time_seconds,
+    int builder_unit_id
 );
+const BuildingBlueprint *Building_GetBlueprint(BuildingType type);
 
 #endif

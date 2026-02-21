@@ -287,6 +287,60 @@ static void test_command_feedback_lifecycle(void)
     assert(game.command_feedback.type == COMMAND_FEEDBACK_NONE);
 }
 
+static void test_building_blueprint_and_init_fields(void)
+{
+    const BuildingBlueprint *house = Building_GetBlueprint(BUILDING_TYPE_HOUSE);
+    assert(house != NULL);
+    assert(house->width > 0 && house->height > 0);
+    assert(house->build_time_seconds > 0.0f);
+    assert(house->cost.wood > 0);
+
+    Building b = (Building){0};
+    Building_Init(
+        &b,
+        4,
+        0,
+        3,
+        2,
+        house->width,
+        house->height,
+        house->pop_cap_bonus,
+        house->type,
+        true,
+        house->build_time_seconds,
+        1
+    );
+    assert(b.active);
+    assert(b.owner_id == 0);
+    assert(b.type == BUILDING_TYPE_HOUSE);
+    assert(b.under_construction);
+    assert(b.build_time_seconds == house->build_time_seconds);
+    assert(b.build_progress_seconds == 0.0f);
+    assert(b.builder_unit_id == 1);
+}
+
+static void test_gamestate_afford_spend_refund_and_prereq(void)
+{
+    GameState game = (GameState){0};
+    game.player_count = 1;
+    Player_Init(&game.players[0], 0, STARTING_POP_CAP);
+    game.players[0].stockpile = (ResourceStockpile){ .food = 10, .wood = 100, .stone = 20, .gold = 5 };
+
+    const BuildingBlueprint *house = Building_GetBlueprint(BUILDING_TYPE_HOUSE);
+    assert(house != NULL);
+    assert(GameState_CanAfford(&game, 0, &house->cost));
+
+    GameState_SpendResources(&game, 0, &house->cost);
+    assert(game.players[0].stockpile.wood == 100 - house->cost.wood);
+    GameState_RefundResources(&game, 0, &house->cost, 0.5f);
+    assert(game.players[0].stockpile.wood == 100 - house->cost.wood + (int)(house->cost.wood * 0.5f));
+
+    game.building_count = 1;
+    game.buildings[0] = (Building){ .active = true, .owner_id = 0, .type = BUILDING_TYPE_TOWN_CENTER, .under_construction = false };
+    assert(GameState_HasBuildingType(&game, 0, BUILDING_TYPE_TOWN_CENTER, true));
+    assert(!GameState_HasBuildingType(&game, 0, BUILDING_TYPE_STORAGE_PIT, true));
+}
+
 int main(void)
 {
     printf("Running core test suite...\n");
@@ -305,6 +359,8 @@ int main(void)
     test_gamestate_population_recalc_and_spawn_check();
     test_gamestate_defeat_status();
     test_command_feedback_lifecycle();
+    test_building_blueprint_and_init_fields();
+    test_gamestate_afford_spend_refund_and_prereq();
 
     printf("All core tests passed.\n");
     return 0;

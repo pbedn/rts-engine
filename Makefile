@@ -23,7 +23,7 @@ run: $(GAME_TARGET)
 
 # --- Test build ---
 $(TEST_TARGET): $(TEST_SRC)
-	$(CC) $(CFLAGS) $(TEST_SRC) src/core/command.c src/core/gamestate.c src/core/map.c src/core/pathfinding.c src/core/player.c src/core/resource.c src/core/unit.c $(LDFLAGS) -o $(TEST_TARGET)
+	$(CC) $(CFLAGS) $(TEST_SRC) src/core/building.c src/core/command.c src/core/gamestate.c src/core/map.c src/core/pathfinding.c src/core/player.c src/core/resource.c src/core/unit.c $(LDFLAGS) -o $(TEST_TARGET)
 
 # --- Run tests ---
 test: $(TEST_TARGET)

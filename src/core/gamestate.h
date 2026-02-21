@@ -23,6 +23,10 @@ typedef struct {
 	bool has_build_request;
 	int build_tx;
 	int build_ty;
+	BuildingType build_type;
+
+	bool has_cancel_build_request;
+	int cancel_building_id;
 
 	bool has_gather_order;
 	int gather_resource_id;
@@ -78,6 +82,7 @@ typedef struct {
 	Path debug_last_path;
 	bool debug_draw_pathfinding;
 	bool build_mode_enabled;
+	BuildingType selected_build_type;
 	bool debug_show_tuning;
 	ResourceType debug_tuning_resource_type;
 	CommandFeedback command_feedback;
@@ -98,7 +103,12 @@ bool GameState_CanPlaceBuilding(
 );
 int GameState_FindResourceAt(const GameState *game, int tx, int ty);
 int GameState_FindUnitAt(const GameState *game, int tx, int ty);
+int GameState_FindBuildingAt(const GameState *game, int tx, int ty, int owner_filter, bool include_under_construction_only);
 bool GameState_CanSpawnUnitForPlayer(const GameState *game, int player_id, int population_cost);
+bool GameState_CanAfford(const GameState *game, int player_id, const ResourceStockpile *cost);
+void GameState_SpendResources(GameState *game, int player_id, const ResourceStockpile *cost);
+void GameState_RefundResources(GameState *game, int player_id, const ResourceStockpile *cost, float ratio);
+bool GameState_HasBuildingType(const GameState *game, int player_id, BuildingType type, bool require_completed);
 void GameState_RecalculatePlayers(GameState *game);
 void GameState_UpdateDefeatStatus(GameState *game);
 void GameState_PushCommandFeedback(
