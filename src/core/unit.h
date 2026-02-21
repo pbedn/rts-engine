@@ -104,6 +104,9 @@ typedef struct {
 	UnitAIState ai_state;
 	int build_queue[MAX_BUILD_QUEUE];
 	int build_queue_count;
+	int last_progress_tx;
+	int last_progress_ty;
+	float stuck_seconds;
 
 } Unit;
 

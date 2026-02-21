@@ -15,6 +15,7 @@
 #include "economy_system.h"
 
 static void Game_ApplyUnitSeparation(GameState *game);
+static void Game_RepathStuckUnits(GameState *game, float dt);
 static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
 
@@ -219,6 +220,7 @@ void Game_Update(GameState *game, float dt)
     }
 
     Game_ApplyUnitSeparation(game);
+    Game_RepathStuckUnits(game, dt);
     BuildSystem_UpdateConstruction(game, dt);
     BuildSystem_UpdateTrainingQueues(game, dt);
     EconomySystem_UpdateResourceJobs(game, dt);
@@ -328,6 +330,55 @@ static void Game_ApplyUnitSeparation(GameState *game)
 
             a_cx = a->wx + TILE_SIZE * 0.5f;
             a_cy = a->wy + TILE_SIZE * 0.5f;
+        }
+    }
+}
+
+static void Game_RepathStuckUnits(GameState *game, float dt)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        if (!unit->active)
+        {
+            continue;
+        }
+
+        bool repathable_task = unit->task == UNIT_TASK_TO_RESOURCE ||
+                               unit->task == UNIT_TASK_TO_DROPOFF ||
+                               unit->task == UNIT_TASK_TO_ATTACK ||
+                               unit->task == UNIT_TASK_TO_BUILD;
+        bool has_route = unit->moving || (unit->movement.current_index < unit->movement.count);
+        if (!repathable_task || !has_route)
+        {
+            unit->last_progress_tx = unit->tx;
+            unit->last_progress_ty = unit->ty;
+            unit->stuck_seconds = 0.0f;
+            continue;
+        }
+
+        if (unit->tx == unit->last_progress_tx && unit->ty == unit->last_progress_ty)
+        {
+            unit->stuck_seconds += dt;
+        }
+        else
+        {
+            unit->last_progress_tx = unit->tx;
+            unit->last_progress_ty = unit->ty;
+            unit->stuck_seconds = 0.0f;
+            continue;
+        }
+
+        // Dynamic crowding can deadlock units around narrow adjacency rings.
+        // Drop stale path so the relevant subsystem can re-issue a fresh one.
+        if (unit->stuck_seconds >= 0.55f)
+        {
+            unit->moving = false;
+            unit->movement.count = 0;
+            unit->movement.current_index = 0;
+            unit->target_tx = unit->tx;
+            unit->target_ty = unit->ty;
+            unit->stuck_seconds = 0.0f;
         }
     }
 }
