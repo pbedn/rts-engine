@@ -373,6 +373,7 @@ static void Render_DrawBuildPreview(const GameState *game)
     int height = blueprint->height * TILE_SIZE;
     bool valid = GameState_CanPlaceBuilding(game, tx, ty, blueprint->width, blueprint->height) &&
                  GameState_CanAfford(game, 0, &blueprint->cost) &&
+                 ((int)game->players[0].age >= blueprint->min_age) &&
                  (blueprint->prerequisite_type == BUILDING_PREREQ_NONE ||
                   GameState_HasBuildingType(game, 0, (BuildingType)blueprint->prerequisite_type, true));
     Color fill = valid ? (Color){40, 210, 110, 75} : (Color){220, 60, 60, 75};
@@ -470,6 +471,18 @@ static void Render_DrawHud(const GameState *game)
             DrawText(build_text, info_x, y, 15, (Color){255, 220, 140, 255});
             y += 20;
             DrawText(Building_TypePurpose(bp->type), info_x, y, 14, (Color){220, 205, 165, 230});
+            y += 18;
+            const PlayerState *player0 = &game->players[0];
+            bool age_ok = (int)player0->age >= bp->min_age;
+            char age_req_text[96];
+            snprintf(
+                age_req_text,
+                sizeof(age_req_text),
+                "Required Age: %d (%s)",
+                bp->min_age,
+                age_ok ? "Unlocked" : "Locked"
+            );
+            DrawText(age_req_text, info_x, y, 14, age_ok ? (Color){170, 235, 170, 235} : (Color){255, 170, 140, 235});
             y += 18;
             DrawText("RMB in placement: cancel own construction site", info_x, y, 14, (Color){255, 210, 150, 230});
             y += 22;

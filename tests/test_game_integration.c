@@ -384,6 +384,66 @@ static void test_hand_cart_requires_logistics_and_increases_gather_bonus(void)
     assert(game.players[0].gather_bonus_per_cycle[RESOURCE_TYPE_WOOD] == wood_bonus_before + RESEARCH_HAND_CART_GATHER_BONUS);
 }
 
+static void test_storage_pit_build_is_age_gated(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        game.units[i].selected = false;
+    }
+    game.units[0].selected = true;
+
+    game.players[0].stockpile.wood = 2000;
+    int before_buildings = game.building_count;
+
+    // Age 1: storage pit must be rejected.
+    game.input.has_build_request = true;
+    game.input.build_tx = 12;
+    game.input.build_ty = 7;
+    game.input.build_type = BUILDING_TYPE_STORAGE_PIT;
+    game.input.build_queue_append = false;
+    Game_Update(&game, 1.0f / 60.0f);
+    assert(game.building_count == before_buildings);
+
+    // Add completed house to satisfy age-up prerequisite.
+    Building *house = &game.buildings[game.building_count];
+    Building_Init(
+        house,
+        game.building_count,
+        0,
+        3,
+        3,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS,
+        BUILDING_TYPE_HOUSE,
+        false,
+        0.0f,
+        -1
+    );
+    game.building_count++;
+
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    assert(game.players[0].age >= PLAYER_AGE_2);
+
+    game.input.has_build_request = true;
+    game.input.build_tx = 12;
+    game.input.build_ty = 7;
+    game.input.build_type = BUILDING_TYPE_STORAGE_PIT;
+    game.input.build_queue_append = false;
+    Game_Update(&game, 1.0f / 60.0f);
+    assert(game.building_count == before_buildings + 2);
+}
+
 static void test_town_center_rally_on_resource_starts_gathering_after_spawn(void)
 {
     GameState game = (GameState){0};
@@ -825,6 +885,7 @@ void Test_GameIntegration_Run(void)
     test_age_up_request_spends_resources_and_completes();
     test_logistics_research_spends_and_applies_bonus();
     test_hand_cart_requires_logistics_and_increases_gather_bonus();
+    test_storage_pit_build_is_age_gated();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();

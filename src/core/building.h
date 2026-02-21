@@ -21,6 +21,7 @@ typedef struct
     BuildingType type;
     int width;
     int height;
+    int min_age;
     int pop_cap_bonus;
     float build_time_seconds;
     ResourceStockpile cost;

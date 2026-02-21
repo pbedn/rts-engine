@@ -36,6 +36,16 @@ void BuildSystem_HandleBuildRequest(GameState *game)
         return;
     }
 
+    if (owner_id < 0 || owner_id >= game->player_count)
+    {
+        return;
+    }
+
+    if ((int)game->players[owner_id].age < blueprint->min_age)
+    {
+        return;
+    }
+
     if (blueprint->prerequisite_type != BUILDING_PREREQ_NONE &&
         !GameState_HasBuildingType(game, owner_id, (BuildingType)blueprint->prerequisite_type, true))
     {
