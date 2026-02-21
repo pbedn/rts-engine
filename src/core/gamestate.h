@@ -41,6 +41,9 @@ typedef struct {
 
 	bool has_train_request;
 	int train_building_id;
+
+	bool has_build_assist_request;
+	int assist_building_id;
 } PendingInput;
 
 typedef struct {

@@ -13,6 +13,7 @@ static void Game_ApplySelection(GameState *game);
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static void Game_HandleBuildRequest(GameState *game);
 static void Game_HandleCancelBuildRequest(GameState *game);
+static void Game_HandleBuildAssistRequest(GameState *game);
 static void Game_HandleRallyOrder(GameState *game);
 static void Game_HandleTrainRequest(GameState *game);
 static void Game_HandleGatherOrder(GameState *game);
@@ -35,6 +36,7 @@ static int Game_FindNearestDropoffBuilding(const GameState *game, const Unit *un
 static void Game_CancelUnitResourceJob(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
 static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id);
+static void Game_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id);
 static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty);
 
 /*
@@ -186,6 +188,12 @@ void Game_Update(GameState *game, float dt)
     {
         Game_HandleCancelBuildRequest(game);
         game->input.has_cancel_build_request = false;
+    }
+
+    if (game->input.has_build_assist_request)
+    {
+        Game_HandleBuildAssistRequest(game);
+        game->input.has_build_assist_request = false;
     }
 
     if (game->input.has_rally_order)
@@ -396,17 +404,7 @@ static void Game_HandleBuildRequest(GameState *game)
         }
     }
 
-    Unit *builder = &game->units[builder_id];
-    builder->task = UNIT_TASK_TO_BUILD;
-    builder->target_building_id = building->id;
-    builder->target_resource_id = -1;
-    builder->target_unit_id = -1;
-    builder->gather_timer = 0.0f;
-
-    if (Game_IsUnitIdleForOrder(builder))
-    {
-        Game_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
-    }
+    Game_AssignBuilderToConstructionSite(game, builder_id, building->id);
 
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, tx, ty, -1, 0.8f);
 }
@@ -459,6 +457,30 @@ static void Game_HandleCancelBuildRequest(GameState *game)
         game->selected_building_id = -1;
     }
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.6f);
+}
+
+static void Game_HandleBuildAssistRequest(GameState *game)
+{
+    int building_id = game->input.assist_building_id;
+    if (building_id < 0 || building_id >= game->building_count)
+    {
+        return;
+    }
+
+    Building *building = &game->buildings[building_id];
+    if (!building->active || !building->under_construction || building->owner_id != 0)
+    {
+        return;
+    }
+
+    int builder_id = Game_FindBuilderForBuildRequest(game, 0);
+    if (builder_id < 0)
+    {
+        return;
+    }
+
+    Game_AssignBuilderToConstructionSite(game, builder_id, building_id);
+    GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
 }
 
 static void Game_HandleRallyOrder(GameState *game)
@@ -1310,6 +1332,53 @@ static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id)
     }
 
     return -1;
+}
+
+static void Game_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id)
+{
+    if (builder_id < 0 || builder_id >= game->unit_count ||
+        building_id < 0 || building_id >= game->building_count)
+    {
+        return;
+    }
+
+    Unit *builder = &game->units[builder_id];
+    Building *building = &game->buildings[building_id];
+    if (!builder->active || !building->active || !building->under_construction)
+    {
+        return;
+    }
+
+    if (builder->target_building_id >= 0 && builder->target_building_id < game->building_count)
+    {
+        Building *previous = &game->buildings[builder->target_building_id];
+        if (previous->active && previous->under_construction && previous->builder_unit_id == builder_id)
+        {
+            previous->builder_unit_id = -1;
+        }
+    }
+
+    bool reassigned_to_different_site = (builder->target_building_id != building_id);
+
+    building->builder_unit_id = builder_id;
+    builder->task = UNIT_TASK_TO_BUILD;
+    builder->target_building_id = building_id;
+    builder->target_resource_id = -1;
+    builder->target_unit_id = -1;
+    builder->gather_timer = 0.0f;
+
+    if (!Game_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
+    {
+        Game_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+    }
+    else if (reassigned_to_different_site)
+    {
+        // If we reassign while the unit is already adjacent, stop stale movement
+        // toward the previous site so construction can resume immediately.
+        builder->moving = false;
+        builder->movement.count = 0;
+        builder->movement.current_index = 0;
+    }
 }
 
 static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty)

@@ -105,6 +105,14 @@ void Input_Process(GameState *game)
         int tx = (int)tile.x;
         int ty = (int)tile.y;
 
+        int assist_building_id = GameState_FindBuildingAt(game, tx, ty, 0, true);
+        if (!game->build_mode_enabled && assist_building_id >= 0)
+        {
+            game->input.has_build_assist_request = true;
+            game->input.assist_building_id = assist_building_id;
+            return;
+        }
+
         if (!game->build_mode_enabled && game->selected_building_id >= 0)
         {
             game->input.has_rally_order = true;
