@@ -331,7 +331,13 @@ static void Render_DrawBuildPreview(const GameState *game)
         return;
     }
 
-    Vector2 mouse = GetMousePosition();
+    Vector2 screen_mouse = GetMousePosition();
+    if (!UiScale_IsInViewport(screen_mouse))
+    {
+        return;
+    }
+
+    Vector2 mouse = UiScale_ScreenToVirtual(screen_mouse);
     Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
     int tx = (int)tile.x;
     int ty = (int)tile.y;
