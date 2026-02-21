@@ -1,0 +1,10 @@
+#ifndef TEST_SUITES_H
+#define TEST_SUITES_H
+
+void Test_Pathfinding_Run(void);
+void Test_MapAndCoords_Run(void);
+void Test_UnitAndCommand_Run(void);
+void Test_GameState_Run(void);
+void Test_GameIntegration_Run(void);
+
+#endif

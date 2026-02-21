@@ -1,0 +1,17 @@
+#include <stdio.h>
+
+#include "test_suites.h"
+
+int main(void)
+{
+    printf("Running core test suite...\n");
+
+    Test_Pathfinding_Run();
+    Test_MapAndCoords_Run();
+    Test_UnitAndCommand_Run();
+    Test_GameState_Run();
+    Test_GameIntegration_Run();
+
+    printf("All core tests passed.\n");
+    return 0;
+}

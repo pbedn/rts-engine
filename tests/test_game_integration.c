@@ -1,0 +1,159 @@
+#include <assert.h>
+#include <stddef.h>
+
+#include "../src/game/game.h"
+#include "../src/core/unit.h"
+
+static bool is_tile_adjacent_to_rect(int unit_tx, int unit_ty, int tx, int ty, int width, int height)
+{
+    if (unit_tx >= tx && unit_tx < tx + width &&
+        unit_ty >= ty && unit_ty < ty + height)
+    {
+        return false;
+    }
+
+    return unit_tx >= tx - 1 && unit_tx <= tx + width &&
+           unit_ty >= ty - 1 && unit_ty <= ty + height;
+}
+
+static void get_movement_last_tile(const Unit *unit, int *out_tx, int *out_ty)
+{
+    if (unit->movement.count <= 0)
+    {
+        *out_tx = unit->tx;
+        *out_ty = unit->ty;
+        return;
+    }
+
+    int last = unit->movement.count - 1;
+    *out_tx = unit->movement.tiles[last][0];
+    *out_ty = unit->movement.tiles[last][1];
+}
+
+static void test_build_assist_reassigns_builder_immediately(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        game.units[i].selected = false;
+    }
+    game.units[0].selected = true;
+
+    game.input.has_build_request = true;
+    game.input.build_tx = 6;
+    game.input.build_ty = 5;
+    game.input.build_type = BUILDING_TYPE_HOUSE;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.building_count == 2);
+    assert(game.buildings[1].builder_unit_id == 0);
+    assert(game.units[0].target_building_id == 1);
+
+    game.input.has_build_request = true;
+    game.input.build_tx = 12;
+    game.input.build_ty = 5;
+    game.input.build_type = BUILDING_TYPE_HOUSE;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.building_count == 3);
+    assert(game.buildings[2].builder_unit_id == 0);
+    assert(game.buildings[1].builder_unit_id == -1);
+    assert(game.units[0].target_building_id == 2);
+
+    int before_assist_last_tx = -1;
+    int before_assist_last_ty = -1;
+    get_movement_last_tile(&game.units[0], &before_assist_last_tx, &before_assist_last_ty);
+    assert(is_tile_adjacent_to_rect(
+        before_assist_last_tx,
+        before_assist_last_ty,
+        game.buildings[2].tx,
+        game.buildings[2].ty,
+        game.buildings[2].width,
+        game.buildings[2].height
+    ));
+
+    game.input.has_build_assist_request = true;
+    game.input.assist_building_id = 1;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.buildings[1].builder_unit_id == 0);
+    assert(game.buildings[2].builder_unit_id == -1);
+    assert(game.units[0].target_building_id == 1);
+
+    int after_assist_last_tx = -1;
+    int after_assist_last_ty = -1;
+    get_movement_last_tile(&game.units[0], &after_assist_last_tx, &after_assist_last_ty);
+    assert(is_tile_adjacent_to_rect(
+        after_assist_last_tx,
+        after_assist_last_ty,
+        game.buildings[1].tx,
+        game.buildings[1].ty,
+        game.buildings[1].width,
+        game.buildings[1].height
+    ));
+}
+
+static void test_enemy_units_are_weaker_for_testing(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    bool found_enemy = false;
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        const Unit *unit = &game.units[i];
+        if (!unit->active || unit->owner_id != 1)
+        {
+            continue;
+        }
+
+        found_enemy = true;
+        assert(unit->max_health < UNIT_MAX_HEALTH);
+        assert(unit->health == unit->max_health);
+        assert(unit->attack_damage < UNIT_ATTACK_DAMAGE);
+    }
+
+    assert(found_enemy);
+}
+
+static void test_training_queue_deterministic_multi_spawn(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+    assert(villager != NULL);
+
+    Building *town_center = &game.buildings[0];
+    assert(town_center->active);
+    assert(town_center->type == BUILDING_TYPE_TOWN_CENTER);
+    assert(!town_center->under_construction);
+
+    game.players[0].stockpile.food = 1000;
+
+    game.input.has_train_request = true;
+    game.input.train_building_id = town_center->id;
+    Game_Update(&game, 1.0f / 60.0f);
+    game.input.has_train_request = true;
+    game.input.train_building_id = town_center->id;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    int before_units = game.unit_count;
+    assert(town_center->training_queue_count == 2);
+
+    float dt = villager->train_time_seconds * 2.0f + 0.25f;
+    Game_Update(&game, dt);
+
+    assert(game.unit_count == before_units + 2);
+    assert(town_center->training_queue_count == 0);
+    assert(town_center->training_progress_seconds == 0.0f);
+}
+
+void Test_GameIntegration_Run(void)
+{
+    test_build_assist_reassigns_builder_immediately();
+    test_enemy_units_are_weaker_for_testing();
+    test_training_queue_deterministic_multi_spawn();
+}

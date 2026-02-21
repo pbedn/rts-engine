@@ -1,117 +1,71 @@
-/*
-    test_pathfinding.c
-
-    Minimal test runner for Pathfinding_FindPath
-    Uses real Map and Path structures.
-*/
-
-#include <stdio.h>
 #include <assert.h>
+#include <stdbool.h>
 
-#include "../src/core/map.h"
+#include "test_common.h"
 #include "../src/core/pathfinding.h"
 
-/*
-    Helper: make entire map walkable and empty.
-*/
-static void make_empty_map(Map *map)
-{
-    Map_Init(map);
-
-    for (int y = 0; y < MAP_HEIGHT; y++)
-    {
-        for (int x = 0; x < MAP_WIDTH; x++)
-        {
-            map->tiles[y][x].walkable = 1;
-            map->tiles[y][x].occupied = 0;
-        }
-    }
-}
-
-/*
-    Test 1: straight horizontal path
-*/
-static void test_straight_path(void)
+static void test_pathfinding_straight_path(void)
 {
     Map map;
+    Path path = (Path){0};
     make_empty_map(&map);
 
-    Path path;
-
-    bool found = Pathfinding_FindPath(
-        &map,
-        0, 0,
-        3, 0,
-        &path
-    );
-
-    assert(found == true);
-
-    // Decide and lock down your invariant:
-    // Does length include start tile?
+    bool found = Pathfinding_FindPath(&map, 0, 0, 3, 0, &path);
+    assert(found);
     assert(path.length == 4);
-
-    assert(path.tiles[0][0] == 0);
-    assert(path.tiles[0][1] == 0);
-
-    assert(path.tiles[path.length - 1][0] == 3);
-    assert(path.tiles[path.length - 1][1] == 0);
+    assert(path.tiles[0][0] == 0 && path.tiles[0][1] == 0);
+    assert(path.tiles[3][0] == 3 && path.tiles[3][1] == 0);
 }
 
-/*
-    Test 2: blocked goal tile
-*/
-static void test_blocked_goal(void)
+static void test_pathfinding_blocked_goal(void)
 {
     Map map;
+    Path path = (Path){0};
     make_empty_map(&map);
 
     map.tiles[0][3].walkable = 0;
-
-    Path path;
-
-    bool found = Pathfinding_FindPath(
-        &map,
-        0, 0,
-        3, 0,
-        &path
-    );
-
-    assert(found == false);
+    bool found = Pathfinding_FindPath(&map, 0, 0, 3, 0, &path);
+    assert(!found);
 }
 
-/*
-    Test 3: start equals goal
-*/
-static void test_same_tile(void)
+static void test_pathfinding_same_tile(void)
 {
     Map map;
+    Path path = (Path){0};
     make_empty_map(&map);
 
-    Path path;
-
-    bool found = Pathfinding_FindPath(
-        &map,
-        5, 5,
-        5, 5,
-        &path
-    );
-
-    assert(found == true);
+    bool found = Pathfinding_FindPath(&map, 5, 5, 5, 5, &path);
+    assert(found);
     assert(path.length == 1);
-    assert(path.tiles[0][0] == 5);
-    assert(path.tiles[0][1] == 5);
+    assert(path.tiles[0][0] == 5 && path.tiles[0][1] == 5);
 }
 
-int main(void)
+static void test_pathfinding_out_of_bounds_inputs(void)
 {
-    printf("Running pathfinding tests...\n");
+    Map map;
+    Path path = (Path){0};
+    make_empty_map(&map);
 
-    test_straight_path();
-    test_blocked_goal();
-    test_same_tile();
+    assert(!Pathfinding_FindPath(&map, -1, 0, 0, 0, &path));
+    assert(!Pathfinding_FindPath(&map, 0, 0, MAP_WIDTH, 0, &path));
+    assert(!Pathfinding_FindPath(&map, 0, MAP_HEIGHT, 0, 0, &path));
+}
 
-    printf("All tests passed.\n");
+static void test_pathfinding_occupied_goal_is_rejected(void)
+{
+    Map map;
+    Path path = (Path){0};
+    make_empty_map(&map);
 
-    return 0;
+    map.tiles[2][2].occupied = 1;
+    assert(!Pathfinding_FindPath(&map, 0, 0, 2, 2, &path));
+}
+
+void Test_Pathfinding_Run(void)
+{
+    test_pathfinding_straight_path();
+    test_pathfinding_blocked_goal();
+    test_pathfinding_same_tile();
+    test_pathfinding_out_of_bounds_inputs();
+    test_pathfinding_occupied_goal_is_rejected();
 }

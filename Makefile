@@ -4,8 +4,7 @@ LDFLAGS = -Llib -lraylib -lm -ldl -lpthread -lGL -lrt -lX11
 
 SRC = $(wildcard src/**/*.c) src/*.c
 
-TEST_SRC = \
-	tests/test_all.c
+TEST_SRC = $(wildcard tests/*.c)
 
 GAME_TARGET = build/rts
 TEST_TARGET = test_runner
