@@ -23,7 +23,6 @@ static void Game_UpdateTrainingQueues(GameState *game, float dt);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
 static void Game_UpdateAI(GameState *game);
 static void Game_UpdateCombat(GameState *game);
-static bool Game_IsUnitAdjacentToUnit(const Unit *a, const Unit *b);
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
 static void Game_HandleUnitDeath(GameState *game, Unit *unit);
@@ -971,6 +970,12 @@ static void Game_UpdateCombat(GameState *game)
             continue;
         }
 
+        // Drop any stale chase waypoints once engagement range is reached.
+        if (attacker->movement.current_index < attacker->movement.count)
+        {
+            attacker->movement.count = attacker->movement.current_index;
+        }
+
         if (attacker->attack_cooldown_remaining > 0.0f)
         {
             continue;
@@ -1046,22 +1051,28 @@ static void Game_UpdateAI(GameState *game)
     }
 }
 
-static bool Game_IsUnitAdjacentToUnit(const Unit *a, const Unit *b)
-{
-    return a->tx >= b->tx - 1 && a->tx <= b->tx + 1 &&
-           a->ty >= b->ty - 1 && a->ty <= b->ty + 1 &&
-           !(a->tx == b->tx && a->ty == b->ty);
-}
-
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
 {
+    float attacker_cx = attacker->wx + TILE_SIZE * 0.5f;
+    float attacker_cy = attacker->wy + TILE_SIZE * 0.5f;
+    float target_cx = target->wx + TILE_SIZE * 0.5f;
+    float target_cy = target->wy + TILE_SIZE * 0.5f;
+    float dx = attacker_cx - target_cx;
+    float dy = attacker_cy - target_cy;
+    float dist_sq = dx * dx + dy * dy;
+    float range_pixels = attacker->attack_range_tiles * (float)TILE_SIZE;
+    float range_sq = range_pixels * range_pixels;
+
+    // Slight buffer reduces chase oscillation around exact boundary.
+    float buffer = TILE_SIZE * 0.15f;
+    float buffered_range_sq = (range_pixels + buffer) * (range_pixels + buffer);
+
     if (attacker->attack_range_tiles <= 1)
     {
-        return Game_IsUnitAdjacentToUnit(attacker, target);
+        return dist_sq <= buffered_range_sq;
     }
 
-    int dist = abs(attacker->tx - target->tx) + abs(attacker->ty - target->ty);
-    return dist <= attacker->attack_range_tiles;
+    return dist_sq <= range_sq;
 }
 
 static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range)
