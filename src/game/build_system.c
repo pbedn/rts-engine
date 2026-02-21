@@ -6,6 +6,7 @@
 static int Build_FindBuilderForBuildRequest(const GameState *game, int owner_id);
 static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id, bool queue_if_busy);
 static void Build_AssignNextQueuedConstruction(GameState *game, Unit *builder);
+static int Build_AssignSelectedBuildersToConstructionSite(GameState *game, int owner_id, int building_id, bool queue_if_busy);
 static bool Build_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty);
 static bool Build_BuildingCanTrainType(const Building *building, UnitType type);
 static bool Build_BuildingEnqueueTraining(Building *building, UnitType type);
@@ -77,7 +78,7 @@ void BuildSystem_HandleBuildRequest(GameState *game)
         }
     }
 
-    Build_AssignBuilderToConstructionSite(game, builder_id, building->id, game->input.build_queue_append);
+    Build_AssignSelectedBuildersToConstructionSite(game, owner_id, building->id, game->input.build_queue_append);
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, tx, ty, -1, 0.8f);
 }
 
@@ -109,14 +110,30 @@ void BuildSystem_HandleCancelBuildRequest(GameState *game)
         }
     }
 
-    if (building->builder_unit_id >= 0 && building->builder_unit_id < game->unit_count)
+    for (int i = 0; i < game->unit_count; ++i)
     {
-        Unit *builder = &game->units[building->builder_unit_id];
-        if (builder->active && builder->target_building_id == building_id)
+        Unit *builder = &game->units[i];
+        if (!builder->active)
+        {
+            continue;
+        }
+
+        if (builder->target_building_id == building_id)
         {
             builder->task = UNIT_TASK_IDLE;
             builder->target_building_id = -1;
         }
+
+        int write = 0;
+        for (int q = 0; q < builder->build_queue_count; ++q)
+        {
+            if (builder->build_queue[q] == building_id)
+            {
+                continue;
+            }
+            builder->build_queue[write++] = builder->build_queue[q];
+        }
+        builder->build_queue_count = write;
     }
 
     building->active = false;
@@ -145,13 +162,12 @@ void BuildSystem_HandleBuildAssistRequest(GameState *game)
         return;
     }
 
-    int builder_id = Build_FindBuilderForBuildRequest(game, 0);
-    if (builder_id < 0)
+    int assigned_count = Build_AssignSelectedBuildersToConstructionSite(game, 0, building_id, false);
+    if (assigned_count <= 0)
     {
         return;
     }
 
-    Build_AssignBuilderToConstructionSite(game, builder_id, building_id, false);
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
 }
 
@@ -249,37 +265,40 @@ void BuildSystem_UpdateConstruction(GameState *game, float dt)
             continue;
         }
 
-        int builder_id = building->builder_unit_id;
-        if (builder_id < 0 || builder_id >= game->unit_count)
+        int active_builders = 0;
+        for (int u = 0; u < game->unit_count; ++u)
         {
-            continue;
-        }
-
-        Unit *builder = &game->units[builder_id];
-        if (!builder->active)
-        {
-            building->builder_unit_id = -1;
-            continue;
-        }
-
-        if (builder->target_building_id != i ||
-            (builder->task != UNIT_TASK_TO_BUILD && builder->task != UNIT_TASK_BUILDING))
-        {
-            continue;
-        }
-
-        if (!Build_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
-        {
-            if (Build_IsUnitIdleForOrder(builder))
+            Unit *builder = &game->units[u];
+            if (!builder->active || builder->owner_id != building->owner_id)
             {
-                Build_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+                continue;
             }
-            builder->task = UNIT_TASK_TO_BUILD;
+            if (builder->target_building_id != i ||
+                (builder->task != UNIT_TASK_TO_BUILD && builder->task != UNIT_TASK_BUILDING))
+            {
+                continue;
+            }
+
+            if (!Build_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
+            {
+                if (Build_IsUnitIdleForOrder(builder))
+                {
+                    Build_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+                }
+                builder->task = UNIT_TASK_TO_BUILD;
+                continue;
+            }
+
+            builder->task = UNIT_TASK_BUILDING;
+            active_builders++;
+        }
+
+        if (active_builders <= 0)
+        {
             continue;
         }
 
-        builder->task = UNIT_TASK_BUILDING;
-        building->build_progress_seconds += dt;
+        building->build_progress_seconds += dt * active_builders;
         if (building->build_progress_seconds < building->build_time_seconds)
         {
             continue;
@@ -287,9 +306,18 @@ void BuildSystem_UpdateConstruction(GameState *game, float dt)
 
         building->build_progress_seconds = building->build_time_seconds;
         building->under_construction = false;
-        builder->task = UNIT_TASK_IDLE;
-        builder->target_building_id = -1;
-        Build_AssignNextQueuedConstruction(game, builder);
+        building->builder_unit_id = -1;
+        for (int u = 0; u < game->unit_count; ++u)
+        {
+            Unit *builder = &game->units[u];
+            if (!builder->active || builder->target_building_id != i)
+            {
+                continue;
+            }
+            builder->task = UNIT_TASK_IDLE;
+            builder->target_building_id = -1;
+            Build_AssignNextQueuedConstruction(game, builder);
+        }
         GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
     }
 }
@@ -439,7 +467,10 @@ static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_i
 
     bool reassigned_to_different_site = (builder->target_building_id != building_id);
 
-    building->builder_unit_id = builder_id;
+    if (building->builder_unit_id < 0)
+    {
+        building->builder_unit_id = builder_id;
+    }
     builder->task = UNIT_TASK_TO_BUILD;
     builder->target_building_id = building_id;
     builder->target_resource_id = -1;
@@ -456,6 +487,26 @@ static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_i
         builder->movement.count = 0;
         builder->movement.current_index = 0;
     }
+}
+
+static int Build_AssignSelectedBuildersToConstructionSite(GameState *game, int owner_id, int building_id, bool queue_if_busy)
+{
+    int assigned_count = 0;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        if (!unit->active || !unit->selected || unit->owner_id != owner_id)
+        {
+            continue;
+        }
+        if (unit->task == UNIT_TASK_TO_ATTACK)
+        {
+            continue;
+        }
+        Build_AssignBuilderToConstructionSite(game, i, building_id, queue_if_busy);
+        assigned_count++;
+    }
+    return assigned_count;
 }
 
 static void Build_AssignNextQueuedConstruction(GameState *game, Unit *builder)
