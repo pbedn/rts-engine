@@ -4,7 +4,8 @@
 #include "../core/command.h"
 
 static int Build_FindBuilderForBuildRequest(const GameState *game, int owner_id);
-static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id);
+static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id, bool queue_if_busy);
+static void Build_AssignNextQueuedConstruction(GameState *game, Unit *builder);
 static bool Build_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty);
 static bool Build_BuildingCanTrainType(const Building *building, UnitType type);
 static bool Build_BuildingEnqueueTraining(Building *building, UnitType type);
@@ -76,7 +77,7 @@ void BuildSystem_HandleBuildRequest(GameState *game)
         }
     }
 
-    Build_AssignBuilderToConstructionSite(game, builder_id, building->id);
+    Build_AssignBuilderToConstructionSite(game, builder_id, building->id, game->input.build_queue_append);
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, tx, ty, -1, 0.8f);
 }
 
@@ -150,7 +151,7 @@ void BuildSystem_HandleBuildAssistRequest(GameState *game)
         return;
     }
 
-    Build_AssignBuilderToConstructionSite(game, builder_id, building_id);
+    Build_AssignBuilderToConstructionSite(game, builder_id, building_id, false);
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
 }
 
@@ -288,6 +289,7 @@ void BuildSystem_UpdateConstruction(GameState *game, float dt)
         building->under_construction = false;
         builder->task = UNIT_TASK_IDLE;
         builder->target_building_id = -1;
+        Build_AssignNextQueuedConstruction(game, builder);
         GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
     }
 }
@@ -397,7 +399,7 @@ static int Build_FindBuilderForBuildRequest(const GameState *game, int owner_id)
     return -1;
 }
 
-static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id)
+static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id, bool queue_if_busy)
 {
     if (builder_id < 0 || builder_id >= game->unit_count ||
         building_id < 0 || building_id >= game->building_count)
@@ -409,6 +411,20 @@ static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_i
     Building *building = &game->buildings[building_id];
     if (!builder->active || !building->active || !building->under_construction)
     {
+        return;
+    }
+
+    bool has_active_site = builder->target_building_id >= 0 &&
+                           builder->target_building_id < game->building_count &&
+                           game->buildings[builder->target_building_id].active &&
+                           game->buildings[builder->target_building_id].under_construction;
+    if (queue_if_busy && has_active_site && builder->target_building_id != building_id)
+    {
+        if (builder->build_queue_count < MAX_BUILD_QUEUE)
+        {
+            builder->build_queue[builder->build_queue_count++] = building_id;
+            building->builder_unit_id = builder_id;
+        }
         return;
     }
 
@@ -439,6 +455,39 @@ static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_i
         builder->moving = false;
         builder->movement.count = 0;
         builder->movement.current_index = 0;
+    }
+}
+
+static void Build_AssignNextQueuedConstruction(GameState *game, Unit *builder)
+{
+    if (!builder || builder->build_queue_count <= 0)
+    {
+        return;
+    }
+
+    int builder_id = builder->id;
+    while (builder->build_queue_count > 0)
+    {
+        int next_building_id = builder->build_queue[0];
+        for (int i = 1; i < builder->build_queue_count; ++i)
+        {
+            builder->build_queue[i - 1] = builder->build_queue[i];
+        }
+        builder->build_queue_count--;
+
+        if (next_building_id < 0 || next_building_id >= game->building_count)
+        {
+            continue;
+        }
+
+        Building *next = &game->buildings[next_building_id];
+        if (!next->active || !next->under_construction || next->owner_id != builder->owner_id)
+        {
+            continue;
+        }
+
+        Build_AssignBuilderToConstructionSite(game, builder_id, next_building_id, false);
+        return;
     }
 }
 

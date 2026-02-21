@@ -421,6 +421,16 @@ static void Render_DrawHud(const GameState *game)
     const Vector2 raw_mouse = GetMousePosition();
     const Vector2 mouse = UiScale_ScreenToVirtual(raw_mouse);
     const bool mouse_in_view = UiScale_IsInViewport(raw_mouse);
+    bool has_selected_builder = false;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (unit->active && unit->owner_id == 0 && unit->selected)
+        {
+            has_selected_builder = true;
+            break;
+        }
+    }
 
     // Top status strip.
     char stockpile_text[128];
@@ -473,7 +483,7 @@ static void Render_DrawHud(const GameState *game)
             snprintf(
                 build_text,
                 sizeof(build_text),
-                "Build Mode (B): Type:%d [1/2] Cost F:%d W:%d S:%d G:%d Time:%.1fs",
+                "Build Placement: Type:%d [1/2] Cost F:%d W:%d S:%d G:%d Time:%.1fs",
                 (int)bp->type,
                 bp->cost.food,
                 bp->cost.wood,
@@ -485,7 +495,7 @@ static void Render_DrawHud(const GameState *game)
             y += 20;
             DrawText(Building_TypePurpose(bp->type), info_x, y, 14, (Color){220, 205, 165, 230});
             y += 18;
-            DrawText("RMB in build mode: cancel own construction site", info_x, y, 14, (Color){255, 210, 150, 230});
+            DrawText("RMB in placement: cancel own construction site", info_x, y, 14, (Color){255, 210, 150, 230});
             y += 22;
         }
     }
@@ -654,11 +664,11 @@ static void Render_DrawHud(const GameState *game)
         bool disabled = false;
         const char *title = "";
         const char *hotkey = "";
-        if (i == 0) { title = "Build"; hotkey = "[B]"; active = game->build_mode_enabled; }
+        if (i == 0) { title = "Build"; hotkey = ""; active = game->build_mode_enabled; disabled = !has_selected_builder; }
         if (i == 1) { title = "Train"; hotkey = "[Q]"; disabled = !can_train_button; }
         if (i == 2) { title = "Tech"; hotkey = "[T]"; }
-        if (i == 3) { title = "House"; hotkey = "[1]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_HOUSE; disabled = !game->build_mode_enabled; }
-        if (i == 4) { title = "Storage"; hotkey = "[2]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_STORAGE_PIT; disabled = !game->build_mode_enabled; }
+        if (i == 3) { title = "House"; hotkey = "[1]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_HOUSE; disabled = !has_selected_builder; }
+        if (i == 4) { title = "Storage"; hotkey = "[2]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_STORAGE_PIT; disabled = !has_selected_builder; }
         if (i == 5) { title = "Cancel"; hotkey = ""; disabled = !game->build_mode_enabled; }
         UiBlocks_DrawButton(button, title, hotkey, active, disabled, hovered);
     }

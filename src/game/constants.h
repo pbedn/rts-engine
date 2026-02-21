@@ -2,6 +2,7 @@
 // Fixed-size to avoid dynamic allocation at this stage
 #define MAX_PATH_LENGTH 128
 #define MAX_UNITS 16
+#define MAX_BUILD_QUEUE 16
 #define MAX_BUILDINGS 32
 #define MAX_RESOURCES 32
 #define MAX_PLAYERS 2

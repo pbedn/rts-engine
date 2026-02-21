@@ -12,6 +12,7 @@ static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, fl
 static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
 static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse);
+static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id);
 
 /*
     Input module interprets user intent.
@@ -118,6 +119,12 @@ void Input_Process(GameState *game)
 
     Balance_ProcessDebugHotkeys(game);
 
+    bool has_selected_builder = Input_HasSelectedOwnedUnit(game, 0);
+    if (!has_selected_builder)
+    {
+        game->build_mode_enabled = false;
+    }
+
     if (!game->build_mode_enabled && IsKeyPressed(KEY_Q) && game->selected_building_id >= 0)
     {
         game->input.has_train_request = true;
@@ -131,11 +138,6 @@ void Input_Process(GameState *game)
     if (game->build_mode_enabled && IsKeyPressed(KEY_TWO))
     {
         game->selected_build_type = BUILDING_TYPE_STORAGE_PIT;
-    }
-
-    if (IsKeyPressed(KEY_B))
-    {
-        game->build_mode_enabled = !game->build_mode_enabled;
     }
 
     if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
@@ -178,6 +180,11 @@ void Input_Process(GameState *game)
             game->input.build_tx = (int)tile.x;
             game->input.build_ty = (int)tile.y;
             game->input.build_type = game->selected_build_type;
+            game->input.build_queue_append = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+            if (!game->input.build_queue_append)
+            {
+                game->build_mode_enabled = false;
+            }
             return;
         }
     }
@@ -328,6 +335,8 @@ static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse)
         return false;
     }
 
+    bool has_selected_builder = Input_HasSelectedOwnedUnit(game, 0);
+
     for (int i = 0; i < 6; ++i)
     {
         Rectangle button = UiLayout_GetCommandButtonRect(i);
@@ -338,7 +347,10 @@ static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse)
 
         if (i == 0)
         {
-            game->build_mode_enabled = !game->build_mode_enabled;
+            if (has_selected_builder)
+            {
+                game->build_mode_enabled = !game->build_mode_enabled;
+            }
             if (game->build_mode_enabled && game->selected_build_type != BUILDING_TYPE_HOUSE && game->selected_build_type != BUILDING_TYPE_STORAGE_PIT)
             {
                 game->selected_build_type = BUILDING_TYPE_HOUSE;
@@ -361,17 +373,19 @@ static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse)
         }
         if (i == 3)
         {
-            if (game->build_mode_enabled)
+            if (has_selected_builder)
             {
                 game->selected_build_type = BUILDING_TYPE_HOUSE;
+                game->build_mode_enabled = true;
             }
             return true;
         }
         if (i == 4)
         {
-            if (game->build_mode_enabled)
+            if (has_selected_builder)
             {
                 game->selected_build_type = BUILDING_TYPE_STORAGE_PIT;
+                game->build_mode_enabled = true;
             }
             return true;
         }
@@ -386,4 +400,17 @@ static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse)
     }
 
     return UiLayout_IsPointOverHud(mouse);
+}
+
+static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (unit->active && unit->owner_id == owner_id && unit->selected)
+        {
+            return true;
+        }
+    }
+    return false;
 }

@@ -101,6 +101,11 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->target_unit_id = -1;
     unit->target_building_id = -1;
     unit->ai_state = UNIT_AI_NONE;
+    unit->build_queue_count = 0;
+    for (int i = 0; i < MAX_BUILD_QUEUE; ++i)
+    {
+        unit->build_queue[i] = -1;
+    }
 }
 
 void Unit_Update(Unit *unit, Map *map, float dt)

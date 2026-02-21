@@ -102,6 +102,8 @@ typedef struct {
 	int target_unit_id;
 	int target_building_id;
 	UnitAIState ai_state;
+	int build_queue[MAX_BUILD_QUEUE];
+	int build_queue_count;
 
 } Unit;
 

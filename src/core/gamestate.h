@@ -24,6 +24,7 @@ typedef struct {
 	int build_tx;
 	int build_ty;
 	BuildingType build_type;
+	bool build_queue_append;
 
 	bool has_cancel_build_request;
 	int cancel_building_id;
