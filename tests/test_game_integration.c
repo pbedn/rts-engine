@@ -227,6 +227,8 @@ static void test_editor_scene_entry_and_return_to_menu(void)
     GameState game = (GameState){0};
     Game_Init(&game);
     assert(game.active_scene == SCENE_MENU);
+    assert(game.editor.map_file_stem[0] != '\0');
+    assert(!game.editor.editing_file_name);
 
     Game_OpenEditor(&game);
     assert(game.active_scene == SCENE_EDITOR);
@@ -265,6 +267,8 @@ static void test_tech_scene_blocks_world_orders(void)
 {
     GameState game = (GameState){0};
     Game_Init(&game);
+    int start_tx = game.units[0].tx;
+    int start_ty = game.units[0].ty;
 
     game.units[0].selected = true;
     game.input.has_move_order = true;
@@ -279,7 +283,7 @@ static void test_tech_scene_blocks_world_orders(void)
 
     assert(!game.input.has_move_order);
     assert(game.units[0].movement.count == 0);
-    assert(game.units[0].tx == 5 && game.units[0].ty == 5);
+    assert(game.units[0].tx == start_tx && game.units[0].ty == start_ty);
 }
 
 static void test_multi_builder_prefers_distinct_approach_tiles(void)

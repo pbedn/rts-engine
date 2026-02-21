@@ -9,6 +9,7 @@
 #include "../game/ui_blocks.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
+#include "../core/coords.h"
 
 static const char *Render_EditorToolName(EditorTool tool)
 {
@@ -128,7 +129,7 @@ void Render_DrawEditorScene(const GameState *game)
     DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
     DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
     DrawText("Map Editor", 16, 14, 26, (Color){228, 236, 246, 255});
-    DrawText("F5 Save  F6 Load  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
+    DrawText("F5 Save  F6 Load  N Edit Name  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
 
     for (int ty = 0; ty < MAP_HEIGHT; ++ty)
     {
@@ -150,6 +151,20 @@ void Render_DrawEditorScene(const GameState *game)
             {
                 DrawLine(x + 3, y + 3, x + TILE_SIZE - 3, y + TILE_SIZE - 3, (Color){220, 90, 90, 220});
                 DrawLine(x + TILE_SIZE - 3, y + 3, x + 3, y + TILE_SIZE - 3, (Color){220, 90, 90, 220});
+            }
+            if (!Map_IsBuildableStatic(&game->map, tx, ty))
+            {
+                DrawRectangleLinesEx((Rectangle){(float)x + 2, (float)y + 2, TILE_SIZE - 4.0f, TILE_SIZE - 4.0f}, 2.0f, (Color){255, 173, 71, 210});
+            }
+            if ((game->map.terrain_flags[ty][tx] & MAP_TILEFLAG_RESOURCE_ALLOWED) == 0)
+            {
+                DrawCircle(x + TILE_SIZE - 6, y + 6, 3.0f, (Color){182, 120, 220, 225});
+            }
+            if (game->map.move_cost[ty][tx] > 1)
+            {
+                char cost_text[8];
+                snprintf(cost_text, sizeof(cost_text), "%d", (int)game->map.move_cost[ty][tx]);
+                DrawText(cost_text, x + 3, y + TILE_SIZE - 13, 10, (Color){245, 230, 120, 240});
             }
         }
     }
@@ -173,6 +188,24 @@ void Render_DrawEditorScene(const GameState *game)
         DrawRectangleLinesEx((Rectangle){(float)x + 3, (float)y + 3, TILE_SIZE - 6.0f, TILE_SIZE - 6.0f}, 2.0f, c);
     }
 
+    Vector2 raw_mouse = GetMousePosition();
+    if (UiScale_IsInViewport(raw_mouse))
+    {
+        Vector2 mouse = UiScale_ScreenToVirtual(raw_mouse);
+        if (!UiLayout_IsPointOverHud(mouse))
+        {
+            Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+            int tx = (int)tile.x;
+            int ty = (int)tile.y;
+            if (Map_IsInside(&game->map, tx, ty))
+            {
+                int x = world_x + tx * TILE_SIZE;
+                int y = world_y + ty * TILE_SIZE;
+                DrawRectangleLinesEx((Rectangle){(float)x, (float)y, TILE_SIZE, TILE_SIZE}, 2.0f, (Color){160, 220, 255, 230});
+            }
+        }
+    }
+
     UiBlocks_DrawPanel(
         (Rectangle){14.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 12.0f, (float)screen_w - 28.0f, HUD_BOTTOM_PANEL_HEIGHT - 24.0f},
         (Color){29, 36, 44, 248},
@@ -180,23 +213,62 @@ void Render_DrawEditorScene(const GameState *game)
         (Color){15, 20, 26, 240}
     );
 
+    char map_path_line[160];
+    snprintf(
+        map_path_line,
+        sizeof(map_path_line),
+        "Map file: maps/%s.map %s %s",
+        game->editor.map_file_stem[0] ? game->editor.map_file_stem : "default_v1",
+        game->editor.editing_file_name ? "[typing name]" : "",
+        game->editor.dirty ? "[unsaved]" : "[saved]"
+    );
+    DrawText(map_path_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 24, 20, (Color){226, 236, 248, 255});
+
     char line0[256];
     snprintf(
         line0,
         sizeof(line0),
-        "Tool: %s | Terrain:%d Flags:%u Cost:%d Player:%d Resource:%s Amount:%d %s",
-        Render_EditorToolName(game->editor.tool),
-        game->editor.terrain_type,
-        game->editor.terrain_flags,
-        game->editor.move_cost,
-        game->editor.player_slot,
-        Resource_TypeShortName(game->editor.resource_type),
-        game->editor.resource_amount,
-        game->editor.dirty ? "[Unsaved]" : "[Saved]"
+        "Tool: %s",
+        Render_EditorToolName(game->editor.tool)
     );
-    DrawText(line0, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 28, 20, (Color){226, 236, 248, 255});
-    DrawText("Tab:Tool  1-4:Terrain/Resource  W/B/R:Flags  +/-:Cost/Amount  P:PlayerSlot  LMB:Paint  RMB:Erase", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 58, 18, (Color){184, 206, 228, 255});
-    DrawText("F5:Save maps/default_v1.map  F6:Load maps/default_v1.map  Enter:Play Map  Esc:Menu", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 84, 18, (Color){184, 206, 228, 255});
+    DrawText(line0, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 52, 20, (Color){226, 236, 248, 255});
+
+    if (game->editor.tool == EDITOR_TOOL_TERRAIN)
+    {
+        DrawText("Terrain tool: 1 Grass  2 Dirt  3 Water  4 Cliff  |  LMB Paint  RMB Reset to Grass", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+    }
+    else if (game->editor.tool == EDITOR_TOOL_FLAGS)
+    {
+        DrawText("Flags tool: W Walkable  B Buildable  R ResourceAllowed  |  LMB Apply  RMB Reset defaults", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+        DrawText("Legend: red X = not walkable, orange border = not buildable, purple dot = resource not allowed", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 102, 18, (Color){184, 206, 228, 255});
+    }
+    else if (game->editor.tool == EDITOR_TOOL_MOVE_COST)
+    {
+        char cost_line[160];
+        snprintf(cost_line, sizeof(cost_line), "Move cost tool: current cost %d  |  +/- change  LMB Apply  RMB Reset to 1", game->editor.move_cost);
+        DrawText(cost_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+        DrawText("Yellow number in a tile means movement is slower there.", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 102, 18, (Color){184, 206, 228, 255});
+    }
+    else if (game->editor.tool == EDITOR_TOOL_PLAYER_START)
+    {
+        char start_line[180];
+        snprintf(start_line, sizeof(start_line), "Player start tool: slot %d (P to change)  |  LMB Set start  RMB Remove start on tile", game->editor.player_slot);
+        DrawText(start_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+    }
+    else if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+    {
+        char resource_line[220];
+        snprintf(
+            resource_line,
+            sizeof(resource_line),
+            "Resource tool: type %s (1-4) amount %d (+/-)  |  LMB Place/Update  RMB Remove",
+            Resource_TypeShortName(game->editor.resource_type),
+            game->editor.resource_amount
+        );
+        DrawText(resource_line, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 78, 18, (Color){184, 206, 228, 255});
+    }
+
+    DrawText("Global: Tab tool  N filename  F5 save  F6 load  Enter play map", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 126, 18, (Color){184, 206, 228, 255});
 }
 
 void Render_DrawOptionsScene(const GameState *game)

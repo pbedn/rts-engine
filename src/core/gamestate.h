@@ -114,6 +114,8 @@ typedef struct
 	int player_slot;
 	ResourceType resource_type;
 	int resource_amount;
+	char map_file_stem[64];
+	bool editing_file_name;
 	bool dirty;
 } EditorState;
 

@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <math.h>
+#include <string.h>
 #include "../core/gamestate.h"
 #include "../input/input.h"
 #include "../render/render.h"
@@ -86,8 +87,11 @@ void Game_Init(GameState *game)
         .player_slot = 0,
         .resource_type = RESOURCE_TYPE_WOOD,
         .resource_amount = 200,
+        .editing_file_name = false,
         .dirty = false
     };
+    strncpy(game->editor.map_file_stem, "default_v1", sizeof(game->editor.map_file_stem) - 1);
+    game->editor.map_file_stem[sizeof(game->editor.map_file_stem) - 1] = '\0';
     SceneManager_Init(game);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);

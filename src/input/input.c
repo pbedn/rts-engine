@@ -1,4 +1,7 @@
 #include "raylib.h"
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
 #include "input.h"
 #include "../game/game.h"
 #include "../game/balance.h"
@@ -21,6 +24,7 @@ static void Input_EditorRemovePlayerStartAt(GameState *game, int tx, int ty);
 static void Input_EditorRemoveResourceSpawnAt(GameState *game, int tx, int ty);
 static void Input_EditorSetPlayerStart(GameState *game, int player_slot, int tx, int ty);
 static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, ResourceType type, int amount);
+static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size_t out_size);
 
 /*
     Input module interprets user intent.
@@ -464,6 +468,41 @@ static void Input_ClearFocus(GameState *game)
 
 static void Input_HandleEditorScene(GameState *game)
 {
+    if (game->editor.editing_file_name)
+    {
+        int key = GetCharPressed();
+        while (key > 0)
+        {
+            if ((isalnum(key) || key == '_' || key == '-') &&
+                strlen(game->editor.map_file_stem) < sizeof(game->editor.map_file_stem) - 1)
+            {
+                size_t len = strlen(game->editor.map_file_stem);
+                game->editor.map_file_stem[len] = (char)key;
+                game->editor.map_file_stem[len + 1] = '\0';
+            }
+            key = GetCharPressed();
+        }
+        if (IsKeyPressed(KEY_BACKSPACE))
+        {
+            size_t len = strlen(game->editor.map_file_stem);
+            if (len > 0)
+            {
+                game->editor.map_file_stem[len - 1] = '\0';
+            }
+        }
+        if (IsKeyPressed(KEY_ENTER))
+        {
+            game->editor.editing_file_name = false;
+        }
+        return;
+    }
+
+    if (IsKeyPressed(KEY_N))
+    {
+        game->editor.editing_file_name = true;
+        return;
+    }
+
     if (IsKeyPressed(KEY_TAB))
     {
         game->editor.tool = (EditorTool)((game->editor.tool + 1) % EDITOR_TOOL_COUNT);
@@ -535,23 +574,26 @@ static void Input_HandleEditorScene(GameState *game)
     if (game->editor.resource_amount < 25) game->editor.resource_amount = 25;
     if (game->editor.resource_amount > 5000) game->editor.resource_amount = 5000;
 
+    char map_path[128];
+    Input_EditorBuildMapPath(game, map_path, sizeof(map_path));
+
     if (IsKeyPressed(KEY_F5))
     {
-        if (MapIO_SaveV1(&game->map, "maps/default_v1.map"))
+        if (MapIO_SaveV1(&game->map, map_path))
         {
             game->editor.dirty = false;
         }
     }
     if (IsKeyPressed(KEY_F6))
     {
-        if (MapIO_LoadV1(&game->map, "maps/default_v1.map"))
+        if (MapIO_LoadV1(&game->map, map_path))
         {
             game->editor.dirty = false;
         }
     }
     if (IsKeyPressed(KEY_ENTER))
     {
-        MapIO_SaveV1(&game->map, "maps/default_v1.map");
+        MapIO_SaveV1(&game->map, map_path);
         Game_Init(game);
         Game_StartMatch(game);
         return;
@@ -690,4 +732,20 @@ static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, Resour
         }
     }
     (void)Map_AddResourceSpawn(&game->map, tx, ty, type, amount);
+}
+
+static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size_t out_size)
+{
+    if (!game || !out_path || out_size == 0)
+    {
+        return;
+    }
+
+    const char *stem = game->editor.map_file_stem;
+    if (!stem[0])
+    {
+        stem = "default_v1";
+    }
+
+    snprintf(out_path, out_size, "maps/%s.map", stem);
 }
