@@ -3,6 +3,7 @@
 
 #include "map.h"
 #include "resource.h"
+#include "slot_reservations.h"
 #include "../game/constants.h"
 
 typedef enum
@@ -109,6 +110,9 @@ typedef struct {
 	float stuck_seconds;
 	int stuck_repath_attempts;
 	float stuck_repath_cooldown_seconds;
+	int reserved_slot_tx;
+	int reserved_slot_ty;
+	SlotReservationPurpose reserved_slot_purpose;
 
 } Unit;
 

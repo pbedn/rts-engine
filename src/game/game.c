@@ -30,6 +30,7 @@ static void Game_ResetMatchState(GameState *game);
 
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_RepathStuckUnits(GameState *game, float dt);
+static void Game_UpdateSlotReservations(GameState *game);
 static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
 
@@ -136,6 +137,7 @@ static void Game_ResetMatchState(GameState *game)
     Game_SpawnResourcesFromMap(game);
 
     game->time = 0.0f;
+    game->sim_tick = 0;
 
     game->players[0].stockpile = (ResourceStockpile){ .food = 200, .wood = 200, .stone = 150, .gold = 100 };
     game->players[1].stockpile = (ResourceStockpile){0};
@@ -147,6 +149,7 @@ static void Game_ResetMatchState(GameState *game)
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
+    SlotReservations_Clear(&game->slot_reservations);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
 }
@@ -166,7 +169,9 @@ void Game_Update(GameState *game, float dt)
 
     // Advance global time
     game->time += dt;
+    game->sim_tick += 1;
     GameState_UpdateCommandFeedback(game, dt);
+    Game_UpdateSlotReservations(game);
 
     if (game->input.has_selection_request)
     {
@@ -613,6 +618,56 @@ static void Game_RepathStuckUnits(GameState *game, float dt)
             }
             unit->stuck_repath_cooldown_seconds = 0.16f + 0.04f * unit->stuck_repath_attempts;
         }
+    }
+}
+
+static void Game_UpdateSlotReservations(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    SlotReservations_BeginTick(&game->slot_reservations, game->sim_tick);
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+
+        if (!unit->active)
+        {
+            SlotReservations_ReleaseUnit(&game->slot_reservations, unit->id);
+            unit->reserved_slot_tx = -1;
+            unit->reserved_slot_ty = -1;
+            unit->reserved_slot_purpose = SLOT_RESERVATION_NONE;
+            continue;
+        }
+
+        bool needs_slot = unit->task == UNIT_TASK_TO_RESOURCE ||
+                          unit->task == UNIT_TASK_GATHERING ||
+                          unit->task == UNIT_TASK_TO_DROPOFF ||
+                          unit->task == UNIT_TASK_TO_ATTACK ||
+                          unit->task == UNIT_TASK_TO_BUILD ||
+                          unit->task == UNIT_TASK_BUILDING;
+
+        if (!needs_slot || unit->reserved_slot_tx < 0 || unit->reserved_slot_ty < 0)
+        {
+            SlotReservations_ReleaseUnit(&game->slot_reservations, unit->id);
+            unit->reserved_slot_tx = -1;
+            unit->reserved_slot_ty = -1;
+            unit->reserved_slot_purpose = SLOT_RESERVATION_NONE;
+            continue;
+        }
+
+        SlotReservations_Claim(
+            &game->slot_reservations,
+            unit->reserved_slot_tx,
+            unit->reserved_slot_ty,
+            unit->id,
+            unit->reserved_slot_purpose,
+            game->sim_tick,
+            18
+        );
     }
 }
 

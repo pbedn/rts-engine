@@ -3,6 +3,7 @@
 #include "interaction_slots.h"
 
 static int InteractionSlots_CountTileReservations(const GameState *game, const Unit *self, int tx, int ty);
+static SlotReservationPurpose InteractionSlots_PurposeForTask(UnitTask task);
 
 bool InteractionSlots_IsUnitIdleForOrder(const Unit *unit)
 {
@@ -101,6 +102,19 @@ bool InteractionSlots_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int t
         &game->debug_last_path,
         game->debug_draw_pathfinding
     );
+
+    unit->reserved_slot_tx = best_tx;
+    unit->reserved_slot_ty = best_ty;
+    unit->reserved_slot_purpose = InteractionSlots_PurposeForTask(unit->task);
+    SlotReservations_Claim(
+        &game->slot_reservations,
+        best_tx,
+        best_ty,
+        unit->id,
+        unit->reserved_slot_purpose,
+        game->sim_tick,
+        18
+    );
     return true;
 }
 
@@ -133,5 +147,29 @@ static int InteractionSlots_CountTileReservations(const GameState *game, const U
         }
     }
 
+    if (SlotReservations_IsClaimedByOther(&game->slot_reservations, tx, ty, self->id, game->sim_tick))
+    {
+        reservations += 4;
+    }
+
     return reservations;
+}
+
+static SlotReservationPurpose InteractionSlots_PurposeForTask(UnitTask task)
+{
+    switch (task)
+    {
+        case UNIT_TASK_TO_BUILD:
+        case UNIT_TASK_BUILDING:
+            return SLOT_RESERVATION_BUILD;
+        case UNIT_TASK_TO_ATTACK:
+            return SLOT_RESERVATION_ATTACK;
+        case UNIT_TASK_TO_RESOURCE:
+        case UNIT_TASK_GATHERING:
+        case UNIT_TASK_TO_DROPOFF:
+            return SLOT_RESERVATION_GATHER;
+        case UNIT_TASK_IDLE:
+        default:
+            return SLOT_RESERVATION_NONE;
+    }
 }

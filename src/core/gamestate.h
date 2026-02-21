@@ -10,6 +10,7 @@
 #include "pathfinding.h"
 #include "text_box.h"
 #include "map_io.h"
+#include "slot_reservations.h"
 
 /*
     GameState is the single in-memory snapshot of the whole match.
@@ -144,6 +145,7 @@ typedef struct {
 	int player_count;
 	EconomyTuning economy;
 	float time;
+	uint32_t sim_tick;
 
 	// debug pathfinding
 	Path debug_last_path;
@@ -170,6 +172,7 @@ typedef struct {
 	bool menu_map_picker_open;
 	char menu_status[128];
 	bool menu_status_error;
+	SlotReservationGrid slot_reservations;
 } GameState;
 
 // Command-policy check owned by game state.
