@@ -9,7 +9,7 @@
 
 /*
 Path represents a sequence of tile coordinates from the start to goal.
-The caller own the memory.
+The caller owns the memory.
 No dynamic allocation occurs inside pathfinding.
 */
 typedef struct

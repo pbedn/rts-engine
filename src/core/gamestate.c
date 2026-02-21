@@ -1,5 +1,14 @@
 #include "gamestate.h"
 
+/*
+    GameState helper module.
+
+    Contains small, pure-ish utility operations over the global game snapshot:
+    - validation checks (movement/building/resource affordability)
+    - lookup helpers (unit/building/resource at tile)
+    - per-player aggregate recalculation
+*/
+
 bool GameState_CanIssueMove(const GameState *game, int target_tx, int target_ty)
 {
     if (!Map_IsInside(&game->map, target_tx, target_ty))

@@ -9,6 +9,14 @@
 #include "resource.h"
 #include "pathfinding.h"
 
+/*
+    GameState is the single in-memory snapshot of the whole match.
+
+    Principle:
+    - systems read and write this shared state
+    - input writes intent fields in `PendingInput`
+    - update systems consume those intents and clear them
+*/
 typedef struct {
 	bool has_move_order;
 	int move_tx;

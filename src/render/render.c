@@ -164,6 +164,7 @@ void Render_Draw(GameState *game)
 
     Render_DrawCommandFeedback(game);
     Render_DrawHud(game);
+    // Minimap is drawn after HUD containers so its contents remain visible.
     Render_DrawMinimap(game);
 }
 
