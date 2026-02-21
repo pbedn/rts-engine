@@ -1,4 +1,4 @@
-le# Advanced Design
+# Advanced Design
 
 RTS Engine roadmap toward an **Age of Empires (1997)-like core game**.
 
@@ -155,6 +155,24 @@ Deliverables:
 - Production queues, queue UI data (logic only), unit templates.
 - Cost/time deduction and deterministic spawn timing.
 
+### Phase A4.6 - Map System Upgrade
+Goal:
+- Build a robust, data-driven map system suitable for long-term RTS growth.
+Deliverables:
+- Multi-layer map data model (terrain, blockers, resources, spawns, metadata).
+- Clear separation of simulation layers vs render layers.
+- Deterministic map load/save format with versioning support.
+- Validation pipeline for map integrity (bounds, blocked zones, unreachable critical spawns).
+
+### Phase A4.7 - Map Editor
+Goal:
+- Create an in-project editor workflow for authoring and iterating RTS maps quickly.
+Deliverables:
+- Terrain/blocker painting and entity placement tools (resources, start positions, scripted objects).
+- Editable map metadata (name, size, rules hooks).
+- Save/load integration with runtime map format.
+- Editor-side validation preview (walkability, buildability, spawn sanity).
+
 ### Phase A5 - Technology and Age Advancement
 Goal:
 - Add tech tree and age-up progression.
@@ -250,7 +268,7 @@ Deliverables:
 ## 4. Implementation Order Notes
 
 Recommended strict order:
-1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A5` (economy/ownership/locomotion/ux backbone first)
+1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A4.6 -> A4.7 -> A5` (economy/ownership/locomotion/ux and map foundation first)
 2. `A6 -> A6.5 -> A7 -> A8 -> A8.5` (combat/control/visibility with readability support)
 3. `A9 -> A10 -> A11` (full game loop + AI)
 4. `A12 -> A12.5 -> A13` (stability/debugability/performance hardening)
@@ -258,6 +276,7 @@ Recommended strict order:
 Rationale:
 - Economy and production systems are prerequisites for meaningful strategy.
 - Continuous locomotion before production/combat expansion prevents heavy rework.
+- A stronger map system and editor before deep tech/combat expansion reduces content bottlenecks.
 - Readability layers should ship alongside core systems, not after them.
 - Advanced combat without production/tech causes rework.
 - AI should be implemented after systemic rules are stable.
