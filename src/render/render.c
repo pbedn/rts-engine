@@ -6,6 +6,7 @@
 */
 
 #include <stdio.h>
+#include <math.h>
 #include "raylib.h"
 #include "palette.h"
 #include "render.h"
@@ -19,6 +20,9 @@ static void Render_DrawBuildPreview(const GameState *game);
 static void Render_DrawResources(const GameState *game);
 static void Render_DrawHud(const GameState *game);
 static Color Render_ColorForResourceType(ResourceType type);
+static Color Render_ColorForUnitState(const Unit *unit);
+static void Render_DrawCommandFeedback(const GameState *game);
+static void Render_DrawMinimap(const GameState *game);
 
 
 void Render_Draw(GameState *game)
@@ -87,6 +91,12 @@ void Render_Draw(GameState *game)
         if (hp_ratio > 1.0f) hp_ratio = 1.0f;
         DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
         DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
+        DrawCircle(
+            u->wx + TILE_SIZE / 2 + TILE_SIZE / 4,
+            u->wy + TILE_SIZE / 2 - TILE_SIZE / 4,
+            3,
+            Render_ColorForUnitState(u)
+        );
     }
 
     if (game->selection_box.active)
@@ -99,6 +109,8 @@ void Render_Draw(GameState *game)
         Render_DrawBuildPreview(game);
     }
 
+    Render_DrawCommandFeedback(game);
+    Render_DrawMinimap(game);
     Render_DrawHud(game);
 }
 
@@ -318,6 +330,34 @@ static void Render_DrawHud(const GameState *game)
             selected_gold
         );
         DrawText(carry_text, 8, 50, 16, (Color){220, 220, 220, 255});
+
+        int selected_moving = 0;
+        int selected_gathering = 0;
+        int selected_attacking = 0;
+        for (int i = 0; i < game->unit_count; ++i)
+        {
+            const Unit *unit = &game->units[i];
+            if (!(unit->active && unit->selected && unit->owner_id == 0))
+                continue;
+
+            if (unit->task == UNIT_TASK_TO_ATTACK)
+                selected_attacking++;
+            else if (unit->task == UNIT_TASK_GATHERING || unit->task == UNIT_TASK_TO_RESOURCE || unit->task == UNIT_TASK_TO_DROPOFF)
+                selected_gathering++;
+            else if (unit->moving)
+                selected_moving++;
+        }
+
+        char state_text[120];
+        snprintf(
+            state_text,
+            sizeof(state_text),
+            "Selected states M:%d G:%d A:%d",
+            selected_moving,
+            selected_gathering,
+            selected_attacking
+        );
+        DrawText(state_text, 8, 70, 16, (Color){220, 220, 220, 255});
     }
 
     int enemies_alive = 0;
@@ -331,7 +371,16 @@ static void Render_DrawHud(const GameState *game)
     }
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies Alive: %d", enemies_alive);
-    DrawText(ai_text, 8, 70, 16, (Color){220, 180, 180, 255});
+    DrawText(ai_text, 8, 90, 16, (Color){220, 180, 180, 255});
+
+    if (game->players[0].defeated)
+    {
+        DrawText("Alert: Player 0 Defeated", 8, 110, 16, (Color){255, 120, 120, 255});
+    }
+    else if (game->player_count > 1 && game->players[1].defeated)
+    {
+        DrawText("Alert: Enemy Defeated", 8, 110, 16, (Color){120, 255, 150, 255});
+    }
 
     if (game->debug_show_tuning)
     {
@@ -365,5 +414,115 @@ static Color Render_ColorForResourceType(ResourceType type)
         case RESOURCE_TYPE_NONE:
         default:
             return (Color){58, 150, 64, 255};
+    }
+}
+
+static Color Render_ColorForUnitState(const Unit *unit)
+{
+    if (!unit->active)
+        return (Color){80, 80, 80, 255};
+
+    switch (unit->task)
+    {
+        case UNIT_TASK_TO_RESOURCE: return (Color){70, 200, 90, 255};
+        case UNIT_TASK_GATHERING: return (Color){40, 170, 60, 255};
+        case UNIT_TASK_TO_DROPOFF: return (Color){200, 180, 70, 255};
+        case UNIT_TASK_TO_ATTACK: return (Color){210, 70, 70, 255};
+        case UNIT_TASK_IDLE:
+        default: return (Color){150, 150, 150, 255};
+    }
+}
+
+static void Render_DrawCommandFeedback(const GameState *game)
+{
+    if (!game->command_feedback.active || game->command_feedback.type == COMMAND_FEEDBACK_NONE)
+    {
+        return;
+    }
+
+    float cx = game->command_feedback.tx * TILE_SIZE + TILE_SIZE * 0.5f;
+    float cy = game->command_feedback.ty * TILE_SIZE + TILE_SIZE * 0.5f;
+
+    if (game->command_feedback.type == COMMAND_FEEDBACK_ATTACK &&
+        game->command_feedback.target_unit_id >= 0 &&
+        game->command_feedback.target_unit_id < game->unit_count)
+    {
+        const Unit *target = &game->units[game->command_feedback.target_unit_id];
+        if (target->active)
+        {
+            cx = target->wx + TILE_SIZE * 0.5f;
+            cy = target->wy + TILE_SIZE * 0.5f;
+        }
+    }
+
+    Color color = (Color){180, 180, 180, 230};
+    switch (game->command_feedback.type)
+    {
+        case COMMAND_FEEDBACK_MOVE: color = (Color){90, 170, 255, 230}; break;
+        case COMMAND_FEEDBACK_GATHER: color = (Color){80, 210, 110, 230}; break;
+        case COMMAND_FEEDBACK_ATTACK: color = (Color){230, 80, 80, 230}; break;
+        case COMMAND_FEEDBACK_BUILD: color = (Color){240, 200, 90, 230}; break;
+        case COMMAND_FEEDBACK_NONE:
+        default: break;
+    }
+
+    float t = (float)GetTime();
+    float pulse = 3.0f + 2.0f * sinf(t * 18.0f);
+    float radius = TILE_SIZE * 0.35f + pulse;
+
+    DrawCircleLines((int)cx, (int)cy, radius, color);
+    DrawLine((int)(cx - 8), (int)cy, (int)(cx + 8), (int)cy, color);
+    DrawLine((int)cx, (int)(cy - 8), (int)cx, (int)(cy + 8), color);
+}
+
+static void Render_DrawMinimap(const GameState *game)
+{
+    const int mini_w = 160;
+    const int mini_h = 120;
+    const int mini_x = MAP_WIDTH * TILE_SIZE - mini_w - 8;
+    const int mini_y = 8;
+    const float sx = (float)mini_w / (float)(MAP_WIDTH * TILE_SIZE);
+    const float sy = (float)mini_h / (float)(MAP_HEIGHT * TILE_SIZE);
+
+    DrawRectangle(mini_x, mini_y, mini_w, mini_h, (Color){18, 24, 30, 210});
+    DrawRectangleLines(mini_x, mini_y, mini_w, mini_h, (Color){140, 150, 160, 220});
+
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *b = &game->buildings[i];
+        if (!b->active)
+            continue;
+
+        Color c = (b->owner_id == 0) ? (Color){170, 130, 90, 255} : (Color){170, 80, 80, 255};
+        int x = mini_x + (int)(b->tx * TILE_SIZE * sx);
+        int y = mini_y + (int)(b->ty * TILE_SIZE * sy);
+        int w = (int)(b->width * TILE_SIZE * sx);
+        int h = (int)(b->height * TILE_SIZE * sy);
+        if (w < 2) w = 2;
+        if (h < 2) h = 2;
+        DrawRectangle(x, y, w, h, c);
+    }
+
+    for (int i = 0; i < game->resource_count; ++i)
+    {
+        const ResourceNode *r = &game->resources[i];
+        if (!r->active)
+            continue;
+
+        int x = mini_x + (int)(r->tx * TILE_SIZE * sx);
+        int y = mini_y + (int)(r->ty * TILE_SIZE * sy);
+        DrawRectangle(x, y, 2, 2, Render_ColorForResourceType(r->type));
+    }
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *u = &game->units[i];
+        if (!u->active)
+            continue;
+
+        Color c = (u->owner_id == 0) ? (Color){90, 180, 255, 255} : (Color){230, 95, 95, 255};
+        int x = mini_x + (int)(u->wx * sx);
+        int y = mini_y + (int)(u->wy * sy);
+        DrawRectangle(x, y, 2, 2, c);
     }
 }

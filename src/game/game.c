@@ -140,6 +140,7 @@ void Game_Init(GameState *game)
     game->debug_draw_pathfinding = false;
     game->debug_last_path = (Path){0};
     game->build_mode_enabled = false;
+    game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
     GameState_RecalculatePlayers(game);
@@ -156,6 +157,7 @@ void Game_Update(GameState *game, float dt)
 {
     // Advance global time
     game->time += dt;
+    GameState_UpdateCommandFeedback(game, dt);
 
     if (game->input.has_selection_request)
     {
@@ -203,6 +205,14 @@ void Game_Update(GameState *game, float dt)
                     &game->debug_last_path
                 );
             }
+            GameState_PushCommandFeedback(
+                game,
+                COMMAND_FEEDBACK_MOVE,
+                game->input.move_tx,
+                game->input.move_ty,
+                -1,
+                0.8f
+            );
         }
         game->input.has_move_order = false;
     }
@@ -318,6 +328,15 @@ static void Game_HandleBuildRequest(GameState *game)
             Map_SetOccupied(&game->map, x, y, true);
         }
     }
+
+    GameState_PushCommandFeedback(
+        game,
+        COMMAND_FEEDBACK_BUILD,
+        tx,
+        ty,
+        -1,
+        0.8f
+    );
 }
 
 static void Game_HandleGatherOrder(GameState *game)
@@ -365,6 +384,15 @@ static void Game_HandleGatherOrder(GameState *game)
             );
         }
     }
+
+    GameState_PushCommandFeedback(
+        game,
+        COMMAND_FEEDBACK_GATHER,
+        game->resources[resource_id].tx,
+        game->resources[resource_id].ty,
+        -1,
+        0.8f
+    );
 }
 
 static void Game_HandleAttackOrder(GameState *game)
@@ -398,6 +426,15 @@ static void Game_HandleAttackOrder(GameState *game)
             Game_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
         }
     }
+
+    GameState_PushCommandFeedback(
+        game,
+        COMMAND_FEEDBACK_ATTACK,
+        target->tx,
+        target->ty,
+        target_id,
+        0.8f
+    );
 }
 
 static void Game_UpdateResourceJobs(GameState *game, float dt)

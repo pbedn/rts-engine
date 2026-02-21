@@ -44,6 +44,23 @@ typedef struct {
 	int unit_carry_capacity;
 } EconomyTuning;
 
+typedef enum {
+	COMMAND_FEEDBACK_NONE = 0,
+	COMMAND_FEEDBACK_MOVE,
+	COMMAND_FEEDBACK_GATHER,
+	COMMAND_FEEDBACK_ATTACK,
+	COMMAND_FEEDBACK_BUILD
+} CommandFeedbackType;
+
+typedef struct {
+	bool active;
+	CommandFeedbackType type;
+	int tx;
+	int ty;
+	int target_unit_id;
+	float ttl_seconds;
+} CommandFeedback;
+
 typedef struct {
 	Map map;
 	Unit units[MAX_UNITS];
@@ -63,6 +80,7 @@ typedef struct {
 	bool build_mode_enabled;
 	bool debug_show_tuning;
 	ResourceType debug_tuning_resource_type;
+	CommandFeedback command_feedback;
 
 	SelectionBox selection_box;
 	PendingInput input;
@@ -83,5 +101,14 @@ int GameState_FindUnitAt(const GameState *game, int tx, int ty);
 bool GameState_CanSpawnUnitForPlayer(const GameState *game, int player_id, int population_cost);
 void GameState_RecalculatePlayers(GameState *game);
 void GameState_UpdateDefeatStatus(GameState *game);
+void GameState_PushCommandFeedback(
+	GameState *game,
+	CommandFeedbackType type,
+	int tx,
+	int ty,
+	int target_unit_id,
+	float ttl_seconds
+);
+void GameState_UpdateCommandFeedback(GameState *game, float dt);
 
 #endif

@@ -267,6 +267,26 @@ static void test_gamestate_defeat_status(void)
     assert(game.players[1].defeated);
 }
 
+static void test_command_feedback_lifecycle(void)
+{
+    GameState game = (GameState){0};
+
+    GameState_PushCommandFeedback(&game, COMMAND_FEEDBACK_MOVE, 5, 6, -1, 0.5f);
+    assert(game.command_feedback.active);
+    assert(game.command_feedback.type == COMMAND_FEEDBACK_MOVE);
+    assert(game.command_feedback.tx == 5);
+    assert(game.command_feedback.ty == 6);
+    assert(game.command_feedback.target_unit_id == -1);
+
+    GameState_UpdateCommandFeedback(&game, 0.2f);
+    assert(game.command_feedback.active);
+    assert(game.command_feedback.ttl_seconds > 0.0f);
+
+    GameState_UpdateCommandFeedback(&game, 0.4f);
+    assert(!game.command_feedback.active);
+    assert(game.command_feedback.type == COMMAND_FEEDBACK_NONE);
+}
+
 int main(void)
 {
     printf("Running core test suite...\n");
@@ -284,6 +304,7 @@ int main(void)
     test_player_init_defaults();
     test_gamestate_population_recalc_and_spawn_check();
     test_gamestate_defeat_status();
+    test_command_feedback_lifecycle();
 
     printf("All core tests passed.\n");
     return 0;

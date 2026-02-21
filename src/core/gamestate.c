@@ -187,3 +187,46 @@ void GameState_UpdateDefeatStatus(GameState *game)
         game->players[p].defeated = !(has_any_unit || has_any_building);
     }
 }
+
+void GameState_PushCommandFeedback(
+    GameState *game,
+    CommandFeedbackType type,
+    int tx,
+    int ty,
+    int target_unit_id,
+    float ttl_seconds
+)
+{
+    if (ttl_seconds <= 0.0f)
+    {
+        ttl_seconds = 0.01f;
+    }
+
+    game->command_feedback.active = true;
+    game->command_feedback.type = type;
+    game->command_feedback.tx = tx;
+    game->command_feedback.ty = ty;
+    game->command_feedback.target_unit_id = target_unit_id;
+    game->command_feedback.ttl_seconds = ttl_seconds;
+}
+
+void GameState_UpdateCommandFeedback(GameState *game, float dt)
+{
+    if (!game->command_feedback.active)
+    {
+        return;
+    }
+
+    game->command_feedback.ttl_seconds -= dt;
+    if (game->command_feedback.ttl_seconds > 0.0f)
+    {
+        return;
+    }
+
+    game->command_feedback.active = false;
+    game->command_feedback.type = COMMAND_FEEDBACK_NONE;
+    game->command_feedback.tx = 0;
+    game->command_feedback.ty = 0;
+    game->command_feedback.target_unit_id = -1;
+    game->command_feedback.ttl_seconds = 0.0f;
+}
