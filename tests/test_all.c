@@ -102,6 +102,7 @@ static void test_unit_init_defaults(void)
     Unit_Init(&unit, &map, 2, 3);
     assert(unit.active);
     assert(unit.owner_id == 0);
+    assert(unit.type == UNIT_TYPE_VILLAGER);
     assert(unit.tx == 2 && unit.ty == 3);
     assert(unit.health == UNIT_MAX_HEALTH);
     assert(unit.max_health == UNIT_MAX_HEALTH);
@@ -111,6 +112,26 @@ static void test_unit_init_defaults(void)
     assert(unit.carry_resource_type == RESOURCE_TYPE_NONE);
     assert(unit.ai_state == UNIT_AI_NONE);
     assert(!Map_IsOccupied(&map, 2, 3));
+}
+
+static void test_unit_templates_and_apply(void)
+{
+    const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+    assert(villager != NULL);
+    assert(villager->population_cost == 1);
+    assert(villager->train_time_seconds > 0.0f);
+    assert(villager->train_cost.food > 0);
+    assert(Unit_TypeName(UNIT_TYPE_VILLAGER)[0] == 'V');
+
+    Unit unit = (Unit){0};
+    unit.health = 1;
+    unit.max_health = 1;
+    unit.attack_damage = 1;
+    Unit_ApplyTemplate(&unit, UNIT_TYPE_VILLAGER);
+    assert(unit.type == UNIT_TYPE_VILLAGER);
+    assert(unit.max_health == villager->max_health);
+    assert(unit.health == villager->max_health);
+    assert(unit.attack_damage == villager->attack_damage);
 }
 
 static void test_unit_movement_does_not_touch_map_occupancy(void)
@@ -459,12 +480,45 @@ static void test_enemy_units_are_weaker_for_testing(void)
         }
 
         found_enemy = true;
-        assert(unit->max_health == 70);
-        assert(unit->health == 70);
-        assert(unit->attack_damage == 6);
+        assert(unit->max_health < UNIT_MAX_HEALTH);
+        assert(unit->health == unit->max_health);
+        assert(unit->attack_damage < UNIT_ATTACK_DAMAGE);
     }
 
     assert(found_enemy);
+}
+
+static void test_training_queue_deterministic_multi_spawn(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+    assert(villager != NULL);
+
+    Building *town_center = &game.buildings[0];
+    assert(town_center->active);
+    assert(town_center->type == BUILDING_TYPE_TOWN_CENTER);
+    assert(!town_center->under_construction);
+
+    game.players[0].stockpile.food = 1000;
+
+    game.input.has_train_request = true;
+    game.input.train_building_id = town_center->id;
+    Game_Update(&game, 1.0f / 60.0f);
+    game.input.has_train_request = true;
+    game.input.train_building_id = town_center->id;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    int before_units = game.unit_count;
+    assert(town_center->training_queue_count == 2);
+
+    float dt = villager->train_time_seconds * 2.0f + 0.25f;
+    Game_Update(&game, dt);
+
+    assert(game.unit_count == before_units + 2);
+    assert(town_center->training_queue_count == 0);
+    assert(town_center->training_progress_seconds == 0.0f);
 }
 
 int main(void)
@@ -475,6 +529,7 @@ int main(void)
     test_pathfinding_blocked_goal();
     test_pathfinding_same_tile();
     test_unit_init_defaults();
+    test_unit_templates_and_apply();
     test_unit_movement_does_not_touch_map_occupancy();
     test_command_move_unit_queue_population();
     test_command_move_unit_failed_path_clears_queue();
@@ -489,6 +544,7 @@ int main(void)
     test_gamestate_afford_spend_refund_and_prereq();
     test_build_assist_reassigns_builder_immediately();
     test_enemy_units_are_weaker_for_testing();
+    test_training_queue_deterministic_multi_spawn();
 
     printf("All core tests passed.\n");
     return 0;

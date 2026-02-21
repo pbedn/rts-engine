@@ -5,6 +5,24 @@
 #include "resource.h"
 #include "../game/constants.h"
 
+typedef enum
+{
+	UNIT_TYPE_VILLAGER = 0,
+	UNIT_TYPE_COUNT
+} UnitType;
+
+typedef struct
+{
+	UnitType type;
+	const char *name;
+	int population_cost;
+	int max_health;
+	int attack_damage;
+	int attack_range_tiles;
+	float attack_cooldown_seconds;
+	float train_time_seconds;
+	ResourceStockpile train_cost;
+} UnitTemplate;
 
 typedef struct
 {
@@ -41,6 +59,7 @@ typedef enum
 typedef struct {
 	int id;
 	bool active;
+	UnitType type;
 	int owner_id;
 	int population_cost;
 
@@ -86,6 +105,9 @@ typedef struct {
 
 } Unit;
 
+const UnitTemplate *Unit_GetTemplate(UnitType type);
+const char *Unit_TypeName(UnitType type);
+void Unit_ApplyTemplate(Unit *unit, UnitType type);
 void Unit_Init(Unit *unit, Map *map, int tx, int ty);
 void Unit_Update(Unit *unit, Map *map, float dt);
 

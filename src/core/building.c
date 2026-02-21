@@ -62,6 +62,10 @@ void Building_Init(
     building->has_rally_point = false;
     building->rally_tx = tx;
     building->rally_ty = ty;
+    for (int i = 0; i < BUILDING_TRAIN_QUEUE_MAX; ++i)
+    {
+        building->training_queue[i] = UNIT_TYPE_VILLAGER;
+    }
     building->training_queue_count = 0;
     building->training_progress_seconds = 0.0f;
 }

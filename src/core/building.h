@@ -3,8 +3,10 @@
 
 #include <stdbool.h>
 #include "resource.h"
+#include "unit.h"
 
 #define BUILDING_PREREQ_NONE (-1)
+#define BUILDING_TRAIN_QUEUE_MAX 8
 
 typedef enum
 {
@@ -43,6 +45,7 @@ typedef struct
     bool has_rally_point;
     int rally_tx;
     int rally_ty;
+    UnitType training_queue[BUILDING_TRAIN_QUEUE_MAX];
     int training_queue_count;
     float training_progress_seconds;
 } Building;

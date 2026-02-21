@@ -10,17 +10,66 @@
 
 #include <stdbool.h>
 #include <math.h>
+#include <stddef.h>
 #include "unit.h"
 #include "map.h"
 
 static bool Unit_StartNextStep(Unit *unit);
 
+static const UnitTemplate UNIT_TEMPLATES[UNIT_TYPE_COUNT] = {
+    {
+        .type = UNIT_TYPE_VILLAGER,
+        .name = "Villager",
+        .population_cost = 1,
+        .max_health = UNIT_MAX_HEALTH,
+        .attack_damage = UNIT_ATTACK_DAMAGE,
+        .attack_range_tiles = UNIT_ATTACK_RANGE_TILES,
+        .attack_cooldown_seconds = UNIT_ATTACK_COOLDOWN_SECONDS,
+        .train_time_seconds = TRAIN_VILLAGER_TIME_SECONDS,
+        .train_cost = { .food = TRAIN_VILLAGER_FOOD_COST, .wood = 0, .stone = 0, .gold = 0 }
+    }
+};
+
+const UnitTemplate *Unit_GetTemplate(UnitType type)
+{
+    if (type < 0 || type >= UNIT_TYPE_COUNT)
+    {
+        return NULL;
+    }
+
+    return &UNIT_TEMPLATES[type];
+}
+
+const char *Unit_TypeName(UnitType type)
+{
+    const UnitTemplate *template = Unit_GetTemplate(type);
+    return template ? template->name : "Unknown";
+}
+
+void Unit_ApplyTemplate(Unit *unit, UnitType type)
+{
+    const UnitTemplate *template = Unit_GetTemplate(type);
+    if (!template)
+    {
+        return;
+    }
+
+    unit->type = template->type;
+    unit->population_cost = template->population_cost;
+    unit->max_health = template->max_health;
+    unit->health = template->max_health;
+    unit->attack_damage = template->attack_damage;
+    unit->attack_range_tiles = template->attack_range_tiles;
+    unit->attack_cooldown_seconds = template->attack_cooldown_seconds;
+    unit->attack_cooldown_remaining = 0.0f;
+}
 
 void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 {
     (void)map;
 
     unit->active = true;
+    unit->type = UNIT_TYPE_VILLAGER;
     unit->owner_id = 0;
     unit->population_cost = 1;
     unit->tx = tx;
@@ -48,12 +97,7 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->carry_capacity = UNIT_CARRY_CAPACITY;
     unit->carry_resource_type = RESOURCE_TYPE_NONE;
 
-    unit->health = UNIT_MAX_HEALTH;
-    unit->max_health = UNIT_MAX_HEALTH;
-    unit->attack_damage = UNIT_ATTACK_DAMAGE;
-    unit->attack_range_tiles = UNIT_ATTACK_RANGE_TILES;
-    unit->attack_cooldown_seconds = UNIT_ATTACK_COOLDOWN_SECONDS;
-    unit->attack_cooldown_remaining = 0.0f;
+    Unit_ApplyTemplate(unit, UNIT_TYPE_VILLAGER);
     unit->target_unit_id = -1;
     unit->target_building_id = -1;
     unit->ai_state = UNIT_AI_NONE;

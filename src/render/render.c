@@ -372,37 +372,62 @@ static void Render_DrawHud(const GameState *game)
 
             if (b->training_queue_count > 0)
             {
-                float ratio = b->training_progress_seconds / TRAIN_VILLAGER_TIME_SECONDS;
+                UnitType active_type = b->training_queue[0];
+                const UnitTemplate *active_template = Unit_GetTemplate(active_type);
+                float train_time_seconds = active_template ? active_template->train_time_seconds : 1.0f;
+                float ratio = b->training_progress_seconds / train_time_seconds;
                 if (ratio < 0.0f) ratio = 0.0f;
                 if (ratio > 1.0f) ratio = 1.0f;
                 DrawText("Train Queue Progress", 8, 66, 14, (Color){210, 225, 245, 255});
                 DrawRectangle(8, 84, 180, 8, (Color){35, 45, 60, 220});
                 DrawRectangle(8, 84, (int)(180.0f * ratio), 8, (Color){100, 190, 255, 230});
+
+                char queue_text[180];
+                snprintf(
+                    queue_text,
+                    sizeof(queue_text),
+                    "Active: %s  Pending:%d",
+                    Unit_TypeName(active_type),
+                    b->training_queue_count - 1
+                );
+                DrawText(queue_text, 8, 96, 14, (Color){190, 220, 255, 240});
             }
 
             if (b->type == BUILDING_TYPE_TOWN_CENTER && !b->under_construction)
             {
-                bool can_train = GameState_CanSpawnUnitForPlayer(game, b->owner_id, 1) &&
-                                 game->players[b->owner_id].stockpile.food >= TRAIN_VILLAGER_FOOD_COST &&
+                const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+                ResourceStockpile cost = villager ? villager->train_cost : (ResourceStockpile){0};
+                int population_cost = villager ? villager->population_cost : 1;
+                float train_time_seconds = villager ? villager->train_time_seconds : 0.0f;
+
+                bool can_train = GameState_CanSpawnUnitForPlayer(game, b->owner_id, population_cost) &&
+                                 GameState_CanAfford(game, b->owner_id, &cost) &&
+                                 b->training_queue_count < BUILDING_TRAIN_QUEUE_MAX &&
                                  game->unit_count < MAX_UNITS;
                 const char *reason = "Ready";
                 if (game->unit_count >= MAX_UNITS)
                     reason = "Disabled: Unit cap reached";
-                else if (!GameState_CanSpawnUnitForPlayer(game, b->owner_id, 1))
+                else if (b->training_queue_count >= BUILDING_TRAIN_QUEUE_MAX)
+                    reason = "Disabled: Queue full";
+                else if (!GameState_CanSpawnUnitForPlayer(game, b->owner_id, population_cost))
                     reason = "Disabled: Pop cap reached";
-                else if (game->players[b->owner_id].stockpile.food < TRAIN_VILLAGER_FOOD_COST)
-                    reason = "Disabled: Not enough food";
+                else if (!GameState_CanAfford(game, b->owner_id, &cost))
+                    reason = "Disabled: Not enough resources";
                 char train_text[180];
                 snprintf(
                     train_text,
                     sizeof(train_text),
-                    "Q Train Villager (%dF, %.1fs): %s",
-                    TRAIN_VILLAGER_FOOD_COST,
-                    TRAIN_VILLAGER_TIME_SECONDS,
+                    "Q Train %s (F:%d W:%d S:%d G:%d, %.1fs): %s",
+                    Unit_TypeName(UNIT_TYPE_VILLAGER),
+                    cost.food,
+                    cost.wood,
+                    cost.stone,
+                    cost.gold,
+                    train_time_seconds,
                     can_train ? "Ready" : reason
                 );
-                DrawText(train_text, 8, 96, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
-                DrawText("RMB sets rally point", 8, 112, 14, (Color){150, 210, 255, 240});
+                DrawText(train_text, 8, 112, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
+                DrawText("RMB sets rally point", 8, 128, 14, (Color){150, 210, 255, 240});
             }
         }
     }

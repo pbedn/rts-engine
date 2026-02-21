@@ -39,6 +39,9 @@ static float Game_ClampFloat(float value, float min_value, float max_value);
 static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id);
 static void Game_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id);
 static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty);
+static bool Game_BuildingCanTrainType(const Building *building, UnitType type);
+static bool Game_BuildingEnqueueTraining(Building *building, UnitType type);
+static bool Game_BuildingDequeueTraining(Building *building, UnitType *out_type);
 
 /*
     Game module orchestrates subsystems.
@@ -532,18 +535,30 @@ static void Game_HandleTrainRequest(GameState *game)
         return;
     }
 
-    if (building->type != BUILDING_TYPE_TOWN_CENTER)
+    UnitType train_type = UNIT_TYPE_VILLAGER;
+    if (!Game_BuildingCanTrainType(building, train_type))
     {
         return;
     }
 
-    ResourceStockpile cost = { .food = TRAIN_VILLAGER_FOOD_COST, .wood = 0, .stone = 0, .gold = 0 };
+    const UnitTemplate *template = Unit_GetTemplate(train_type);
+    if (!template)
+    {
+        return;
+    }
+
+    if (building->training_queue_count >= BUILDING_TRAIN_QUEUE_MAX)
+    {
+        return;
+    }
+
+    ResourceStockpile cost = template->train_cost;
     if (!GameState_CanAfford(game, building->owner_id, &cost))
     {
         return;
     }
 
-    if (!GameState_CanSpawnUnitForPlayer(game, building->owner_id, 1))
+    if (!GameState_CanSpawnUnitForPlayer(game, building->owner_id, template->population_cost))
     {
         return;
     }
@@ -554,7 +569,7 @@ static void Game_HandleTrainRequest(GameState *game)
     }
 
     GameState_SpendResources(game, building->owner_id, &cost);
-    building->training_queue_count++;
+    Game_BuildingEnqueueTraining(building, train_type);
 }
 
 static void Game_HandleGatherOrder(GameState *game)
@@ -721,55 +736,78 @@ static void Game_UpdateTrainingQueues(GameState *game, float dt)
             continue;
         }
 
-        if (building->type != BUILDING_TYPE_TOWN_CENTER)
+        float remaining_dt = dt;
+        while (building->training_queue_count > 0 && remaining_dt > 0.0f)
         {
-            building->training_queue_count = 0;
+            UnitType active_type = building->training_queue[0];
+            if (!Game_BuildingCanTrainType(building, active_type))
+            {
+                Game_BuildingDequeueTraining(building, NULL);
+                building->training_progress_seconds = 0.0f;
+                continue;
+            }
+
+            const UnitTemplate *template = Unit_GetTemplate(active_type);
+            if (!template || template->train_time_seconds <= 0.0f)
+            {
+                Game_BuildingDequeueTraining(building, NULL);
+                building->training_progress_seconds = 0.0f;
+                continue;
+            }
+
+            float needed = template->train_time_seconds - building->training_progress_seconds;
+            if (needed < 0.0f)
+            {
+                needed = 0.0f;
+            }
+
+            if (remaining_dt < needed)
+            {
+                building->training_progress_seconds += remaining_dt;
+                remaining_dt = 0.0f;
+                break;
+            }
+
+            building->training_progress_seconds += needed;
+            remaining_dt -= needed;
+
+            int spawn_tx = -1;
+            int spawn_ty = -1;
+            bool can_spawn_tile = Game_FindSpawnTileForBuilding(game, building, &spawn_tx, &spawn_ty);
+            bool can_spawn_population = GameState_CanSpawnUnitForPlayer(game, building->owner_id, template->population_cost);
+            bool can_spawn_unit_cap = game->unit_count < MAX_UNITS;
+            if (!can_spawn_tile || !can_spawn_population || !can_spawn_unit_cap)
+            {
+                // Keep progress capped so spawn happens immediately when blocker clears.
+                building->training_progress_seconds = template->train_time_seconds;
+                break;
+            }
+
+            Unit *unit = &game->units[game->unit_count];
+            Unit_Init(unit, &game->map, spawn_tx, spawn_ty);
+            unit->id = game->unit_count;
+            unit->owner_id = building->owner_id;
+            Unit_ApplyTemplate(unit, active_type);
+            Game_ApplyOwnerCombatTuning(unit);
+            unit->ai_state = (building->owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
+            unit->carry_capacity = game->economy.unit_carry_capacity;
+            game->players[building->owner_id].population_used += unit->population_cost;
+            game->unit_count++;
+
+            if (building->has_rally_point)
+            {
+                Command_MoveUnit(
+                    unit,
+                    &game->map,
+                    building->rally_tx,
+                    building->rally_ty,
+                    &game->debug_last_path
+                );
+            }
+
+            Game_BuildingDequeueTraining(building, NULL);
             building->training_progress_seconds = 0.0f;
-            continue;
         }
-
-        building->training_progress_seconds += dt;
-        if (building->training_progress_seconds < TRAIN_VILLAGER_TIME_SECONDS)
-        {
-            continue;
-        }
-
-        int spawn_tx = -1;
-        int spawn_ty = -1;
-        if (!Game_FindSpawnTileForBuilding(game, building, &spawn_tx, &spawn_ty))
-        {
-            building->training_progress_seconds = TRAIN_VILLAGER_TIME_SECONDS;
-            continue;
-        }
-
-        if (!GameState_CanSpawnUnitForPlayer(game, building->owner_id, 1) || game->unit_count >= MAX_UNITS)
-        {
-            building->training_progress_seconds = TRAIN_VILLAGER_TIME_SECONDS;
-            continue;
-        }
-
-        Unit *unit = &game->units[game->unit_count];
-        Unit_Init(unit, &game->map, spawn_tx, spawn_ty);
-        unit->id = game->unit_count;
-        unit->owner_id = building->owner_id;
-        Game_ApplyOwnerCombatTuning(unit);
-        unit->ai_state = (building->owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
-        unit->carry_capacity = game->economy.unit_carry_capacity;
-        game->unit_count++;
-
-        if (building->has_rally_point)
-        {
-            Command_MoveUnit(
-                unit,
-                &game->map,
-                building->rally_tx,
-                building->rally_ty,
-                &game->debug_last_path
-            );
-        }
-
-        building->training_queue_count--;
-        building->training_progress_seconds = 0.0f;
     }
 }
 
@@ -1155,9 +1193,58 @@ static void Game_ApplyOwnerCombatTuning(Unit *unit)
     }
 
     // Testing aid: keep enemy villagers weaker so early manual testing is easier.
-    unit->max_health = 70;
-    unit->health = 70;
+    unit->max_health = 30;
+    unit->health = 30;
     unit->attack_damage = 6;
+}
+
+static bool Game_BuildingCanTrainType(const Building *building, UnitType type)
+{
+    if (!building)
+    {
+        return false;
+    }
+
+    if (building->type == BUILDING_TYPE_TOWN_CENTER && type == UNIT_TYPE_VILLAGER)
+    {
+        return true;
+    }
+
+    return false;
+}
+
+static bool Game_BuildingEnqueueTraining(Building *building, UnitType type)
+{
+    if (!building || building->training_queue_count >= BUILDING_TRAIN_QUEUE_MAX)
+    {
+        return false;
+    }
+
+    building->training_queue[building->training_queue_count] = type;
+    building->training_queue_count++;
+    return true;
+}
+
+static bool Game_BuildingDequeueTraining(Building *building, UnitType *out_type)
+{
+    if (!building || building->training_queue_count <= 0)
+    {
+        return false;
+    }
+
+    UnitType type = building->training_queue[0];
+    for (int i = 1; i < building->training_queue_count; ++i)
+    {
+        building->training_queue[i - 1] = building->training_queue[i];
+    }
+    building->training_queue_count--;
+
+    if (out_type)
+    {
+        *out_type = type;
+    }
+
+    return true;
 }
 
 static void Game_ApplyUnitSeparation(GameState *game)
