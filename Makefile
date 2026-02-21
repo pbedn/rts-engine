@@ -8,6 +8,7 @@ TEST_SRC = $(wildcard tests/*.c)
 
 GAME_TARGET = build/rts
 TEST_TARGET = test_runner
+DATA_VALIDATE_TARGET = build/data_validate
 
 # --- Default target ---
 all: $(GAME_TARGET)
@@ -27,6 +28,13 @@ $(TEST_TARGET): $(TEST_SRC) $(SRC)
 # --- Run tests ---
 test: $(TEST_TARGET)
 	./$(TEST_TARGET)
+
+# --- Validate data files ---
+$(DATA_VALIDATE_TARGET): tools/data_validate.c src/data/*.c
+	$(CC) $(CFLAGS) tools/data_validate.c src/data/*.c -o $(DATA_VALIDATE_TARGET)
+
+validate-data: $(DATA_VALIDATE_TARGET)
+	./$(DATA_VALIDATE_TARGET)
 
 # --- Clean ---
 clean:

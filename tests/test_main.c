@@ -17,6 +17,7 @@ int main(void)
     Test_MapIO_Run();
     Test_DataCsvLoader_Run();
     Test_DataTomlLoader_Run();
+    Test_DataValidation_Run();
     Test_DataRuntime_Run();
     Test_SimRng_Run();
     Test_SimSignature_Run();

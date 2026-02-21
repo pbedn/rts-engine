@@ -210,6 +210,62 @@ Deliverables:
 - Tech graph data, research queue, upgrade modifiers.
 - Age transition with global unlock propagation.
 
+### Phase 5.1 - Age-Up Foundation
+Goal:
+- Add base age progression request + timed completion flow.
+Deliverables:
+- Age-up command flow and in-progress tracking per player.
+- Initial HUD visibility for age-up state.
+
+### Phase 5.2 - Age-Up Prerequisites and Tiered Costs
+Goal:
+- Gate age transitions by building prerequisites and per-age costs.
+Deliverables:
+- Query API with explicit lock reasons.
+- Age2/Age3/Age4-specific cost model.
+
+### Phase 5.3 - First Research Track (Logistics)
+Goal:
+- Add first full research pipeline end-to-end.
+Deliverables:
+- Research request + timed completion state.
+- First applied effect (population-cap tech bonus).
+
+### Phase 5.4 - Tech Graph and Dependencies
+Goal:
+- Move to explicit technology definitions with prerequisite links.
+Deliverables:
+- Dependency-aware unlock checks.
+- Additional tech node and gather-bonus effect path.
+
+### Phase 5.5 - Age-Gated Building Unlocks
+Goal:
+- Connect age progression to building availability.
+Deliverables:
+- Building blueprint min-age gating.
+- Build panel/preview lock-state visibility.
+
+### Phase 5.6 - Unified Unlock APIs
+Goal:
+- Centralize build/train unlock checks to one technology API layer.
+Deliverables:
+- Shared unlock calls for buildings and units.
+- Reduced duplicated gating logic in build/train systems.
+
+### Phase 5.7 - Additional Tech Effects
+Goal:
+- Extend tech effects beyond single stat toggles.
+Deliverables:
+- Carry-capacity tech bonus applied to existing and new units.
+- Expanded research chain validation.
+
+### Phase 5.8 - Phase Signoff and Progression Verification
+Goal:
+- Lock phase-level correctness before moving to next systems.
+Deliverables:
+- End-to-end progression tests (ages, unlocks, dependencies, effects).
+- Stable baseline for data-driven extraction in 5.9.
+
 ### Phase 5.9 - Data-Driven Gameplay Definitions
 Goal:
 - Move balance/config values from C constants into flat data files so tuning does not require recompilation.
