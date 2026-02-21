@@ -10,21 +10,17 @@
 #include "balance.h"
 #include "scene_manager.h"
 #include "combat_ai.h"
+#include "order_system.h"
 
-static void Game_ApplySelection(GameState *game);
-static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static void Game_HandleBuildRequest(GameState *game);
 static void Game_HandleCancelBuildRequest(GameState *game);
 static void Game_HandleBuildAssistRequest(GameState *game);
 static void Game_HandleRallyOrder(GameState *game);
 static void Game_HandleTrainRequest(GameState *game);
-static void Game_HandleGatherOrder(GameState *game);
-static void Game_HandleAttackOrder(GameState *game);
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_UpdateConstruction(GameState *game, float dt);
 static void Game_UpdateTrainingQueues(GameState *game, float dt);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
-static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static int Game_GatherAmountForType(const GameState *game, ResourceType type);
 static void Game_DepositCarry(GameState *game, Unit *unit);
@@ -183,7 +179,7 @@ void Game_Update(GameState *game, float dt)
 
     if (game->input.has_selection_request)
     {
-        Game_ApplySelection(game);
+        OrderSystem_ApplySelection(game);
         game->input.has_selection_request = false;
     }
 
@@ -219,48 +215,19 @@ void Game_Update(GameState *game, float dt)
 
     if (game->input.has_gather_order)
     {
-        Game_HandleGatherOrder(game);
+        OrderSystem_HandleGatherOrder(game);
         game->input.has_gather_order = false;
     }
 
     if (game->input.has_attack_order)
     {
-        Game_HandleAttackOrder(game);
+        OrderSystem_HandleAttackOrder(game);
         game->input.has_attack_order = false;
     }
 
     if (game->input.has_move_order)
     {
-        if (GameState_CanIssueMove(game, game->input.move_tx, game->input.move_ty))
-        {
-            for (int i = 0; i < game->unit_count; ++i)
-            {
-                Unit *unit = &game->units[i];
-                if (!unit->active || !unit->selected || unit->owner_id != 0)
-                    continue;
-
-                Game_CancelUnitResourceJob(unit);
-                unit->task = UNIT_TASK_IDLE;
-                unit->target_unit_id = -1;
-                unit->target_building_id = -1;
-
-                Command_MoveUnit(
-                    unit,
-                    &game->map,
-                    game->input.move_tx,
-                    game->input.move_ty,
-                    &game->debug_last_path
-                );
-            }
-            GameState_PushCommandFeedback(
-                game,
-                COMMAND_FEEDBACK_MOVE,
-                game->input.move_tx,
-                game->input.move_ty,
-                -1,
-                0.8f
-            );
-        }
+        OrderSystem_HandleMoveOrder(game);
         game->input.has_move_order = false;
     }
 
@@ -294,69 +261,6 @@ void Game_Render(GameState *game)
 void Game_ToggleScene(GameState *game)
 {
     SceneManager_Toggle(game);
-}
-
-static void Game_ApplySelection(GameState *game)
-{
-    int x0 = game->input.selection_start_x;
-    int y0 = game->input.selection_start_y;
-    int x1 = game->input.selection_end_x;
-    int y1 = game->input.selection_end_y;
-    int rx = x0 < x1 ? x0 : x1;
-    int ry = y0 < y1 ? y0 : y1;
-    int rw = x0 < x1 ? (x1 - x0) : (x0 - x1);
-    int rh = y0 < y1 ? (y1 - y0) : (y0 - y1);
-
-    // Tiny drag is treated as a single-click selection.
-    if (rw <= 4 && rh <= 4)
-    {
-        int click_tx = (x1 - WORLD_ORIGIN_X) / TILE_SIZE;
-        int click_ty = (y1 - WORLD_ORIGIN_Y) / TILE_SIZE;
-        bool any_selected = false;
-        game->selected_building_id = -1;
-
-        for (int i = 0; i < game->unit_count; ++i)
-        {
-            Unit *unit = &game->units[i];
-            unit->selected = unit->active &&
-                             unit->owner_id == 0 &&
-                             (unit->tx == click_tx && unit->ty == click_ty);
-            any_selected = any_selected || unit->selected;
-        }
-
-        if (!any_selected)
-        {
-            int building_id = GameState_FindBuildingAt(game, click_tx, click_ty, 0, false);
-            if (building_id >= 0)
-            {
-                game->selected_building_id = building_id;
-                return;
-            }
-
-            for (int i = 0; i < game->unit_count; ++i)
-            {
-                game->units[i].selected = false;
-            }
-        }
-        return;
-    }
-
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        Unit *unit = &game->units[i];
-        int center_x = (int)(WORLD_ORIGIN_X + unit->wx + TILE_SIZE / 2);
-        int center_y = (int)(WORLD_ORIGIN_Y + unit->wy + TILE_SIZE / 2);
-        unit->selected = unit->active &&
-                         unit->owner_id == 0 &&
-                         Game_PointInsideRect(center_x, center_y, rx, ry, rw, rh);
-    }
-    game->selected_building_id = -1;
-}
-
-static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh)
-{
-    return x >= rx && x <= (rx + rw) &&
-           y >= ry && y <= (ry + rh);
 }
 
 static void Game_HandleBuildRequest(GameState *game)
@@ -582,106 +486,6 @@ static void Game_HandleTrainRequest(GameState *game)
 
     GameState_SpendResources(game, building->owner_id, &cost);
     Game_BuildingEnqueueTraining(building, train_type);
-}
-
-static void Game_HandleGatherOrder(GameState *game)
-{
-    int resource_id = game->input.gather_resource_id;
-    if (resource_id < 0 || resource_id >= game->resource_count)
-    {
-        return;
-    }
-
-    if (!game->resources[resource_id].active)
-    {
-        return;
-    }
-
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        Unit *unit = &game->units[i];
-        if (!unit->active || !unit->selected || unit->owner_id != 0)
-        {
-            continue;
-        }
-
-        unit->target_resource_id = resource_id;
-        if (unit->carry_amount > 0 && unit->carry_resource_type != game->resources[resource_id].type)
-        {
-            unit->task = UNIT_TASK_TO_DROPOFF;
-        }
-        else
-        {
-            unit->task = UNIT_TASK_TO_RESOURCE;
-        }
-        unit->gather_timer = 0.0f;
-        unit->target_unit_id = -1;
-        unit->target_building_id = -1;
-
-        if (Game_IsUnitIdleForOrder(unit))
-        {
-            Game_IssueMoveAdjacentToRect(
-                game,
-                unit,
-                game->resources[resource_id].tx,
-                game->resources[resource_id].ty,
-                1,
-                1
-            );
-        }
-    }
-
-    GameState_PushCommandFeedback(
-        game,
-        COMMAND_FEEDBACK_GATHER,
-        game->resources[resource_id].tx,
-        game->resources[resource_id].ty,
-        -1,
-        0.8f
-    );
-}
-
-static void Game_HandleAttackOrder(GameState *game)
-{
-    int target_id = game->input.attack_target_unit_id;
-    if (target_id < 0 || target_id >= game->unit_count)
-    {
-        return;
-    }
-
-    Unit *target = &game->units[target_id];
-    if (!target->active || target->owner_id == 0)
-    {
-        return;
-    }
-
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        Unit *unit = &game->units[i];
-        if (!unit->active || !unit->selected || unit->owner_id != 0)
-        {
-            continue;
-        }
-
-        Game_CancelUnitResourceJob(unit);
-        unit->task = UNIT_TASK_TO_ATTACK;
-        unit->target_unit_id = target_id;
-        unit->target_building_id = -1;
-
-        if (Game_IsUnitIdleForOrder(unit) && !Game_IsUnitInAttackRange(unit, target))
-        {
-            Game_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
-        }
-    }
-
-    GameState_PushCommandFeedback(
-        game,
-        COMMAND_FEEDBACK_ATTACK,
-        target->tx,
-        target->ty,
-        target_id,
-        0.8f
-    );
 }
 
 static void Game_UpdateConstruction(GameState *game, float dt)
@@ -1010,29 +814,6 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
     }
 }
 
-static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
-{
-    float attacker_cx = attacker->wx + TILE_SIZE * 0.5f;
-    float attacker_cy = attacker->wy + TILE_SIZE * 0.5f;
-    float target_cx = target->wx + TILE_SIZE * 0.5f;
-    float target_cy = target->wy + TILE_SIZE * 0.5f;
-    float dx = attacker_cx - target_cx;
-    float dy = attacker_cy - target_cy;
-    float dist_sq = dx * dx + dy * dy;
-    float range_pixels = attacker->attack_range_tiles * (float)TILE_SIZE;
-    float range_sq = range_pixels * range_pixels;
-
-    // Slight buffer reduces chase oscillation around exact boundary.
-    float buffer = TILE_SIZE * 0.15f;
-    float buffered_range_sq = (range_pixels + buffer) * (range_pixels + buffer);
-
-    if (attacker->attack_range_tiles <= 1)
-    {
-        return dist_sq <= buffered_range_sq;
-    }
-
-    return dist_sq <= range_sq;
-}
 
 static void Game_ApplyOwnerCombatTuning(Unit *unit)
 {
