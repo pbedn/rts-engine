@@ -3,13 +3,64 @@
 #include "constants.h"
 #include "ui_scale.h"
 
+UiHudLayout UiLayout_GetHudLayout(void)
+{
+    UiHudLayout layout = {0};
+    float vw = (float)UiScale_GetVirtualWidth();
+    float vh = (float)UiScale_GetVirtualHeight();
+
+    layout.top_bar = (Rectangle){0.0f, 0.0f, vw, (float)HUD_TOP_PANEL_HEIGHT};
+    layout.bottom_bar = (Rectangle){0.0f, vh - HUD_BOTTOM_PANEL_HEIGHT, vw, (float)HUD_BOTTOM_PANEL_HEIGHT};
+    layout.scene_button = (Rectangle){vw * 0.5f - 110.0f, 10.0f, 220.0f, 34.0f};
+    layout.minimap = (Rectangle){18.0f, layout.bottom_bar.y + 20.0f, 254.0f, HUD_BOTTOM_PANEL_HEIGHT - 40.0f};
+    layout.command_panel = (Rectangle){layout.minimap.x + layout.minimap.width + 18.0f, layout.bottom_bar.y + 16.0f, vw - (layout.minimap.x + layout.minimap.width + 36.0f), HUD_BOTTOM_PANEL_HEIGHT - 32.0f};
+    layout.info_panel = (Rectangle){layout.command_panel.x + 10.0f, layout.bottom_bar.y + 18.0f, layout.command_panel.width - 20.0f, 70.0f};
+    return layout;
+}
+
+UiWindowLayout UiLayout_GetWindowLayout(float width, float height, float header_h, float footer_h)
+{
+    UiWindowLayout window = {0};
+    float vw = (float)UiScale_GetVirtualWidth();
+    float vh = (float)UiScale_GetVirtualHeight();
+    float x = (vw - width) * 0.5f;
+    float y = (vh - height) * 0.5f;
+
+    window.frame = (Rectangle){x, y, width, height};
+    window.header = (Rectangle){x, y, width, header_h};
+    window.footer = (Rectangle){x, y + height - footer_h, width, footer_h};
+    window.body = (Rectangle){x, y + header_h, width, height - header_h - footer_h};
+    return window;
+}
+
+Rectangle UiLayout_GetGridSlot(Rectangle area, int cols, int rows, int index, float gap)
+{
+    if (cols <= 0 || rows <= 0)
+    {
+        return (Rectangle){0};
+    }
+    if (index < 0)
+    {
+        index = 0;
+    }
+    int max_index = cols * rows - 1;
+    if (index > max_index)
+    {
+        index = max_index;
+    }
+
+    int col = index % cols;
+    int row = index / cols;
+    float slot_w = (area.width - gap * (cols + 1)) / cols;
+    float slot_h = (area.height - gap * (rows + 1)) / rows;
+    float x = area.x + gap + col * (slot_w + gap);
+    float y = area.y + gap + row * (slot_h + gap);
+    return (Rectangle){x, y, slot_w, slot_h};
+}
+
 Rectangle UiLayout_GetMenuPanel(void)
 {
-    float panel_w = 760.0f;
-    float panel_h = 360.0f;
-    float panel_x = (UiScale_GetVirtualWidth() - panel_w) * 0.5f;
-    float panel_y = (UiScale_GetVirtualHeight() - panel_h) * 0.5f;
-    return (Rectangle){panel_x, panel_y, panel_w, panel_h};
+    return UiLayout_GetWindowLayout(760.0f, 360.0f, 94.0f, 70.0f).frame;
 }
 
 Rectangle UiLayout_GetMenuMonitorButton(void)
@@ -32,59 +83,27 @@ Rectangle UiLayout_GetMenuStartButton(void)
 
 Rectangle UiLayout_GetSceneSwitchButton(void)
 {
-    float w = 220.0f;
-    float h = 34.0f;
-    float x = (float)UiScale_GetVirtualWidth() * 0.5f - w * 0.5f;
-    float y = 10.0f;
-    return (Rectangle){
-        x,
-        y,
-        w,
-        h
-    };
+    return UiLayout_GetHudLayout().scene_button;
 }
 
 Rectangle UiLayout_GetMinimapRect(void)
 {
-    int bottom_y = UiLayout_GetBottomPanelY();
-    return (Rectangle){
-        18.0f,
-        (float)(bottom_y + 20),
-        254.0f,
-        (float)(HUD_BOTTOM_PANEL_HEIGHT - 40)
-    };
+    return UiLayout_GetHudLayout().minimap;
 }
 
 Rectangle UiLayout_GetCommandPanelRect(void)
 {
-    Rectangle minimap = UiLayout_GetMinimapRect();
-    int bottom_y = UiLayout_GetBottomPanelY();
-    float x = minimap.x + minimap.width + 18.0f;
-    float y = (float)bottom_y + 16.0f;
-    float w = (float)UiScale_GetVirtualWidth() - x - 18.0f;
-    float h = (float)HUD_BOTTOM_PANEL_HEIGHT - 32.0f;
-    return (Rectangle){x, y, w, h};
+    return UiLayout_GetHudLayout().command_panel;
 }
 
 Rectangle UiLayout_GetCommandButtonRect(int index)
 {
-    Rectangle panel = UiLayout_GetCommandPanelRect();
-    if (index < 0) index = 0;
-    if (index > 8) index = 8;
-
-    int col = index % 3;
-    int row = index / 3;
-    float gap = 10.0f;
-    float button_w = (panel.width - gap * 4.0f) / 3.0f;
-    float button_h = (panel.height - gap * 4.0f) / 3.0f;
-    float x = panel.x + gap + col * (button_w + gap);
-    float y = panel.y + gap + row * (button_h + gap);
-    return (Rectangle){x, y, button_w, button_h};
+    return UiLayout_GetGridSlot(UiLayout_GetCommandPanelRect(), 3, 3, index, 10.0f);
 }
 
 int UiLayout_GetBottomPanelY(void)
 {
-    return UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT;
+    return (int)UiLayout_GetHudLayout().bottom_bar.y;
 }
 
 bool UiLayout_IsPointOverHud(Vector2 point)

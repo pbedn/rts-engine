@@ -3,6 +3,28 @@
 
 #include "raylib.h"
 
+typedef struct
+{
+    Rectangle top_bar;
+    Rectangle bottom_bar;
+    Rectangle scene_button;
+    Rectangle minimap;
+    Rectangle command_panel;
+    Rectangle info_panel;
+} UiHudLayout;
+
+typedef struct
+{
+    Rectangle frame;
+    Rectangle header;
+    Rectangle body;
+    Rectangle footer;
+} UiWindowLayout;
+
+UiHudLayout UiLayout_GetHudLayout(void);
+UiWindowLayout UiLayout_GetWindowLayout(float width, float height, float header_h, float footer_h);
+Rectangle UiLayout_GetGridSlot(Rectangle area, int cols, int rows, int index, float gap);
+
 Rectangle UiLayout_GetMenuPanel(void);
 Rectangle UiLayout_GetMenuMonitorButton(void);
 Rectangle UiLayout_GetMenuLaptopButton(void);

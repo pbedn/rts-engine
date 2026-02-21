@@ -24,6 +24,8 @@ static void Render_DrawHud(const GameState *game);
 static void Render_DrawSceneSwitchButton(const GameState *game);
 static void Render_DrawMenuScene(const GameState *game);
 static void Render_DrawTechScene(const GameState *game);
+static void Render_DrawOptionsScene(const GameState *game);
+static void Render_DrawGameOverScene(const GameState *game);
 static void Render_DrawBevelPanel(Rectangle rect, Color fill, Color light, Color dark);
 static void Render_DrawBevelButton(Rectangle rect, const char *label, bool active, bool disabled, bool hovered);
 static Color Render_ColorForResourceType(ResourceType type);
@@ -43,6 +45,16 @@ void Render_Draw(GameState *game)
     if (game->active_scene == SCENE_TECH)
     {
         Render_DrawTechScene(game);
+        return;
+    }
+    if (game->active_scene == SCENE_OPTIONS)
+    {
+        Render_DrawOptionsScene(game);
+        return;
+    }
+    if (game->active_scene == SCENE_GAME_OVER)
+    {
+        Render_DrawGameOverScene(game);
         return;
     }
 
@@ -152,8 +164,8 @@ void Render_Draw(GameState *game)
     }
 
     Render_DrawCommandFeedback(game);
-    Render_DrawMinimap(game);
     Render_DrawHud(game);
+    Render_DrawMinimap(game);
 }
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size)
@@ -669,6 +681,7 @@ static void Render_DrawTechScene(const GameState *game)
 {
     const int screen_width = UiScale_GetVirtualWidth();
     const int screen_height = UiScale_GetVirtualHeight();
+    UiWindowLayout window = UiLayout_GetWindowLayout((float)screen_width - 120.0f, (float)screen_height - 420.0f, 64.0f, 56.0f);
     DrawRectangle(0, 0, screen_width, screen_height, (Color){21, 20, 27, 255});
     DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
     DrawRectangle(
@@ -683,10 +696,10 @@ static void Render_DrawTechScene(const GameState *game)
     DrawText("Placeholder scene foundation (A4.2).", 20, 86, 24, (Color){200, 205, 220, 255});
     DrawText("Use [T] or top button to return to match.", 20, 122, 20, (Color){170, 195, 220, 255});
 
-    Rectangle panel = {60.0f, 180.0f, (float)screen_width - 120.0f, (float)screen_height - 420.0f};
-    DrawRectangleRounded(panel, 0.03f, 4, (Color){34, 38, 48, 240});
-    DrawRectangleRoundedLinesEx(panel, 0.03f, 4, 2.0f, (Color){95, 120, 150, 220});
-    DrawText("Tech tree nodes will be rendered here in A5.", 90, 220, 24, (Color){190, 210, 230, 255});
+    Render_DrawBevelPanel(window.frame, (Color){34, 38, 48, 240}, (Color){95, 120, 150, 220}, (Color){18, 22, 30, 230});
+    DrawLine((int)window.frame.x + 1, (int)window.header.y + (int)window.header.height, (int)(window.frame.x + window.frame.width) - 2, (int)window.header.y + (int)window.header.height, (Color){95, 120, 150, 220});
+    DrawText("TECH TREE", (int)window.header.x + 20, (int)window.header.y + 18, 24, (Color){210, 220, 235, 255});
+    DrawText("Tech tree nodes will be rendered here in A5.", (int)window.body.x + 30, (int)window.body.y + 24, 24, (Color){190, 210, 230, 255});
 
     DrawText("Economy snapshot", 20, screen_height - HUD_BOTTOM_PANEL_HEIGHT + 16, 20, (Color){210, 220, 235, 255});
     char stockpile_text[128];
@@ -710,12 +723,13 @@ static void Render_DrawMenuScene(const GameState *game)
 {
     int screen_w = UiScale_GetVirtualWidth();
     int screen_h = UiScale_GetVirtualHeight();
+    UiWindowLayout window = UiLayout_GetWindowLayout(760.0f, 360.0f, 94.0f, 70.0f);
 
     DrawRectangleGradientV(0, 0, screen_w, screen_h, (Color){23, 27, 36, 255}, (Color){16, 20, 28, 255});
     DrawText("RTS Prototype", 28, 24, 46, (Color){228, 234, 244, 255});
     DrawText("Main Menu", 30, 76, 24, (Color){166, 190, 220, 255});
 
-    Rectangle panel = UiLayout_GetMenuPanel();
+    Rectangle panel = window.frame;
     DrawRectangleRounded(panel, 0.03f, 6, (Color){28, 34, 45, 238});
     DrawRectangleRoundedLinesEx(panel, 0.03f, 6, 2.0f, (Color){86, 118, 154, 230});
 
@@ -741,6 +755,34 @@ static void Render_DrawMenuScene(const GameState *game)
     DrawText("Start Match", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
 
     DrawText("F10 returns to this menu from in-game scenes.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 42, 18, (Color){160, 184, 210, 255});
+}
+
+static void Render_DrawOptionsScene(const GameState *game)
+{
+    (void)game;
+    int screen_w = UiScale_GetVirtualWidth();
+    int screen_h = UiScale_GetVirtualHeight();
+    UiWindowLayout window = UiLayout_GetWindowLayout((float)screen_w * 0.78f, (float)screen_h * 0.72f, 70.0f, 56.0f);
+
+    DrawRectangle(0, 0, screen_w, screen_h, (Color){18, 20, 24, 255});
+    Render_DrawBevelPanel(window.frame, (Color){34, 38, 48, 240}, (Color){95, 120, 150, 220}, (Color){18, 22, 30, 230});
+    DrawText("OPTIONS", (int)window.header.x + 20, (int)window.header.y + 20, 28, (Color){214, 226, 240, 255});
+    DrawText("Placeholder screen: input, graphics and audio panels go here.", (int)window.body.x + 20, (int)window.body.y + 26, 22, (Color){180, 200, 220, 255});
+    DrawText("F10 - back to main menu", (int)window.footer.x + 20, (int)window.footer.y + 16, 20, (Color){160, 184, 210, 255});
+}
+
+static void Render_DrawGameOverScene(const GameState *game)
+{
+    (void)game;
+    int screen_w = UiScale_GetVirtualWidth();
+    int screen_h = UiScale_GetVirtualHeight();
+    UiWindowLayout window = UiLayout_GetWindowLayout((float)screen_w * 0.72f, (float)screen_h * 0.60f, 70.0f, 56.0f);
+
+    DrawRectangle(0, 0, screen_w, screen_h, (Color){22, 12, 12, 255});
+    Render_DrawBevelPanel(window.frame, (Color){56, 28, 24, 240}, (Color){170, 114, 98, 220}, (Color){24, 11, 10, 230});
+    DrawText("GAME OVER", (int)window.header.x + 20, (int)window.header.y + 20, 32, (Color){245, 212, 186, 255});
+    DrawText("Placeholder screen for result summary and rematch actions.", (int)window.body.x + 20, (int)window.body.y + 26, 22, (Color){235, 190, 170, 255});
+    DrawText("F10 - back to main menu", (int)window.footer.x + 20, (int)window.footer.y + 16, 20, (Color){230, 170, 150, 255});
 }
 
 static void Render_DrawBevelPanel(Rectangle rect, Color fill, Color light, Color dark)

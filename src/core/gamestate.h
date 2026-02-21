@@ -80,7 +80,9 @@ typedef struct {
 typedef enum {
 	SCENE_MENU = 0,
 	SCENE_MATCH,
-	SCENE_TECH
+	SCENE_TECH,
+	SCENE_OPTIONS,
+	SCENE_GAME_OVER
 } SceneType;
 
 typedef struct {
