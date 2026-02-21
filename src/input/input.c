@@ -3,6 +3,7 @@
 #include "../game/game.h"
 #include "../game/balance.h"
 #include "../game/constants.h"
+#include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../core/gamestate.h"
 #include "../core/coords.h"
@@ -31,16 +32,9 @@ void Input_Process(GameState *game)
 
     if (game->active_scene == SCENE_MENU)
     {
-        int screen_w = UiScale_GetVirtualWidth();
-        int screen_h = UiScale_GetVirtualHeight();
-        float panel_w = 760.0f;
-        float panel_h = 360.0f;
-        float panel_x = (screen_w - panel_w) * 0.5f;
-        float panel_y = (screen_h - panel_h) * 0.5f;
-
-        Rectangle monitor_button = {panel_x + 40.0f, panel_y + 110.0f, panel_w - 80.0f, 56.0f};
-        Rectangle laptop_button = {panel_x + 40.0f, panel_y + 190.0f, panel_w - 80.0f, 56.0f};
-        Rectangle start_button = {panel_x + panel_w - 210.0f, panel_y + panel_h - 70.0f, 170.0f, 42.0f};
+        Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
+        Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
+        Rectangle start_button = UiLayout_GetMenuStartButton();
 
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
         {
@@ -90,11 +84,11 @@ void Input_Process(GameState *game)
             return;
         }
         Vector2 mouse = Input_GetVirtualMouse();
-        bool in_scene_button =
-            mouse.x >= HUD_SCENE_BUTTON_X &&
-            mouse.x <= HUD_SCENE_BUTTON_X + HUD_SCENE_BUTTON_W &&
-            mouse.y >= HUD_SCENE_BUTTON_Y &&
-            mouse.y <= HUD_SCENE_BUTTON_Y + HUD_SCENE_BUTTON_H;
+        Rectangle scene_button = UiLayout_GetSceneSwitchButton();
+        bool in_scene_button = Input_PointInRect(
+            mouse.x, mouse.y,
+            scene_button.x, scene_button.y, scene_button.width, scene_button.height
+        );
         if (in_scene_button)
         {
             Game_ToggleScene(game);
@@ -137,8 +131,7 @@ void Input_Process(GameState *game)
             return;
         }
         Vector2 mouse = Input_GetVirtualMouse();
-        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
         if (!mouse_over_hud)
         {
             Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
@@ -162,8 +155,7 @@ void Input_Process(GameState *game)
             return;
         }
         Vector2 mouse = Input_GetVirtualMouse();
-        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
         if (!mouse_over_hud)
         {
             Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
@@ -183,8 +175,7 @@ void Input_Process(GameState *game)
             return;
         }
         Vector2 mouse = Input_GetVirtualMouse();
-        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
         if (!mouse_over_hud)
         {
             game->selection_box.active = true;
@@ -225,8 +216,7 @@ void Input_Process(GameState *game)
             return;
         }
         Vector2 mouse = Input_GetVirtualMouse();
-        bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
         if (mouse_over_hud)
         {
             return;

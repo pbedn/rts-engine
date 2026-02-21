@@ -11,6 +11,7 @@
 #include "palette.h"
 #include "render.h"
 #include "../game/constants.h"
+#include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../core/coords.h"
 
@@ -363,9 +364,9 @@ static void Render_DrawBuildPreview(const GameState *game)
 static void Render_DrawHud(const GameState *game)
 {
     const int screen_width = UiScale_GetVirtualWidth();
-    const int screen_height = UiScale_GetVirtualHeight();
     const int top_y = 10;
-    const int bottom_y = screen_height - HUD_BOTTOM_PANEL_HEIGHT;
+    const int bottom_y = UiLayout_GetBottomPanelY();
+    const Rectangle minimap = UiLayout_GetMinimapRect();
 
     // Top status strip.
     char stockpile_text[128];
@@ -397,10 +398,9 @@ static void Render_DrawHud(const GameState *game)
     DrawText(ai_text, screen_width - 220, top_y + 8, 20, (Color){220, 180, 180, 255});
 
     // Bottom command strip.
-    const int mini_x = 12;
-    const int mini_y = bottom_y + 12;
-    const int mini_w = 260;
-    const int info_x = mini_x + mini_w + 14;
+    const int mini_x = (int)minimap.x;
+    const int mini_y = (int)minimap.y;
+    const int info_x = (int)(minimap.x + minimap.width + 14.0f);
     const int info_w = screen_width - info_x - 12;
     int y = bottom_y + 14;
 
@@ -584,16 +584,11 @@ static void Render_DrawHud(const GameState *game)
 
 static void Render_DrawSceneSwitchButton(const GameState *game)
 {
-    Rectangle button = {
-        (float)HUD_SCENE_BUTTON_X,
-        (float)HUD_SCENE_BUTTON_Y,
-        (float)HUD_SCENE_BUTTON_W,
-        (float)HUD_SCENE_BUTTON_H
-    };
+    Rectangle button = UiLayout_GetSceneSwitchButton();
     Color fill = (game->active_scene == SCENE_MATCH) ? (Color){55, 95, 130, 235} : (Color){80, 70, 110, 235};
     DrawRectangleRounded(button, 0.18f, 4, fill);
     DrawRectangleRoundedLinesEx(button, 0.18f, 4, 1.5f, (Color){160, 190, 220, 230});
-    DrawText("Technology [T]", HUD_SCENE_BUTTON_X + 22, HUD_SCENE_BUTTON_Y + 8, 18, (Color){225, 235, 245, 255});
+    DrawText("Technology [T]", (int)button.x + 22, (int)button.y + 8, 18, (Color){225, 235, 245, 255});
 }
 
 static void Render_DrawTechScene(const GameState *game)
@@ -646,20 +641,16 @@ static void Render_DrawMenuScene(const GameState *game)
     DrawText("RTS Prototype", 28, 24, 46, (Color){228, 234, 244, 255});
     DrawText("Main Menu", 30, 76, 24, (Color){166, 190, 220, 255});
 
-    float panel_w = 760.0f;
-    float panel_h = 360.0f;
-    float panel_x = (screen_w - panel_w) * 0.5f;
-    float panel_y = (screen_h - panel_h) * 0.5f;
-    Rectangle panel = {panel_x, panel_y, panel_w, panel_h};
+    Rectangle panel = UiLayout_GetMenuPanel();
     DrawRectangleRounded(panel, 0.03f, 6, (Color){28, 34, 45, 238});
     DrawRectangleRoundedLinesEx(panel, 0.03f, 6, 2.0f, (Color){86, 118, 154, 230});
 
-    DrawText("Resolution Presets", (int)panel_x + 32, (int)panel_y + 28, 30, (Color){214, 226, 240, 255});
-    DrawText("Choose one preset (applies immediately):", (int)panel_x + 34, (int)panel_y + 68, 20, (Color){170, 192, 218, 255});
+    DrawText("Resolution Presets", (int)panel.x + 32, (int)panel.y + 28, 30, (Color){214, 226, 240, 255});
+    DrawText("Choose one preset (applies immediately):", (int)panel.x + 34, (int)panel.y + 68, 20, (Color){170, 192, 218, 255});
 
-    Rectangle monitor_button = {panel_x + 40.0f, panel_y + 110.0f, panel_w - 80.0f, 56.0f};
-    Rectangle laptop_button = {panel_x + 40.0f, panel_y + 190.0f, panel_w - 80.0f, 56.0f};
-    Rectangle start_button = {panel_x + panel_w - 210.0f, panel_y + panel_h - 70.0f, 170.0f, 42.0f};
+    Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
+    Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
+    Rectangle start_button = UiLayout_GetMenuStartButton();
 
     Color monitor_fill = (game->menu_selected_resolution == 0) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
     Color laptop_fill = (game->menu_selected_resolution == 1) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
@@ -675,7 +666,7 @@ static void Render_DrawMenuScene(const GameState *game)
     DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, 2.0f, (Color){156, 214, 174, 230});
     DrawText("Start Match", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
 
-    DrawText("F10 returns to this menu from in-game scenes.", (int)panel_x + 40, (int)panel_y + (int)panel_h - 42, 18, (Color){160, 184, 210, 255});
+    DrawText("F10 returns to this menu from in-game scenes.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 42, 18, (Color){160, 184, 210, 255});
 }
 
 static Color Render_ColorForResourceType(ResourceType type)
@@ -756,12 +747,11 @@ static void Render_DrawCommandFeedback(const GameState *game)
 
 static void Render_DrawMinimap(const GameState *game)
 {
-    const int screen_height = UiScale_GetVirtualHeight();
-    const int bottom_y = screen_height - HUD_BOTTOM_PANEL_HEIGHT;
-    const int mini_w = 260;
-    const int mini_h = HUD_BOTTOM_PANEL_HEIGHT - 24;
-    const int mini_x = 12;
-    const int mini_y = bottom_y + 12;
+    const Rectangle minimap = UiLayout_GetMinimapRect();
+    const int mini_x = (int)minimap.x;
+    const int mini_y = (int)minimap.y;
+    const int mini_w = (int)minimap.width;
+    const int mini_h = (int)minimap.height;
     const float sx = (float)mini_w / (float)(MAP_WIDTH * TILE_SIZE);
     const float sy = (float)mini_h / (float)(MAP_HEIGHT * TILE_SIZE);
 
