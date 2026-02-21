@@ -11,7 +11,7 @@
     already-assigned worker jobs and repaths when needed.
 */
 
-static int Economy_GatherAmountForType(const GameState *game, ResourceType type);
+static int Economy_GatherAmountForType(const GameState *game, int owner_id, ResourceType type);
 static void Economy_DepositCarry(GameState *game, Unit *unit);
 static int Economy_FindNearestDropoffBuilding(const GameState *game, const Unit *unit);
 static void Economy_CancelUnitResourceJob(Unit *unit);
@@ -118,7 +118,7 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
                 unit->gather_timer = 0.0f;
 
                 int capacity_left = unit->carry_capacity - unit->carry_amount;
-                int take = Economy_GatherAmountForType(game, resource->type);
+                int take = Economy_GatherAmountForType(game, unit->owner_id, resource->type);
                 if (take > capacity_left)
                 {
                     take = capacity_left;
@@ -221,7 +221,7 @@ void EconomySystem_UpdateResourceJobs(GameState *game, float dt)
     }
 }
 
-static int Economy_GatherAmountForType(const GameState *game, ResourceType type)
+static int Economy_GatherAmountForType(const GameState *game, int owner_id, ResourceType type)
 {
     if (type <= RESOURCE_TYPE_NONE || type >= RESOURCE_TYPE_COUNT)
     {
@@ -229,21 +229,34 @@ static int Economy_GatherAmountForType(const GameState *game, ResourceType type)
     }
 
     int configured = game->economy.gather_per_cycle[type];
-    if (configured > 0)
+    int base = configured;
+    if (base <= 0)
     {
-        return configured;
+        switch (type)
+        {
+            case RESOURCE_TYPE_FOOD: base = RESOURCE_GATHER_PER_CYCLE_FOOD; break;
+            case RESOURCE_TYPE_WOOD: base = RESOURCE_GATHER_PER_CYCLE_WOOD; break;
+            case RESOURCE_TYPE_STONE: base = RESOURCE_GATHER_PER_CYCLE_STONE; break;
+            case RESOURCE_TYPE_GOLD: base = RESOURCE_GATHER_PER_CYCLE_GOLD; break;
+            case RESOURCE_TYPE_NONE:
+            default:
+                base = 0;
+                break;
+        }
     }
 
-    switch (type)
+    int bonus = 0;
+    if (owner_id >= 0 && owner_id < game->player_count)
     {
-        case RESOURCE_TYPE_FOOD: return RESOURCE_GATHER_PER_CYCLE_FOOD;
-        case RESOURCE_TYPE_WOOD: return RESOURCE_GATHER_PER_CYCLE_WOOD;
-        case RESOURCE_TYPE_STONE: return RESOURCE_GATHER_PER_CYCLE_STONE;
-        case RESOURCE_TYPE_GOLD: return RESOURCE_GATHER_PER_CYCLE_GOLD;
-        case RESOURCE_TYPE_NONE:
-        default:
-            return 0;
+        bonus = game->players[owner_id].gather_bonus_per_cycle[type];
     }
+
+    int total = base + bonus;
+    if (total < 1)
+    {
+        total = 1;
+    }
+    return total;
 }
 
 static void Economy_DepositCarry(GameState *game, Unit *unit)

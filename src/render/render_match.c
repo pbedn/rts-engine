@@ -690,6 +690,55 @@ static void Render_DrawHud(const GameState *game)
                         : (Color){255, 170, 140, 255}
                 );
                 y += 20;
+                ResourceStockpile cart_cost = (ResourceStockpile){0};
+                const char *cart_reason = "Ready";
+                bool can_cart = TechnologySystem_QueryResearch(
+                    game,
+                    b->owner_id,
+                    TECHNOLOGY_HAND_CART,
+                    &cart_cost,
+                    &cart_reason
+                );
+                char cart_text[180];
+                if (player->research_in_progress && player->active_research == TECHNOLOGY_HAND_CART && player->research_total_seconds > 0.0f)
+                {
+                    float cart_ratio = player->research_progress_seconds / player->research_total_seconds;
+                    if (cart_ratio < 0.0f)
+                    {
+                        cart_ratio = 0.0f;
+                    }
+                    if (cart_ratio > 1.0f)
+                    {
+                        cart_ratio = 1.0f;
+                    }
+                    snprintf(cart_text, sizeof(cart_text), "U Hand Cart: %.0f%%", cart_ratio * 100.0f);
+                }
+                else if (player->researched[TECHNOLOGY_HAND_CART])
+                {
+                    snprintf(cart_text, sizeof(cart_text), "U Hand Cart: Researched (+%d gather/cycle)", RESEARCH_HAND_CART_GATHER_BONUS);
+                }
+                else
+                {
+                    snprintf(
+                        cart_text,
+                        sizeof(cart_text),
+                        "U Hand Cart (F:%d W:%d S:%d): %s",
+                        cart_cost.food,
+                        cart_cost.wood,
+                        cart_cost.stone,
+                        can_cart ? "Ready" : cart_reason
+                    );
+                }
+                DrawText(
+                    cart_text,
+                    info_x,
+                    y,
+                    14,
+                    can_cart || player->research_in_progress || player->researched[TECHNOLOGY_HAND_CART]
+                        ? (Color){180, 230, 190, 240}
+                        : (Color){255, 170, 140, 255}
+                );
+                y += 20;
                 DrawText("RMB sets rally point", info_x, y, 14, (Color){150, 210, 255, 240});
                 y += 20;
             }

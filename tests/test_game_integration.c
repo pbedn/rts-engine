@@ -288,6 +288,102 @@ static void test_logistics_research_spends_and_applies_bonus(void)
     assert(game.players[0].population_cap_bonus_tech == bonus_before + RESEARCH_LOGISTICS_POP_CAP_BONUS);
 }
 
+static void test_hand_cart_requires_logistics_and_increases_gather_bonus(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    // Satisfy age-up prerequisites: house for age 2, storage pit for age 3.
+    Building *house = &game.buildings[game.building_count];
+    Building_Init(
+        house,
+        game.building_count,
+        0,
+        3,
+        3,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS,
+        BUILDING_TYPE_HOUSE,
+        false,
+        0.0f,
+        -1
+    );
+    game.building_count++;
+
+    Building *storage = &game.buildings[game.building_count];
+    Building_Init(
+        storage,
+        game.building_count,
+        0,
+        6,
+        3,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        0,
+        BUILDING_TYPE_STORAGE_PIT,
+        false,
+        0.0f,
+        -1
+    );
+    game.building_count++;
+
+    game.players[0].stockpile.food = 3000;
+    game.players[0].stockpile.wood = 3000;
+    game.players[0].stockpile.stone = 1000;
+
+    // Hand cart should fail before logistics.
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_HAND_CART;
+    Game_Update(&game, 1.0f / 60.0f);
+    assert(!game.players[0].research_in_progress);
+
+    // Age up to 3.
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    assert(game.players[0].age >= PLAYER_AGE_3);
+
+    // Research logistics first.
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_LOGISTICS;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].research_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    assert(game.players[0].researched[TECHNOLOGY_LOGISTICS]);
+
+    int wood_bonus_before = game.players[0].gather_bonus_per_cycle[RESOURCE_TYPE_WOOD];
+
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_HAND_CART;
+    Game_Update(&game, 1.0f / 60.0f);
+    assert(game.players[0].research_in_progress);
+    for (int i = 0; i < 3000 && game.players[0].research_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+
+    assert(game.players[0].researched[TECHNOLOGY_HAND_CART]);
+    assert(game.players[0].gather_bonus_per_cycle[RESOURCE_TYPE_WOOD] == wood_bonus_before + RESEARCH_HAND_CART_GATHER_BONUS);
+}
+
 static void test_town_center_rally_on_resource_starts_gathering_after_spawn(void)
 {
     GameState game = (GameState){0};
@@ -728,6 +824,7 @@ void Test_GameIntegration_Run(void)
     test_age_up_requires_prerequisite_buildings();
     test_age_up_request_spends_resources_and_completes();
     test_logistics_research_spends_and_applies_bonus();
+    test_hand_cart_requires_logistics_and_increases_gather_bonus();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();

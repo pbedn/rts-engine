@@ -8,6 +8,7 @@ typedef enum
 {
     TECHNOLOGY_NONE = 0,
     TECHNOLOGY_LOGISTICS,
+    TECHNOLOGY_HAND_CART,
     TECHNOLOGY_COUNT
 } TechnologyType;
 
@@ -28,10 +29,12 @@ typedef struct
     int population_used;
     int population_cap;
     int population_cap_bonus_tech;
+    int gather_bonus_per_cycle[RESOURCE_TYPE_COUNT];
     PlayerAge age;
     bool age_up_in_progress;
     float age_up_progress_seconds;
     float age_up_total_seconds;
+    bool tech_available[TECHNOLOGY_COUNT];
     bool researched[TECHNOLOGY_COUNT];
     bool research_in_progress;
     TechnologyType active_research;
