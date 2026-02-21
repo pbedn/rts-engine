@@ -57,3 +57,4 @@ This file defines default working rules for coding agents in this repository.
 - Keep changes incremental and phase-based.
 - Do not skip tests, docs, or commit unless explicitly requested.
 - Keep the codebase suitable for future AI-agent simulation runs by preserving deterministic logic where possible.
+- Always update `GAME_VERSION_TEXT` in `src/game/constants.h` for each completed phase/stage change before commit.
