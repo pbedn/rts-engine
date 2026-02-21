@@ -16,6 +16,7 @@
 #include "order_system.h"
 #include "build_system.h"
 #include "economy_system.h"
+#include "interaction_slots.h"
 
 #define DEFAULT_MAP_PATH "maps/default_v1.map"
 
@@ -30,6 +31,8 @@ static void Game_ResetMatchState(GameState *game);
 
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_RepathStuckUnits(GameState *game, float dt);
+static bool Game_ReissueTaskApproach(GameState *game, Unit *unit);
+static int Game_FindNearestOwnedBuildingIndex(const GameState *game, int owner_id, int tx, int ty);
 static void Game_ResolveLocalCrowdConflicts(GameState *game);
 static bool Game_GetUnitPlannedNextTile(const Unit *unit, int *out_tx, int *out_ty);
 static bool Game_UnitWillLeaveCurrentTileThisTick(const GameState *game, const bool blocked[MAX_UNITS], int unit_index);
@@ -567,12 +570,23 @@ static void Game_RepathStuckUnits(GameState *game, float dt)
                                unit->task == UNIT_TASK_TO_ATTACK ||
                                unit->task == UNIT_TASK_TO_BUILD;
         bool has_route = unit->moving || (unit->movement.current_index < unit->movement.count);
-        if (!repathable_task || !has_route)
+        if (!repathable_task)
         {
             unit->last_progress_tx = unit->tx;
             unit->last_progress_ty = unit->ty;
             unit->stuck_seconds = 0.0f;
             unit->stuck_repath_attempts = 0;
+            continue;
+        }
+        if (!has_route)
+        {
+            unit->last_progress_tx = unit->tx;
+            unit->last_progress_ty = unit->ty;
+            unit->stuck_seconds = 0.0f;
+            if (unit->stuck_repath_cooldown_seconds <= 0.0f && unit->stuck_repath_attempts > 0)
+            {
+                unit->stuck_repath_attempts--;
+            }
             continue;
         }
 
@@ -592,47 +606,198 @@ static void Game_RepathStuckUnits(GameState *game, float dt)
             continue;
         }
 
-        // Phase 4.8 anti-deadlock flow:
-        // 1) if possible, skip only one stale waypoint (incremental repath)
-        // 2) clear route only as fallback
-        // 3) apply deterministic symmetry-break step to reduce repeated collisions
+        // Phase 4.9 hardening ladder:
+        // 1) short stall: skip a stale waypoint (cheap incremental recovery)
+        // 2) medium stall: recompute approach from current task target
+        // 3) deep stall: clear route and force one deterministic fallback step
         if (unit->stuck_seconds >= 0.55f && unit->stuck_repath_cooldown_seconds <= 0.0f)
         {
+            int prev_attempts = unit->stuck_repath_attempts;
+            bool recovered = false;
             unit->moving = false;
-            if (unit->movement.current_index + 1 < unit->movement.count)
+
+            if (prev_attempts <= 1)
             {
-                unit->movement.current_index++;
+                if (unit->movement.current_index + 1 < unit->movement.count)
+                {
+                    unit->movement.current_index++;
+                    recovered = true;
+                }
+                else
+                {
+                    recovered = Game_ReissueTaskApproach(game, unit);
+                }
+            }
+            else if (prev_attempts <= 3)
+            {
+                recovered = Game_ReissueTaskApproach(game, unit);
             }
             else
             {
                 unit->movement.count = 0;
                 unit->movement.current_index = 0;
-            }
 
-            int offset_index = (unit->id + unit->stuck_repath_attempts) % 4;
-            int nx = unit->tx + fallback_offsets[offset_index][0];
-            int ny = unit->ty + fallback_offsets[offset_index][1];
-            if (Map_IsInside(&game->map, nx, ny) && Map_IsWalkableNow(&game->map, nx, ny))
-            {
-                unit->target_tx = nx;
-                unit->target_ty = ny;
-                unit->moving = true;
-            }
-            else
-            {
-                unit->target_tx = unit->tx;
-                unit->target_ty = unit->ty;
+                int offset_index = (unit->id + prev_attempts) % 4;
+                int nx = unit->tx + fallback_offsets[offset_index][0];
+                int ny = unit->ty + fallback_offsets[offset_index][1];
+                if (Map_IsInside(&game->map, nx, ny) && Map_IsWalkableNow(&game->map, nx, ny))
+                {
+                    unit->target_tx = nx;
+                    unit->target_ty = ny;
+                    unit->moving = true;
+                    recovered = true;
+                }
+                else
+                {
+                    // Keep unit stable on its current tile if no fallback step exists.
+                    unit->target_tx = unit->tx;
+                    unit->target_ty = unit->ty;
+                }
             }
 
             unit->stuck_seconds = 0.0f;
-            unit->stuck_repath_attempts++;
+            if (recovered)
+            {
+                unit->stuck_repath_attempts++;
+            }
+            else if (unit->stuck_repath_attempts < 6)
+            {
+                unit->stuck_repath_attempts += 2;
+            }
             if (unit->stuck_repath_attempts > 6)
             {
                 unit->stuck_repath_attempts = 6;
             }
-            unit->stuck_repath_cooldown_seconds = 0.16f + 0.04f * unit->stuck_repath_attempts;
+            unit->stuck_repath_cooldown_seconds = 0.14f + 0.05f * unit->stuck_repath_attempts;
         }
     }
+}
+
+static bool Game_ReissueTaskApproach(GameState *game, Unit *unit)
+{
+    if (!game || !unit)
+    {
+        return false;
+    }
+
+    if (unit->task == UNIT_TASK_TO_RESOURCE || unit->task == UNIT_TASK_GATHERING)
+    {
+        int resource_id = unit->target_resource_id;
+        if (resource_id < 0 || resource_id >= game->resource_count)
+        {
+            return false;
+        }
+
+        ResourceNode *resource = &game->resources[resource_id];
+        if (!resource->active)
+        {
+            return false;
+        }
+
+        return InteractionSlots_IssueMoveAdjacentToRect(game, unit, resource->tx, resource->ty, 1, 1);
+    }
+
+    if (unit->task == UNIT_TASK_TO_DROPOFF)
+    {
+        int building_index = unit->target_building_id;
+        if (building_index < 0 ||
+            building_index >= game->building_count ||
+            !game->buildings[building_index].active)
+        {
+            building_index = Game_FindNearestOwnedBuildingIndex(game, unit->owner_id, unit->tx, unit->ty);
+            if (building_index >= 0)
+            {
+                unit->target_building_id = building_index;
+            }
+        }
+
+        if (building_index < 0 || building_index >= game->building_count)
+        {
+            return false;
+        }
+
+        Building *building = &game->buildings[building_index];
+        return InteractionSlots_IssueMoveAdjacentToRect(
+            game,
+            unit,
+            building->tx,
+            building->ty,
+            building->width,
+            building->height
+        );
+    }
+
+    if (unit->task == UNIT_TASK_TO_ATTACK)
+    {
+        int target_id = unit->target_unit_id;
+        if (target_id < 0 || target_id >= game->unit_count)
+        {
+            return false;
+        }
+
+        Unit *target = &game->units[target_id];
+        if (!target->active || target->owner_id == unit->owner_id)
+        {
+            return false;
+        }
+
+        return InteractionSlots_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
+    }
+
+    if (unit->task == UNIT_TASK_TO_BUILD || unit->task == UNIT_TASK_BUILDING)
+    {
+        int building_id = unit->target_building_id;
+        if (building_id < 0 || building_id >= game->building_count)
+        {
+            return false;
+        }
+
+        Building *building = &game->buildings[building_id];
+        if (!building->active)
+        {
+            return false;
+        }
+
+        return InteractionSlots_IssueMoveAdjacentToRect(
+            game,
+            unit,
+            building->tx,
+            building->ty,
+            building->width,
+            building->height
+        );
+    }
+
+    return false;
+}
+
+static int Game_FindNearestOwnedBuildingIndex(const GameState *game, int owner_id, int tx, int ty)
+{
+    if (!game)
+    {
+        return -1;
+    }
+
+    int best_index = -1;
+    int best_distance = 1000000000;
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *building = &game->buildings[i];
+        if (!building->active || building->owner_id != owner_id)
+        {
+            continue;
+        }
+
+        int center_x = building->tx + building->width / 2;
+        int center_y = building->ty + building->height / 2;
+        int distance = abs(tx - center_x) + abs(ty - center_y);
+        if (distance < best_distance)
+        {
+            best_distance = distance;
+            best_index = i;
+        }
+    }
+    return best_index;
 }
 
 static void Game_UpdateSlotReservations(GameState *game)
