@@ -201,7 +201,14 @@ void Render_DrawEditorScene(const GameState *game)
             {
                 int x = world_x + tx * TILE_SIZE;
                 int y = world_y + ty * TILE_SIZE;
-                DrawRectangleLinesEx((Rectangle){(float)x, (float)y, TILE_SIZE, TILE_SIZE}, 2.0f, (Color){160, 220, 255, 230});
+                Color hover = (Color){160, 220, 255, 230};
+                if (game->editor.tool == EDITOR_TOOL_PLAYER_START)
+                {
+                    hover = (game->editor.player_slot == 0)
+                        ? (Color){90, 170, 255, 230}
+                        : (Color){230, 90, 90, 230};
+                }
+                DrawRectangleLinesEx((Rectangle){(float)x, (float)y, TILE_SIZE, TILE_SIZE}, 2.0f, hover);
             }
         }
     }
