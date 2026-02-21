@@ -40,6 +40,11 @@ typedef struct
     float build_progress_seconds;
     float build_time_seconds;
     int builder_unit_id;
+    bool has_rally_point;
+    int rally_tx;
+    int rally_ty;
+    int training_queue_count;
+    float training_progress_seconds;
 } Building;
 
 void Building_Init(

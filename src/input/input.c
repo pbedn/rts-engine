@@ -19,6 +19,12 @@ void Input_Process(GameState *game)
 {
     Balance_ProcessDebugHotkeys(game);
 
+    if (!game->build_mode_enabled && IsKeyPressed(KEY_Q) && game->selected_building_id >= 0)
+    {
+        game->input.has_train_request = true;
+        game->input.train_building_id = game->selected_building_id;
+    }
+
     if (game->build_mode_enabled && IsKeyPressed(KEY_ONE))
     {
         game->selected_build_type = BUILDING_TYPE_HOUSE;
@@ -98,6 +104,16 @@ void Input_Process(GameState *game)
         Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
         int tx = (int)tile.x;
         int ty = (int)tile.y;
+
+        if (!game->build_mode_enabled && game->selected_building_id >= 0)
+        {
+            game->input.has_rally_order = true;
+            game->input.rally_building_id = game->selected_building_id;
+            game->input.rally_tx = tx;
+            game->input.rally_ty = ty;
+            return;
+        }
+
         int unit_id = GameState_FindUnitAt(game, tx, ty);
         int resource_id = GameState_FindResourceAt(game, tx, ty);
 

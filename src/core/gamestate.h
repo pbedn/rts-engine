@@ -33,6 +33,14 @@ typedef struct {
 
 	bool has_attack_order;
 	int attack_target_unit_id;
+
+	bool has_rally_order;
+	int rally_building_id;
+	int rally_tx;
+	int rally_ty;
+
+	bool has_train_request;
+	int train_building_id;
 } PendingInput;
 
 typedef struct {
@@ -53,7 +61,8 @@ typedef enum {
 	COMMAND_FEEDBACK_MOVE,
 	COMMAND_FEEDBACK_GATHER,
 	COMMAND_FEEDBACK_ATTACK,
-	COMMAND_FEEDBACK_BUILD
+	COMMAND_FEEDBACK_BUILD,
+	COMMAND_FEEDBACK_RALLY
 } CommandFeedbackType;
 
 typedef struct {
@@ -83,6 +92,7 @@ typedef struct {
 	bool debug_draw_pathfinding;
 	bool build_mode_enabled;
 	BuildingType selected_build_type;
+	int selected_building_id;
 	bool debug_show_tuning;
 	ResourceType debug_tuning_resource_type;
 	CommandFeedback command_feedback;

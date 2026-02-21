@@ -317,6 +317,9 @@ static void test_building_blueprint_and_init_fields(void)
     assert(b.build_time_seconds == house->build_time_seconds);
     assert(b.build_progress_seconds == 0.0f);
     assert(b.builder_unit_id == 1);
+    assert(!b.has_rally_point);
+    assert(b.training_queue_count == 0);
+    assert(b.training_progress_seconds == 0.0f);
 }
 
 static void test_gamestate_afford_spend_refund_and_prereq(void)
@@ -339,6 +342,14 @@ static void test_gamestate_afford_spend_refund_and_prereq(void)
     game.buildings[0] = (Building){ .active = true, .owner_id = 0, .type = BUILDING_TYPE_TOWN_CENTER, .under_construction = false };
     assert(GameState_HasBuildingType(&game, 0, BUILDING_TYPE_TOWN_CENTER, true));
     assert(!GameState_HasBuildingType(&game, 0, BUILDING_TYPE_STORAGE_PIT, true));
+
+    game.building_count = 2;
+    game.buildings[0] = (Building){ .active = true, .owner_id = 0, .type = BUILDING_TYPE_HOUSE, .under_construction = true, .tx = 2, .ty = 2, .width = 2, .height = 2 };
+    game.buildings[1] = (Building){ .active = true, .owner_id = 1, .type = BUILDING_TYPE_HOUSE, .under_construction = false, .tx = 6, .ty = 6, .width = 2, .height = 2 };
+    assert(GameState_FindBuildingAt(&game, 2, 2, 0, true) == 0);
+    assert(GameState_FindBuildingAt(&game, 2, 2, 0, false) == 0);
+    assert(GameState_FindBuildingAt(&game, 2, 2, 1, false) == -1);
+    assert(GameState_FindBuildingAt(&game, 6, 6, 1, true) == -1);
 }
 
 int main(void)

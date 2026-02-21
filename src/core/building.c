@@ -59,6 +59,11 @@ void Building_Init(
     building->build_progress_seconds = 0.0f;
     building->build_time_seconds = build_time_seconds;
     building->builder_unit_id = builder_unit_id;
+    building->has_rally_point = false;
+    building->rally_tx = tx;
+    building->rally_ty = ty;
+    building->training_queue_count = 0;
+    building->training_progress_seconds = 0.0f;
 }
 
 const BuildingBlueprint *Building_GetBlueprint(BuildingType type)

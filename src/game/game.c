@@ -13,10 +13,13 @@ static void Game_ApplySelection(GameState *game);
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static void Game_HandleBuildRequest(GameState *game);
 static void Game_HandleCancelBuildRequest(GameState *game);
+static void Game_HandleRallyOrder(GameState *game);
+static void Game_HandleTrainRequest(GameState *game);
 static void Game_HandleGatherOrder(GameState *game);
 static void Game_HandleAttackOrder(GameState *game);
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_UpdateConstruction(GameState *game, float dt);
+static void Game_UpdateTrainingQueues(GameState *game, float dt);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
 static void Game_UpdateAI(GameState *game);
 static void Game_UpdateCombat(GameState *game);
@@ -33,6 +36,7 @@ static int Game_FindNearestDropoffBuilding(const GameState *game, const Unit *un
 static void Game_CancelUnitResourceJob(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
 static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id);
+static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty);
 
 /*
     Game module orchestrates subsystems.
@@ -147,6 +151,7 @@ void Game_Init(GameState *game)
     game->debug_last_path = (Path){0};
     game->build_mode_enabled = false;
     game->selected_build_type = BUILDING_TYPE_HOUSE;
+    game->selected_building_id = -1;
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
@@ -182,6 +187,18 @@ void Game_Update(GameState *game, float dt)
     {
         Game_HandleCancelBuildRequest(game);
         game->input.has_cancel_build_request = false;
+    }
+
+    if (game->input.has_rally_order)
+    {
+        Game_HandleRallyOrder(game);
+        game->input.has_rally_order = false;
+    }
+
+    if (game->input.has_train_request)
+    {
+        Game_HandleTrainRequest(game);
+        game->input.has_train_request = false;
     }
 
     if (game->input.has_gather_order)
@@ -239,6 +256,7 @@ void Game_Update(GameState *game, float dt)
 
     Game_ApplyUnitSeparation(game);
     Game_UpdateConstruction(game, dt);
+    Game_UpdateTrainingQueues(game, dt);
     Game_UpdateResourceJobs(game, dt);
     Game_UpdateAI(game);
     Game_UpdateCombat(game);
@@ -271,6 +289,7 @@ static void Game_ApplySelection(GameState *game)
         int click_tx = x1 / TILE_SIZE;
         int click_ty = y1 / TILE_SIZE;
         bool any_selected = false;
+        game->selected_building_id = -1;
 
         for (int i = 0; i < game->unit_count; ++i)
         {
@@ -283,6 +302,13 @@ static void Game_ApplySelection(GameState *game)
 
         if (!any_selected)
         {
+            int building_id = GameState_FindBuildingAt(game, click_tx, click_ty, 0, false);
+            if (building_id >= 0)
+            {
+                game->selected_building_id = building_id;
+                return;
+            }
+
             for (int i = 0; i < game->unit_count; ++i)
             {
                 game->units[i].selected = false;
@@ -300,6 +326,7 @@ static void Game_ApplySelection(GameState *game)
                          unit->owner_id == 0 &&
                          Game_PointInsideRect(center_x, center_y, rx, ry, rw, rh);
     }
+    game->selected_building_id = -1;
 }
 
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh)
@@ -426,7 +453,85 @@ static void Game_HandleCancelBuildRequest(GameState *game)
     building->active = false;
     building->under_construction = false;
     building->builder_unit_id = -1;
+    building->training_queue_count = 0;
+    building->training_progress_seconds = 0.0f;
+    if (game->selected_building_id == building_id)
+    {
+        game->selected_building_id = -1;
+    }
     GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.6f);
+}
+
+static void Game_HandleRallyOrder(GameState *game)
+{
+    int building_id = game->input.rally_building_id;
+    if (building_id < 0 || building_id >= game->building_count)
+    {
+        return;
+    }
+
+    Building *building = &game->buildings[building_id];
+    if (!building->active || building->owner_id != 0)
+    {
+        return;
+    }
+
+    if (!Map_IsInside(&game->map, game->input.rally_tx, game->input.rally_ty))
+    {
+        return;
+    }
+
+    building->has_rally_point = true;
+    building->rally_tx = game->input.rally_tx;
+    building->rally_ty = game->input.rally_ty;
+
+    GameState_PushCommandFeedback(
+        game,
+        COMMAND_FEEDBACK_RALLY,
+        building->rally_tx,
+        building->rally_ty,
+        -1,
+        0.8f
+    );
+}
+
+static void Game_HandleTrainRequest(GameState *game)
+{
+    int building_id = game->input.train_building_id;
+    if (building_id < 0 || building_id >= game->building_count)
+    {
+        return;
+    }
+
+    Building *building = &game->buildings[building_id];
+    if (!building->active || building->owner_id != 0 || building->under_construction)
+    {
+        return;
+    }
+
+    if (building->type != BUILDING_TYPE_TOWN_CENTER)
+    {
+        return;
+    }
+
+    ResourceStockpile cost = { .food = TRAIN_VILLAGER_FOOD_COST, .wood = 0, .stone = 0, .gold = 0 };
+    if (!GameState_CanAfford(game, building->owner_id, &cost))
+    {
+        return;
+    }
+
+    if (!GameState_CanSpawnUnitForPlayer(game, building->owner_id, 1))
+    {
+        return;
+    }
+
+    if (game->unit_count >= MAX_UNITS)
+    {
+        return;
+    }
+
+    GameState_SpendResources(game, building->owner_id, &cost);
+    building->training_queue_count++;
 }
 
 static void Game_HandleGatherOrder(GameState *game)
@@ -580,6 +685,67 @@ static void Game_UpdateConstruction(GameState *game, float dt)
         builder->task = UNIT_TASK_IDLE;
         builder->target_building_id = -1;
         GameState_PushCommandFeedback(game, COMMAND_FEEDBACK_BUILD, building->tx, building->ty, -1, 0.8f);
+    }
+}
+
+static void Game_UpdateTrainingQueues(GameState *game, float dt)
+{
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        Building *building = &game->buildings[i];
+        if (!building->active || building->under_construction || building->training_queue_count <= 0)
+        {
+            continue;
+        }
+
+        if (building->type != BUILDING_TYPE_TOWN_CENTER)
+        {
+            building->training_queue_count = 0;
+            building->training_progress_seconds = 0.0f;
+            continue;
+        }
+
+        building->training_progress_seconds += dt;
+        if (building->training_progress_seconds < TRAIN_VILLAGER_TIME_SECONDS)
+        {
+            continue;
+        }
+
+        int spawn_tx = -1;
+        int spawn_ty = -1;
+        if (!Game_FindSpawnTileForBuilding(game, building, &spawn_tx, &spawn_ty))
+        {
+            building->training_progress_seconds = TRAIN_VILLAGER_TIME_SECONDS;
+            continue;
+        }
+
+        if (!GameState_CanSpawnUnitForPlayer(game, building->owner_id, 1) || game->unit_count >= MAX_UNITS)
+        {
+            building->training_progress_seconds = TRAIN_VILLAGER_TIME_SECONDS;
+            continue;
+        }
+
+        Unit *unit = &game->units[game->unit_count];
+        Unit_Init(unit, &game->map, spawn_tx, spawn_ty);
+        unit->id = game->unit_count;
+        unit->owner_id = building->owner_id;
+        unit->ai_state = (building->owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
+        unit->carry_capacity = game->economy.unit_carry_capacity;
+        game->unit_count++;
+
+        if (building->has_rally_point)
+        {
+            Command_MoveUnit(
+                unit,
+                &game->map,
+                building->rally_tx,
+                building->rally_ty,
+                &game->debug_last_path
+            );
+        }
+
+        building->training_queue_count--;
+        building->training_progress_seconds = 0.0f;
     }
 }
 
@@ -1126,6 +1292,35 @@ static int Game_FindBuilderForBuildRequest(const GameState *game, int owner_id)
     }
 
     return -1;
+}
+
+static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building *building, int *out_tx, int *out_ty)
+{
+    for (int y = building->ty - 1; y <= building->ty + building->height; ++y)
+    {
+        for (int x = building->tx - 1; x <= building->tx + building->width; ++x)
+        {
+            bool border = (x == building->tx - 1) || (x == building->tx + building->width) ||
+                          (y == building->ty - 1) || (y == building->ty + building->height);
+            if (!border)
+                continue;
+
+            if (!Map_IsInside(&game->map, x, y))
+                continue;
+
+            if (!Map_IsWalkable(&game->map, x, y))
+                continue;
+
+            if (Map_IsOccupied(&game->map, x, y))
+                continue;
+
+            *out_tx = x;
+            *out_ty = y;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 static float Game_ClampFloat(float value, float min_value, float max_value)

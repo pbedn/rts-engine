@@ -223,6 +223,11 @@ static void Render_DrawBuildings(const GameState *game)
         DrawRectangle(world_x, world_y, width, height, fill);
         DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, border);
 
+        if (game->selected_building_id == i)
+        {
+            DrawRectangleLinesEx((Rectangle){world_x - 2, world_y - 2, width + 4, height + 4}, 2.0f, (Color){120, 210, 255, 255});
+        }
+
         if (building->under_construction && building->build_time_seconds > 0.0f)
         {
             float ratio = building->build_progress_seconds / building->build_time_seconds;
@@ -233,6 +238,16 @@ static void Render_DrawBuildings(const GameState *game)
             int bar_y = world_y + height / 2 - 2;
             DrawRectangle(bar_x, bar_y, bar_w, 4, (Color){60, 45, 35, 200});
             DrawRectangle(bar_x, bar_y, (int)(bar_w * ratio), 4, (Color){230, 200, 90, 235});
+        }
+
+        if (building->has_rally_point && !building->under_construction)
+        {
+            int sx = world_x + width / 2;
+            int sy = world_y + height / 2;
+            int rx = building->rally_tx * TILE_SIZE + TILE_SIZE / 2;
+            int ry = building->rally_ty * TILE_SIZE + TILE_SIZE / 2;
+            DrawLine(sx, sy, rx, ry, (Color){120, 210, 255, 180});
+            DrawCircleLines(rx, ry, 6.0f, (Color){120, 210, 255, 220});
         }
     }
 }
@@ -335,6 +350,60 @@ static void Render_DrawHud(const GameState *game)
         else
         {
             DrawText("Build Mode (B)", 8, 30, 16, (Color){255, 220, 140, 255});
+        }
+    }
+
+    if (game->selected_building_id >= 0 && game->selected_building_id < game->building_count)
+    {
+        const Building *b = &game->buildings[game->selected_building_id];
+        if (b->active)
+        {
+            char selected_building_text[180];
+            snprintf(
+                selected_building_text,
+                sizeof(selected_building_text),
+                "Building #%d Type:%d %s Queue:%d",
+                b->id,
+                (int)b->type,
+                b->under_construction ? "Constructing" : "Completed",
+                b->training_queue_count
+            );
+            DrawText(selected_building_text, 8, 48, 16, (Color){210, 225, 245, 255});
+
+            if (b->training_queue_count > 0)
+            {
+                float ratio = b->training_progress_seconds / TRAIN_VILLAGER_TIME_SECONDS;
+                if (ratio < 0.0f) ratio = 0.0f;
+                if (ratio > 1.0f) ratio = 1.0f;
+                DrawText("Train Queue Progress", 8, 66, 14, (Color){210, 225, 245, 255});
+                DrawRectangle(8, 84, 180, 8, (Color){35, 45, 60, 220});
+                DrawRectangle(8, 84, (int)(180.0f * ratio), 8, (Color){100, 190, 255, 230});
+            }
+
+            if (b->type == BUILDING_TYPE_TOWN_CENTER && !b->under_construction)
+            {
+                bool can_train = GameState_CanSpawnUnitForPlayer(game, b->owner_id, 1) &&
+                                 game->players[b->owner_id].stockpile.food >= TRAIN_VILLAGER_FOOD_COST &&
+                                 game->unit_count < MAX_UNITS;
+                const char *reason = "Ready";
+                if (game->unit_count >= MAX_UNITS)
+                    reason = "Disabled: Unit cap reached";
+                else if (!GameState_CanSpawnUnitForPlayer(game, b->owner_id, 1))
+                    reason = "Disabled: Pop cap reached";
+                else if (game->players[b->owner_id].stockpile.food < TRAIN_VILLAGER_FOOD_COST)
+                    reason = "Disabled: Not enough food";
+                char train_text[180];
+                snprintf(
+                    train_text,
+                    sizeof(train_text),
+                    "Q Train Villager (%dF, %.1fs): %s",
+                    TRAIN_VILLAGER_FOOD_COST,
+                    TRAIN_VILLAGER_TIME_SECONDS,
+                    can_train ? "Ready" : reason
+                );
+                DrawText(train_text, 8, 96, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
+                DrawText("RMB sets rally point", 8, 112, 14, (Color){150, 210, 255, 240});
+            }
         }
     }
 
@@ -512,6 +581,7 @@ static void Render_DrawCommandFeedback(const GameState *game)
         case COMMAND_FEEDBACK_GATHER: color = (Color){80, 210, 110, 230}; break;
         case COMMAND_FEEDBACK_ATTACK: color = (Color){230, 80, 80, 230}; break;
         case COMMAND_FEEDBACK_BUILD: color = (Color){240, 200, 90, 230}; break;
+        case COMMAND_FEEDBACK_RALLY: color = (Color){120, 210, 255, 230}; break;
         case COMMAND_FEEDBACK_NONE:
         default: break;
     }
