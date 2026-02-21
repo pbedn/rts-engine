@@ -10,7 +10,15 @@ bool TechnologySystem_QueryAgeUp(
     ResourceStockpile *out_cost,
     const char **out_reason
 );
+bool TechnologySystem_QueryResearch(
+    const GameState *game,
+    int player_id,
+    TechnologyType tech,
+    ResourceStockpile *out_cost,
+    const char **out_reason
+);
 void TechnologySystem_HandleAgeUpRequest(GameState *game);
+void TechnologySystem_HandleResearchRequest(GameState *game);
 void TechnologySystem_Update(GameState *game, float dt);
 
 #endif

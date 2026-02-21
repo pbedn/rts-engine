@@ -642,6 +642,54 @@ static void Render_DrawHud(const GameState *game)
                 }
                 DrawText(age_text, info_x, y, 14, can_age_up || player->age_up_in_progress ? (Color){160, 220, 255, 240} : (Color){255, 170, 140, 255});
                 y += 20;
+                ResourceStockpile research_cost = (ResourceStockpile){0};
+                const char *research_reason = "Ready";
+                bool can_research = TechnologySystem_QueryResearch(
+                    game,
+                    b->owner_id,
+                    TECHNOLOGY_LOGISTICS,
+                    &research_cost,
+                    &research_reason
+                );
+                char research_text[180];
+                if (player->research_in_progress && player->active_research == TECHNOLOGY_LOGISTICS && player->research_total_seconds > 0.0f)
+                {
+                    float research_ratio = player->research_progress_seconds / player->research_total_seconds;
+                    if (research_ratio < 0.0f)
+                    {
+                        research_ratio = 0.0f;
+                    }
+                    if (research_ratio > 1.0f)
+                    {
+                        research_ratio = 1.0f;
+                    }
+                    snprintf(research_text, sizeof(research_text), "Y Logistics: %.0f%%", research_ratio * 100.0f);
+                }
+                else if (player->researched[TECHNOLOGY_LOGISTICS])
+                {
+                    snprintf(research_text, sizeof(research_text), "Y Logistics: Researched (+%d pop cap)", RESEARCH_LOGISTICS_POP_CAP_BONUS);
+                }
+                else
+                {
+                    snprintf(
+                        research_text,
+                        sizeof(research_text),
+                        "Y Logistics (F:%d W:%d): %s",
+                        research_cost.food,
+                        research_cost.wood,
+                        can_research ? "Ready" : research_reason
+                    );
+                }
+                DrawText(
+                    research_text,
+                    info_x,
+                    y,
+                    14,
+                    can_research || player->research_in_progress || player->researched[TECHNOLOGY_LOGISTICS]
+                        ? (Color){180, 230, 190, 240}
+                        : (Color){255, 170, 140, 255}
+                );
+                y += 20;
                 DrawText("RMB sets rally point", info_x, y, 14, (Color){150, 210, 255, 240});
                 y += 20;
             }

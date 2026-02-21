@@ -143,6 +143,20 @@ void Input_Process(GameState *game)
             }
         }
     }
+    if (!game->build_mode_enabled && IsKeyPressed(KEY_Y) && game->selected_building_id >= 0)
+    {
+        int building_id = game->selected_building_id;
+        if (building_id >= 0 && building_id < game->building_count)
+        {
+            const Building *building = &game->buildings[building_id];
+            if (building->active && building->owner_id == 0 && building->type == BUILDING_TYPE_TOWN_CENTER)
+            {
+                game->input.has_research_request = true;
+                game->input.research_player_id = 0;
+                game->input.research_type = TECHNOLOGY_LOGISTICS;
+            }
+        }
+    }
 
     if (game->build_mode_enabled && IsKeyPressed(KEY_ONE))
     {

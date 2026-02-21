@@ -288,6 +288,11 @@ void Game_Update(GameState *game, float dt)
         TechnologySystem_HandleAgeUpRequest(game);
         game->input.has_age_up_request = false;
     }
+    if (game->input.has_research_request)
+    {
+        TechnologySystem_HandleResearchRequest(game);
+        game->input.has_research_request = false;
+    }
 
     if (game->input.has_gather_order)
     {

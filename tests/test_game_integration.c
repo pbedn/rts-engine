@@ -229,6 +229,65 @@ static void test_age_up_requires_prerequisite_buildings(void)
     assert(game.players[0].stockpile.wood == wood_before);
 }
 
+static void test_logistics_research_spends_and_applies_bonus(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    // Satisfy age-up prerequisite for Age 2.
+    Building *house = &game.buildings[game.building_count];
+    Building_Init(
+        house,
+        game.building_count,
+        0,
+        3,
+        3,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS,
+        BUILDING_TYPE_HOUSE,
+        false,
+        0.0f,
+        -1
+    );
+    game.building_count++;
+
+    game.players[0].stockpile.food = 2000;
+    game.players[0].stockpile.wood = 2000;
+
+    // Reach Age 2.
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 2000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    assert(game.players[0].age >= PLAYER_AGE_2);
+
+    int food_before = game.players[0].stockpile.food;
+    int wood_before = game.players[0].stockpile.wood;
+    int bonus_before = game.players[0].population_cap_bonus_tech;
+
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_LOGISTICS;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.players[0].research_in_progress);
+    assert(game.players[0].stockpile.food == food_before - RESEARCH_LOGISTICS_FOOD_COST);
+    assert(game.players[0].stockpile.wood == wood_before - RESEARCH_LOGISTICS_WOOD_COST);
+
+    for (int i = 0; i < 2000 && game.players[0].research_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+
+    assert(game.players[0].researched[TECHNOLOGY_LOGISTICS]);
+    assert(game.players[0].population_cap_bonus_tech == bonus_before + RESEARCH_LOGISTICS_POP_CAP_BONUS);
+}
+
 static void test_town_center_rally_on_resource_starts_gathering_after_spawn(void)
 {
     GameState game = (GameState){0};
@@ -668,6 +727,7 @@ void Test_GameIntegration_Run(void)
     test_training_queue_deterministic_multi_spawn();
     test_age_up_requires_prerequisite_buildings();
     test_age_up_request_spends_resources_and_completes();
+    test_logistics_research_spends_and_applies_bonus();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();

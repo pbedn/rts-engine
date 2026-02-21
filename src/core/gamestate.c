@@ -228,7 +228,7 @@ void GameState_RecalculatePlayers(GameState *game)
     for (int i = 0; i < game->player_count; ++i)
     {
         game->players[i].population_used = 0;
-        game->players[i].population_cap = STARTING_POP_CAP;
+        game->players[i].population_cap = STARTING_POP_CAP + game->players[i].population_cap_bonus_tech;
     }
 
     for (int i = 0; i < game->building_count; ++i)
