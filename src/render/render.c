@@ -19,6 +19,8 @@ static void Render_DrawBuildings(const GameState *game);
 static void Render_DrawBuildPreview(const GameState *game);
 static void Render_DrawResources(const GameState *game);
 static void Render_DrawHud(const GameState *game);
+static void Render_DrawSceneSwitchButton(const GameState *game);
+static void Render_DrawTechScene(const GameState *game);
 static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
 static void Render_DrawCommandFeedback(const GameState *game);
@@ -27,6 +29,12 @@ static void Render_DrawMinimap(const GameState *game);
 
 void Render_Draw(GameState *game)
 {
+    if (game->active_scene == SCENE_TECH)
+    {
+        Render_DrawTechScene(game);
+        return;
+    }
+
     bool render_debug_show_coordinates = false;
     int map_pixel_width = MAP_WIDTH * TILE_SIZE;
     int map_pixel_height = MAP_HEIGHT * TILE_SIZE;
@@ -359,6 +367,7 @@ static void Render_DrawHud(const GameState *game)
         game->players[0].population_cap
     );
     DrawText(stockpile_text, 12, top_y + 4, 24, (Color){230, 230, 230, 255});
+    Render_DrawSceneSwitchButton(game);
 
     int enemies_alive = 0;
     for (int i = 0; i < game->unit_count; ++i)
@@ -557,6 +566,61 @@ static void Render_DrawHud(const GameState *game)
     }
 
     DrawText("Minimap", mini_x + 6, mini_y - 2, 14, (Color){190, 210, 230, 230});
+}
+
+static void Render_DrawSceneSwitchButton(const GameState *game)
+{
+    Rectangle button = {
+        (float)HUD_SCENE_BUTTON_X,
+        (float)HUD_SCENE_BUTTON_Y,
+        (float)HUD_SCENE_BUTTON_W,
+        (float)HUD_SCENE_BUTTON_H
+    };
+    Color fill = (game->active_scene == SCENE_MATCH) ? (Color){55, 95, 130, 235} : (Color){80, 70, 110, 235};
+    DrawRectangleRounded(button, 0.18f, 4, fill);
+    DrawRectangleRoundedLinesEx(button, 0.18f, 4, 1.5f, (Color){160, 190, 220, 230});
+    DrawText("Technology [T]", HUD_SCENE_BUTTON_X + 22, HUD_SCENE_BUTTON_Y + 8, 18, (Color){225, 235, 245, 255});
+}
+
+static void Render_DrawTechScene(const GameState *game)
+{
+    const int screen_width = GetScreenWidth();
+    const int screen_height = GetScreenHeight();
+    DrawRectangle(0, 0, screen_width, screen_height, (Color){21, 20, 27, 255});
+    DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
+    DrawRectangle(
+        0,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        screen_width,
+        HUD_BOTTOM_PANEL_HEIGHT,
+        (Color){16, 21, 27, 235}
+    );
+
+    DrawText("Technology Progression", 20, 14, 26, (Color){220, 230, 245, 255});
+    DrawText("Placeholder scene foundation (A4.2).", 20, 86, 24, (Color){200, 205, 220, 255});
+    DrawText("Use [T] or top button to return to match.", 20, 122, 20, (Color){170, 195, 220, 255});
+
+    Rectangle panel = {60.0f, 180.0f, (float)screen_width - 120.0f, (float)screen_height - 420.0f};
+    DrawRectangleRounded(panel, 0.03f, 4, (Color){34, 38, 48, 240});
+    DrawRectangleRoundedLinesEx(panel, 0.03f, 4, 2.0f, (Color){95, 120, 150, 220});
+    DrawText("Tech tree nodes will be rendered here in A5.", 90, 220, 24, (Color){190, 210, 230, 255});
+
+    DrawText("Economy snapshot", 20, screen_height - HUD_BOTTOM_PANEL_HEIGHT + 16, 20, (Color){210, 220, 235, 255});
+    char stockpile_text[128];
+    snprintf(
+        stockpile_text,
+        sizeof(stockpile_text),
+        "F:%d W:%d S:%d G:%d  Pop:%d/%d",
+        game->players[0].stockpile.food,
+        game->players[0].stockpile.wood,
+        game->players[0].stockpile.stone,
+        game->players[0].stockpile.gold,
+        game->players[0].population_used,
+        game->players[0].population_cap
+    );
+    DrawText(stockpile_text, 20, screen_height - HUD_BOTTOM_PANEL_HEIGHT + 44, 20, (Color){195, 210, 225, 255});
+
+    Render_DrawSceneSwitchButton(game);
 }
 
 static Color Render_ColorForResourceType(ResourceType type)

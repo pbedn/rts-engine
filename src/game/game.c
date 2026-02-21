@@ -42,6 +42,7 @@ static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building 
 static bool Game_BuildingCanTrainType(const Building *building, UnitType type);
 static bool Game_BuildingEnqueueTraining(Building *building, UnitType type);
 static bool Game_BuildingDequeueTraining(Building *building, UnitType *out_type);
+static void Game_ClearPendingInput(PendingInput *input);
 
 /*
     Game module orchestrates subsystems.
@@ -161,6 +162,7 @@ void Game_Init(GameState *game)
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
+    game->active_scene = SCENE_MATCH;
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
 }
@@ -173,6 +175,13 @@ void Game_ProcessInput(GameState *game)
 
 void Game_Update(GameState *game, float dt)
 {
+    if (game->active_scene != SCENE_MATCH)
+    {
+        Game_ClearPendingInput(&game->input);
+        game->selection_box.active = false;
+        return;
+    }
+
     // Advance global time
     game->time += dt;
     GameState_UpdateCommandFeedback(game, dt);
@@ -281,7 +290,22 @@ void Game_Render(GameState *game)
     // Rendering is delegated to render module
     Render_Draw(game);
 
-    Render_DrawPathDebug(game);
+    if (game->active_scene == SCENE_MATCH)
+    {
+        Render_DrawPathDebug(game);
+    }
+}
+
+void Game_ToggleScene(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    game->active_scene = (game->active_scene == SCENE_MATCH) ? SCENE_TECH : SCENE_MATCH;
+    game->selection_box.active = false;
+    Game_ClearPendingInput(&game->input);
 }
 
 static void Game_ApplySelection(GameState *game)
@@ -1245,6 +1269,16 @@ static bool Game_BuildingDequeueTraining(Building *building, UnitType *out_type)
     }
 
     return true;
+}
+
+static void Game_ClearPendingInput(PendingInput *input)
+{
+    if (!input)
+    {
+        return;
+    }
+
+    *input = (PendingInput){0};
 }
 
 static void Game_ApplyUnitSeparation(GameState *game)

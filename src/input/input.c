@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "input.h"
+#include "../game/game.h"
 #include "../game/balance.h"
 #include "../game/constants.h"
 #include "../core/gamestate.h"
@@ -18,6 +19,32 @@
 
 void Input_Process(GameState *game)
 {
+    if (IsKeyPressed(KEY_T))
+    {
+        Game_ToggleScene(game);
+        return;
+    }
+
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 mouse = GetMousePosition();
+        bool in_scene_button =
+            mouse.x >= HUD_SCENE_BUTTON_X &&
+            mouse.x <= HUD_SCENE_BUTTON_X + HUD_SCENE_BUTTON_W &&
+            mouse.y >= HUD_SCENE_BUTTON_Y &&
+            mouse.y <= HUD_SCENE_BUTTON_Y + HUD_SCENE_BUTTON_H;
+        if (in_scene_button)
+        {
+            Game_ToggleScene(game);
+            return;
+        }
+    }
+
+    if (game->active_scene != SCENE_MATCH)
+    {
+        return;
+    }
+
     Balance_ProcessDebugHotkeys(game);
 
     if (!game->build_mode_enabled && IsKeyPressed(KEY_Q) && game->selected_building_id >= 0)

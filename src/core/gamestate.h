@@ -77,6 +77,11 @@ typedef struct {
 	float ttl_seconds;
 } CommandFeedback;
 
+typedef enum {
+	SCENE_MATCH = 0,
+	SCENE_TECH
+} SceneType;
+
 typedef struct {
 	Map map;
 	Unit units[MAX_UNITS];
@@ -102,6 +107,7 @@ typedef struct {
 
 	SelectionBox selection_box;
 	PendingInput input;
+	SceneType active_scene;
 } GameState;
 
 // Command-policy check owned by game state.

@@ -151,9 +151,43 @@ static void test_training_queue_deterministic_multi_spawn(void)
     assert(town_center->training_progress_seconds == 0.0f);
 }
 
+static void test_scene_toggle_roundtrip(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    assert(game.active_scene == SCENE_MATCH);
+    Game_ToggleScene(&game);
+    assert(game.active_scene == SCENE_TECH);
+    Game_ToggleScene(&game);
+    assert(game.active_scene == SCENE_MATCH);
+}
+
+static void test_tech_scene_blocks_world_orders(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    game.units[0].selected = true;
+    game.input.has_move_order = true;
+    game.input.move_tx = 11;
+    game.input.move_ty = 5;
+
+    Game_ToggleScene(&game);
+    assert(game.active_scene == SCENE_TECH);
+
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(!game.input.has_move_order);
+    assert(game.units[0].movement.count == 0);
+    assert(game.units[0].tx == 5 && game.units[0].ty == 5);
+}
+
 void Test_GameIntegration_Run(void)
 {
     test_build_assist_reassigns_builder_immediately();
     test_enemy_units_are_weaker_for_testing();
     test_training_queue_deterministic_multi_spawn();
+    test_scene_toggle_roundtrip();
+    test_tech_scene_blocks_world_orders();
 }
