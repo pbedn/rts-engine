@@ -15,6 +15,7 @@ void Test_GroupOrders_Run(void);
 void Test_RepathPolicy_Run(void);
 void Test_Phase49Signoff_Run(void);
 void Test_TechnologySystem_Run(void);
+void Test_Phase5Signoff_Run(void);
 void Test_UnitAndCommand_Run(void);
 void Test_GameState_Run(void);
 void Test_GameIntegration_Run(void);

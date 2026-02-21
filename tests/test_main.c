@@ -20,6 +20,7 @@ int main(void)
     Test_RepathPolicy_Run();
     Test_Phase49Signoff_Run();
     Test_TechnologySystem_Run();
+    Test_Phase5Signoff_Run();
     Test_UnitAndCommand_Run();
     Test_GameState_Run();
     Test_GameIntegration_Run();
