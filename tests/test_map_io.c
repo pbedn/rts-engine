@@ -1,5 +1,8 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "test_common.h"
 #include "../src/core/map_io.h"
@@ -145,10 +148,40 @@ static void test_map_v1_validation_rejects_unreachable_player_starts(void)
     assert(!MapIO_ValidateV1(&map));
 }
 
+static void test_map_list_returns_sorted_map_stems_only(void)
+{
+    const char *dir = "/tmp/rts_map_list_test";
+    mkdir(dir, 0700);
+
+    const char *alpha = "/tmp/rts_map_list_test/alpha.map";
+    const char *zeta = "/tmp/rts_map_list_test/zeta.map";
+    const char *beta = "/tmp/rts_map_list_test/beta.map";
+    const char *txt = "/tmp/rts_map_list_test/readme.txt";
+
+    FILE *f = fopen(alpha, "w"); assert(f != NULL); fclose(f);
+    f = fopen(zeta, "w"); assert(f != NULL); fclose(f);
+    f = fopen(beta, "w"); assert(f != NULL); fclose(f);
+    f = fopen(txt, "w"); assert(f != NULL); fclose(f);
+
+    char stems[8][MAPIO_MAP_STEM_CAP] = {{0}};
+    int count = MapIO_ListMapStems(dir, stems, 8);
+    assert(count == 3);
+    assert(strcmp(stems[0], "alpha") == 0);
+    assert(strcmp(stems[1], "beta") == 0);
+    assert(strcmp(stems[2], "zeta") == 0);
+
+    unlink(alpha);
+    unlink(beta);
+    unlink(zeta);
+    unlink(txt);
+    rmdir(dir);
+}
+
 void Test_MapIO_Run(void)
 {
     test_map_v1_save_load_roundtrip_preserves_static_layers();
     test_map_v1_load_rejects_invalid_header_dimensions();
     test_map_v1_validation_rejects_invalid_cell_data();
     test_map_v1_validation_rejects_unreachable_player_starts();
+    test_map_list_returns_sorted_map_stems_only();
 }

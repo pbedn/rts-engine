@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "../src/game/game.h"
 #include "../src/core/unit.h"
@@ -237,6 +238,25 @@ static void test_editor_scene_entry_and_return_to_menu(void)
     assert(game.active_scene == SCENE_MENU);
 }
 
+static void test_start_match_with_map_stem_loads_requested_map(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    assert(Game_StartMatchWithMapStem(&game, "default_v1"));
+    assert(game.active_scene == SCENE_MATCH);
+    assert(game.menu_selected_map_stem[0] != '\0');
+    assert(strcmp(game.menu_selected_map_stem, "default_v1") == 0);
+}
+
+static void test_start_match_with_map_stem_rejects_missing_map(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+
+    assert(!Game_StartMatchWithMapStem(&game, "map_that_does_not_exist"));
+}
+
 static void test_game_init_uses_map_authored_spawns(void)
 {
     GameState game = (GameState){0};
@@ -448,6 +468,8 @@ void Test_GameIntegration_Run(void)
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();
     test_editor_scene_entry_and_return_to_menu();
+    test_start_match_with_map_stem_loads_requested_map();
+    test_start_match_with_map_stem_rejects_missing_map();
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();
     test_two_gatherers_both_complete_dropoff_cycles();

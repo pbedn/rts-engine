@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include <stdio.h>
 #include "../core/gamestate.h"
 #include "../input/input.h"
 #include "../render/render.h"
@@ -19,11 +20,13 @@
 #define DEFAULT_MAP_PATH "maps/default_v1.map"
 
 static bool Game_LoadMapStrict(Map *map);
+static bool Game_LoadMapFromStem(Map *map, const char *map_stem);
 static bool Game_FindPlayerStart(const Map *map, int player_slot, int *out_tx, int *out_ty);
 static void Game_SpawnInitialUnitsFromMap(GameState *game);
 static void Game_SpawnInitialTownCenter(GameState *game);
 static void Game_SpawnResourcesFromMap(GameState *game);
 static void Game_SpawnUnitForOwner(GameState *game, int owner_id, int tx, int ty);
+static void Game_ResetMatchState(GameState *game);
 
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_RepathStuckUnits(GameState *game, float dt);
@@ -49,6 +52,68 @@ void Game_Init(GameState *game)
     {
         Map_Init(&game->map);
         Map_ClearAuthoredEntities(&game->map);
+    }
+
+    game->editor = (EditorState){
+        .tool = EDITOR_TOOL_TERRAIN,
+        .terrain_type = MAP_TERRAIN_GRASS,
+        .terrain_flags = MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_BUILDABLE | MAP_TILEFLAG_RESOURCE_ALLOWED,
+        .move_cost = 1,
+        .player_slot = 0,
+        .resource_type = RESOURCE_TYPE_WOOD,
+        .resource_amount = 200,
+        .io_status_error = false,
+        .dirty = false
+    };
+    TextBox_Init(&game->editor.map_name_box, "default_v1");
+    game->editor_file_action = EDITOR_FILE_ACTION_NONE;
+    strncpy(game->editor.io_status, "Ready", sizeof(game->editor.io_status) - 1);
+    game->editor.io_status[sizeof(game->editor.io_status) - 1] = '\0';
+    strncpy(game->menu_selected_map_stem, "default_v1", sizeof(game->menu_selected_map_stem) - 1);
+    game->menu_selected_map_stem[sizeof(game->menu_selected_map_stem) - 1] = '\0';
+    game->menu_map_count = MapIO_ListMapStems("maps", game->menu_map_stems, 64);
+    game->menu_map_selected_index = 0;
+    for (int i = 0; i < game->menu_map_count; ++i)
+    {
+        if (strcmp(game->menu_map_stems[i], game->menu_selected_map_stem) == 0)
+        {
+            game->menu_map_selected_index = i;
+            break;
+        }
+    }
+    game->menu_focus_index = 2;
+    game->menu_map_picker_open = false;
+    strncpy(game->menu_status, "Ready", sizeof(game->menu_status) - 1);
+    game->menu_status[sizeof(game->menu_status) - 1] = '\0';
+    game->menu_status_error = false;
+    SceneManager_Init(game);
+    Game_ResetMatchState(game);
+}
+
+bool Game_StartMatchWithMapStem(GameState *game, const char *map_stem)
+{
+    if (!game || !map_stem)
+    {
+        return false;
+    }
+
+    if (!Game_LoadMapFromStem(&game->map, map_stem))
+    {
+        return false;
+    }
+
+    strncpy(game->menu_selected_map_stem, map_stem, sizeof(game->menu_selected_map_stem) - 1);
+    game->menu_selected_map_stem[sizeof(game->menu_selected_map_stem) - 1] = '\0';
+    Game_ResetMatchState(game);
+    SceneManager_OpenMatch(game);
+    return true;
+}
+
+static void Game_ResetMatchState(GameState *game)
+{
+    if (!game)
+    {
+        return;
     }
 
     Balance_InitEconomy(game);
@@ -79,22 +144,6 @@ void Game_Init(GameState *game)
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
-    game->editor = (EditorState){
-        .tool = EDITOR_TOOL_TERRAIN,
-        .terrain_type = MAP_TERRAIN_GRASS,
-        .terrain_flags = MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_BUILDABLE | MAP_TILEFLAG_RESOURCE_ALLOWED,
-        .move_cost = 1,
-        .player_slot = 0,
-        .resource_type = RESOURCE_TYPE_WOOD,
-        .resource_amount = 200,
-        .io_status_error = false,
-        .dirty = false
-    };
-    TextBox_Init(&game->editor.map_name_box, "default_v1");
-    game->editor_file_action = EDITOR_FILE_ACTION_NONE;
-    strncpy(game->editor.io_status, "Ready", sizeof(game->editor.io_status) - 1);
-    game->editor.io_status[sizeof(game->editor.io_status) - 1] = '\0';
-    SceneManager_Init(game);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
 }
@@ -234,6 +283,18 @@ static void Game_ApplyOwnerCombatTuning(Unit *unit)
 static bool Game_LoadMapStrict(Map *map)
 {
     return MapIO_LoadV1(map, DEFAULT_MAP_PATH);
+}
+
+static bool Game_LoadMapFromStem(Map *map, const char *map_stem)
+{
+    if (!map || !map_stem)
+    {
+        return false;
+    }
+
+    char map_path[128];
+    snprintf(map_path, sizeof(map_path), "maps/%s.map", map_stem);
+    return MapIO_LoadV1(map, map_path);
 }
 
 static bool Game_FindPlayerStart(const Map *map, int player_slot, int *out_tx, int *out_ty)

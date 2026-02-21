@@ -97,25 +97,77 @@ void Render_DrawMenuScene(const GameState *game)
     Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
     Rectangle editor_button = UiLayout_GetMenuEditorButton();
     Rectangle start_button = UiLayout_GetMenuStartButton();
+    bool focus_monitor = (game->menu_focus_index == 0);
+    bool focus_laptop = (game->menu_focus_index == 1);
+    bool focus_start = (game->menu_focus_index == 2);
+    bool focus_editor = (game->menu_focus_index == 3);
+
     Color monitor_fill = (game->menu_selected_resolution == 0) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
     Color laptop_fill = (game->menu_selected_resolution == 1) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
+    Color focus_color = (Color){226, 236, 248, 245};
 
     DrawRectangleRounded(monitor_button, 0.12f, 4, monitor_fill);
-    DrawRectangleRoundedLinesEx(monitor_button, 0.12f, 4, 2.0f, (Color){130, 164, 198, 230});
+    DrawRectangleRoundedLinesEx(monitor_button, 0.12f, 4, focus_monitor ? 3.0f : 2.0f, focus_monitor ? focus_color : (Color){130, 164, 198, 230});
     DrawRectangleRounded(laptop_button, 0.12f, 4, laptop_fill);
-    DrawRectangleRoundedLinesEx(laptop_button, 0.12f, 4, 2.0f, (Color){130, 164, 198, 230});
+    DrawRectangleRoundedLinesEx(laptop_button, 0.12f, 4, focus_laptop ? 3.0f : 2.0f, focus_laptop ? focus_color : (Color){130, 164, 198, 230});
     DrawText("Monitor: 1600 x 900 (16:9)", (int)monitor_button.x + 20, (int)monitor_button.y + 15, 26, (Color){230, 238, 248, 255});
     DrawText("Laptop: 1024 x 576 (16:9)", (int)laptop_button.x + 20, (int)laptop_button.y + 15, 26, (Color){230, 238, 248, 255});
 
     DrawRectangleRounded(start_button, 0.2f, 4, (Color){72, 132, 92, 240});
-    DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, 2.0f, (Color){156, 214, 174, 230});
-    DrawText("Start Match", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
+    DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, focus_start ? 3.0f : 2.0f, focus_start ? focus_color : (Color){156, 214, 174, 230});
+    DrawText("Start Match...", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
 
     DrawRectangleRounded(editor_button, 0.2f, 4, (Color){62, 92, 132, 235});
-    DrawRectangleRoundedLinesEx(editor_button, 0.2f, 4, 2.0f, (Color){136, 172, 210, 230});
+    DrawRectangleRoundedLinesEx(editor_button, 0.2f, 4, focus_editor ? 3.0f : 2.0f, focus_editor ? focus_color : (Color){136, 172, 210, 230});
     DrawText("Map Editor [E]", (int)editor_button.x + 14, (int)editor_button.y + 10, 20, (Color){236, 244, 252, 255});
 
+    DrawText("Arrows move focus, Enter activate, [1]/[2] set resolution.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 66, 18, (Color){160, 184, 210, 255});
     DrawText("F10 returns to this menu from in-game scenes.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 42, 18, (Color){160, 184, 210, 255});
+    DrawText(
+        game->menu_status,
+        (int)panel.x + 40,
+        (int)panel.y + (int)panel.height - 22,
+        18,
+        game->menu_status_error ? (Color){248, 174, 174, 255} : (Color){168, 210, 178, 255}
+    );
+
+    if (game->menu_map_picker_open)
+    {
+        DrawRectangle(0, 0, screen_w, screen_h, (Color){10, 14, 20, 160});
+        UiWindowLayout picker = UiLayout_GetMenuMapPickerWindow();
+        UiBlocks_DrawPanel(picker.frame, (Color){25, 32, 42, 248}, (Color){118, 148, 182, 240}, (Color){13, 18, 24, 240});
+        DrawText("Select Map", (int)picker.header.x + 24, (int)picker.header.y + 20, 30, (Color){222, 234, 246, 255});
+        DrawText("Up/Down select  Enter start  Esc cancel", (int)picker.header.x + 250, (int)picker.header.y + 26, 18, (Color){166, 188, 216, 255});
+
+        Rectangle list_rect = UiLayout_GetMenuMapListRect();
+        UiBlocks_DrawPanel(list_rect, (Color){20, 27, 35, 255}, (Color){84, 112, 142, 220}, (Color){9, 13, 18, 240});
+
+        const int visible_rows = 8;
+        for (int row = 0; row < visible_rows; ++row)
+        {
+            Rectangle row_rect = UiLayout_GetMenuMapRowRect(row);
+            int map_index = row;
+            bool in_range = map_index < game->menu_map_count;
+            bool selected = in_range && map_index == game->menu_map_selected_index;
+            Color row_fill = selected ? (Color){62, 92, 128, 235} : (Color){31, 40, 52, 225};
+            Color row_border = selected ? (Color){172, 202, 236, 235} : (Color){84, 112, 142, 210};
+            UiBlocks_DrawPanel(row_rect, row_fill, row_border, (Color){12, 16, 23, 230});
+
+            if (in_range)
+            {
+                DrawText(game->menu_map_stems[map_index], (int)row_rect.x + 12, (int)row_rect.y + 8, 20, (Color){226, 236, 248, 255});
+            }
+            else
+            {
+                DrawText("-", (int)row_rect.x + 12, (int)row_rect.y + 8, 20, (Color){95, 112, 130, 255});
+            }
+        }
+
+        Rectangle cancel_button = UiLayout_GetMenuMapCancelButton();
+        Rectangle start_map_button = UiLayout_GetMenuMapStartButton();
+        UiBlocks_DrawButton(cancel_button, "Cancel", "[Esc]", false, false, false);
+        UiBlocks_DrawButton(start_map_button, "Start Selected", "[Enter]", false, false, false);
+    }
 }
 
 void Render_DrawEditorScene(const GameState *game)

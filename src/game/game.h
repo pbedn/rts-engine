@@ -11,5 +11,6 @@ void Game_ToggleScene(GameState *game);
 void Game_OpenMenu(GameState *game);
 void Game_OpenEditor(GameState *game);
 void Game_StartMatch(GameState *game);
+bool Game_StartMatchWithMapStem(GameState *game, const char *map_stem);
 
 #endif

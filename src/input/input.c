@@ -15,6 +15,10 @@
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
+static void Input_HandleMenuScene(GameState *game);
+static bool Input_MenuStartSelectedMap(GameState *game);
+static void Input_MenuRefreshMapList(GameState *game);
+static int Input_MenuFindMapIndex(const GameState *game, const char *stem);
 static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse);
 static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id);
 static void Input_ClearFocus(GameState *game);
@@ -55,51 +59,7 @@ void Input_Process(GameState *game)
 
     if (game->active_scene == SCENE_MENU)
     {
-        Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
-        Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
-        Rectangle editor_button = UiLayout_GetMenuEditorButton();
-        Rectangle start_button = UiLayout_GetMenuStartButton();
-
-        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
-        {
-            Vector2 raw_mouse = GetMousePosition();
-            if (!UiScale_IsInViewport(raw_mouse))
-            {
-                return;
-            }
-            Vector2 mouse = Input_GetVirtualMouse();
-            if (Input_PointInRect(mouse.x, mouse.y, monitor_button.x, monitor_button.y, monitor_button.width, monitor_button.height))
-            {
-                Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
-                game->menu_selected_resolution = 0;
-                return;
-            }
-            if (Input_PointInRect(mouse.x, mouse.y, laptop_button.x, laptop_button.y, laptop_button.width, laptop_button.height))
-            {
-                Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
-                game->menu_selected_resolution = 1;
-                return;
-            }
-            if (Input_PointInRect(mouse.x, mouse.y, start_button.x, start_button.y, start_button.width, start_button.height))
-            {
-                Game_StartMatch(game);
-                return;
-            }
-            if (Input_PointInRect(mouse.x, mouse.y, editor_button.x, editor_button.y, editor_button.width, editor_button.height))
-            {
-                Game_OpenEditor(game);
-                return;
-            }
-        }
-
-        if (IsKeyPressed(KEY_ENTER))
-        {
-            Game_StartMatch(game);
-        }
-        if (IsKeyPressed(KEY_E))
-        {
-            Game_OpenEditor(game);
-        }
+        Input_HandleMenuScene(game);
         return;
     }
 
@@ -367,6 +327,259 @@ static void Input_SetWindowSizeCentered(int width, int height)
 static Vector2 Input_GetVirtualMouse(void)
 {
     return UiScale_ScreenToVirtual(GetMousePosition());
+}
+
+static int Input_MenuFindMapIndex(const GameState *game, const char *stem)
+{
+    if (!game || !stem)
+    {
+        return -1;
+    }
+
+    for (int i = 0; i < game->menu_map_count; ++i)
+    {
+        if (strcmp(game->menu_map_stems[i], stem) == 0)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void Input_MenuRefreshMapList(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    game->menu_map_count = MapIO_ListMapStems("maps", game->menu_map_stems, 64);
+    if (game->menu_map_count <= 0)
+    {
+        game->menu_map_selected_index = 0;
+        return;
+    }
+
+    int selected_index = Input_MenuFindMapIndex(game, game->menu_selected_map_stem);
+    game->menu_map_selected_index = (selected_index >= 0) ? selected_index : 0;
+}
+
+static bool Input_MenuStartSelectedMap(GameState *game)
+{
+    if (!game)
+    {
+        return false;
+    }
+    if (game->menu_map_count <= 0 ||
+        game->menu_map_selected_index < 0 ||
+        game->menu_map_selected_index >= game->menu_map_count)
+    {
+        strncpy(game->menu_status, "No maps found in maps/.", sizeof(game->menu_status) - 1);
+        game->menu_status[sizeof(game->menu_status) - 1] = '\0';
+        game->menu_status_error = true;
+        return false;
+    }
+
+    const char *stem = game->menu_map_stems[game->menu_map_selected_index];
+    if (!Game_StartMatchWithMapStem(game, stem))
+    {
+        snprintf(game->menu_status, sizeof(game->menu_status), "Failed to load map '%s'.", stem);
+        game->menu_status_error = true;
+        return false;
+    }
+
+    snprintf(game->menu_status, sizeof(game->menu_status), "Loaded '%s'.", stem);
+    game->menu_status_error = false;
+    game->menu_map_picker_open = false;
+    return true;
+}
+
+static void Input_HandleMenuScene(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
+    Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
+    Rectangle editor_button = UiLayout_GetMenuEditorButton();
+    Rectangle start_button = UiLayout_GetMenuStartButton();
+
+    if (game->menu_map_picker_open)
+    {
+        if (IsKeyPressed(KEY_ESCAPE))
+        {
+            game->menu_map_picker_open = false;
+            return;
+        }
+        if (IsKeyPressed(KEY_UP))
+        {
+            if (game->menu_map_count > 0)
+            {
+                game->menu_map_selected_index--;
+                if (game->menu_map_selected_index < 0)
+                {
+                    game->menu_map_selected_index = game->menu_map_count - 1;
+                }
+            }
+            return;
+        }
+        if (IsKeyPressed(KEY_DOWN))
+        {
+            if (game->menu_map_count > 0)
+            {
+                game->menu_map_selected_index++;
+                if (game->menu_map_selected_index >= game->menu_map_count)
+                {
+                    game->menu_map_selected_index = 0;
+                }
+            }
+            return;
+        }
+        if (IsKeyPressed(KEY_ENTER))
+        {
+            (void)Input_MenuStartSelectedMap(game);
+            return;
+        }
+
+        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+        {
+            Vector2 raw_mouse = GetMousePosition();
+            if (!UiScale_IsInViewport(raw_mouse))
+            {
+                return;
+            }
+            Vector2 mouse = Input_GetVirtualMouse();
+            Rectangle list_rect = UiLayout_GetMenuMapListRect();
+            Rectangle start_map_button = UiLayout_GetMenuMapStartButton();
+            Rectangle cancel_map_button = UiLayout_GetMenuMapCancelButton();
+
+            if (Input_PointInRect(mouse.x, mouse.y, cancel_map_button.x, cancel_map_button.y, cancel_map_button.width, cancel_map_button.height))
+            {
+                game->menu_map_picker_open = false;
+                return;
+            }
+            if (Input_PointInRect(mouse.x, mouse.y, start_map_button.x, start_map_button.y, start_map_button.width, start_map_button.height))
+            {
+                (void)Input_MenuStartSelectedMap(game);
+                return;
+            }
+            if (Input_PointInRect(mouse.x, mouse.y, list_rect.x, list_rect.y, list_rect.width, list_rect.height))
+            {
+                const int visible_rows = 8;
+                for (int row = 0; row < visible_rows; ++row)
+                {
+                    Rectangle row_rect = UiLayout_GetMenuMapRowRect(row);
+                    if (!Input_PointInRect(mouse.x, mouse.y, row_rect.x, row_rect.y, row_rect.width, row_rect.height))
+                    {
+                        continue;
+                    }
+
+                    int map_index = row;
+                    if (map_index < game->menu_map_count)
+                    {
+                        game->menu_map_selected_index = map_index;
+                    }
+                    return;
+                }
+            }
+        }
+        return;
+    }
+
+    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_UP))
+    {
+        game->menu_focus_index = (game->menu_focus_index + 3) % 4;
+    }
+    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_DOWN))
+    {
+        game->menu_focus_index = (game->menu_focus_index + 1) % 4;
+    }
+
+    if (IsKeyPressed(KEY_ONE))
+    {
+        Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
+        game->menu_selected_resolution = 0;
+        game->menu_focus_index = 0;
+        return;
+    }
+    if (IsKeyPressed(KEY_TWO))
+    {
+        Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
+        game->menu_selected_resolution = 1;
+        game->menu_focus_index = 1;
+        return;
+    }
+
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
+        if (Input_PointInRect(mouse.x, mouse.y, monitor_button.x, monitor_button.y, monitor_button.width, monitor_button.height))
+        {
+            Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
+            game->menu_selected_resolution = 0;
+            game->menu_focus_index = 0;
+            return;
+        }
+        if (Input_PointInRect(mouse.x, mouse.y, laptop_button.x, laptop_button.y, laptop_button.width, laptop_button.height))
+        {
+            Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
+            game->menu_selected_resolution = 1;
+            game->menu_focus_index = 1;
+            return;
+        }
+        if (Input_PointInRect(mouse.x, mouse.y, start_button.x, start_button.y, start_button.width, start_button.height))
+        {
+            game->menu_focus_index = 2;
+            Input_MenuRefreshMapList(game);
+            game->menu_map_picker_open = true;
+            return;
+        }
+        if (Input_PointInRect(mouse.x, mouse.y, editor_button.x, editor_button.y, editor_button.width, editor_button.height))
+        {
+            game->menu_focus_index = 3;
+            Game_OpenEditor(game);
+            return;
+        }
+    }
+
+    if (IsKeyPressed(KEY_E))
+    {
+        game->menu_focus_index = 3;
+        Game_OpenEditor(game);
+        return;
+    }
+
+    if (IsKeyPressed(KEY_ENTER))
+    {
+        if (game->menu_focus_index == 0)
+        {
+            Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
+            game->menu_selected_resolution = 0;
+            return;
+        }
+        if (game->menu_focus_index == 1)
+        {
+            Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
+            game->menu_selected_resolution = 1;
+            return;
+        }
+        if (game->menu_focus_index == 3)
+        {
+            Game_OpenEditor(game);
+            return;
+        }
+
+        Input_MenuRefreshMapList(game);
+        game->menu_map_picker_open = true;
+        return;
+    }
 }
 
 static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse)

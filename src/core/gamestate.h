@@ -9,6 +9,7 @@
 #include "resource.h"
 #include "pathfinding.h"
 #include "text_box.h"
+#include "map_io.h"
 
 /*
     GameState is the single in-memory snapshot of the whole match.
@@ -157,6 +158,14 @@ typedef struct {
 	EditorFileAction editor_file_action;
 	SceneType active_scene;
 	int menu_selected_resolution;
+	char menu_selected_map_stem[MAPIO_MAP_STEM_CAP];
+	char menu_map_stems[64][MAPIO_MAP_STEM_CAP];
+	int menu_map_count;
+	int menu_map_selected_index;
+	int menu_focus_index;
+	bool menu_map_picker_open;
+	char menu_status[128];
+	bool menu_status_error;
 } GameState;
 
 // Command-policy check owned by game state.

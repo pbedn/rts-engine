@@ -89,6 +89,42 @@ Rectangle UiLayout_GetMenuEditorButton(void)
     return (Rectangle){panel.x + 40.0f, panel.y + panel.height - 70.0f, 170.0f, 42.0f};
 }
 
+UiWindowLayout UiLayout_GetMenuMapPickerWindow(void)
+{
+    return UiLayout_GetWindowLayout(680.0f, 460.0f, 72.0f, 70.0f);
+}
+
+Rectangle UiLayout_GetMenuMapListRect(void)
+{
+    UiWindowLayout window = UiLayout_GetMenuMapPickerWindow();
+    return (Rectangle){window.body.x + 24.0f, window.body.y + 16.0f, window.body.width - 48.0f, window.body.height - 32.0f};
+}
+
+Rectangle UiLayout_GetMenuMapRowRect(int index)
+{
+    if (index < 0)
+    {
+        index = 0;
+    }
+
+    Rectangle list = UiLayout_GetMenuMapListRect();
+    const float gap = 6.0f;
+    const float row_h = 34.0f;
+    return (Rectangle){list.x, list.y + index * (row_h + gap), list.width, row_h};
+}
+
+Rectangle UiLayout_GetMenuMapStartButton(void)
+{
+    UiWindowLayout window = UiLayout_GetMenuMapPickerWindow();
+    return (Rectangle){window.footer.x + window.footer.width - 252.0f, window.footer.y + 14.0f, 228.0f, 42.0f};
+}
+
+Rectangle UiLayout_GetMenuMapCancelButton(void)
+{
+    UiWindowLayout window = UiLayout_GetMenuMapPickerWindow();
+    return (Rectangle){window.footer.x + 24.0f, window.footer.y + 14.0f, 170.0f, 42.0f};
+}
+
 Rectangle UiLayout_GetSceneSwitchButton(void)
 {
     return UiLayout_GetHudLayout().scene_button;

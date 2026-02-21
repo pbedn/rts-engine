@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <dirent.h>
 #include "map_io.h"
 
 static bool MapIO_ExpectToken(FILE *file, const char *expected)
@@ -482,4 +483,69 @@ bool MapIO_ValidateV1(const Map *map)
     }
 
     return true;
+}
+
+int MapIO_ListMapStems(const char *dir_path, char out_stems[][MAPIO_MAP_STEM_CAP], int max_stems)
+{
+    if (!dir_path || !out_stems || max_stems <= 0)
+    {
+        return 0;
+    }
+
+    DIR *dir = opendir(dir_path);
+    if (!dir)
+    {
+        return 0;
+    }
+
+    int count = 0;
+    struct dirent *entry = NULL;
+    while ((entry = readdir(dir)) != NULL)
+    {
+        const char *name = entry->d_name;
+        size_t len = strlen(name);
+        if (len <= 4)
+        {
+            continue;
+        }
+        if (strcmp(name + len - 4, ".map") != 0)
+        {
+            continue;
+        }
+        if (count >= max_stems)
+        {
+            break;
+        }
+
+        size_t stem_len = len - 4;
+        if (stem_len >= MAPIO_MAP_STEM_CAP)
+        {
+            stem_len = MAPIO_MAP_STEM_CAP - 1;
+        }
+
+        memcpy(out_stems[count], name, stem_len);
+        out_stems[count][stem_len] = '\0';
+        count++;
+    }
+
+    closedir(dir);
+
+    for (int i = 0; i < count - 1; ++i)
+    {
+        for (int j = i + 1; j < count; ++j)
+        {
+            if (strcmp(out_stems[i], out_stems[j]) > 0)
+            {
+                char tmp[MAPIO_MAP_STEM_CAP];
+                strncpy(tmp, out_stems[i], sizeof(tmp) - 1);
+                tmp[sizeof(tmp) - 1] = '\0';
+                strncpy(out_stems[i], out_stems[j], MAPIO_MAP_STEM_CAP - 1);
+                out_stems[i][MAPIO_MAP_STEM_CAP - 1] = '\0';
+                strncpy(out_stems[j], tmp, MAPIO_MAP_STEM_CAP - 1);
+                out_stems[j][MAPIO_MAP_STEM_CAP - 1] = '\0';
+            }
+        }
+    }
+
+    return count;
 }
