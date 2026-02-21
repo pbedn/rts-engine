@@ -2,15 +2,62 @@
 #define MAP_H 
 
 #include <stdbool.h>
+#include <stdint.h>
 #include "../game/constants.h"
+
+/*
+    Map module now uses layered data:
+    - static authored cell properties (terrain/flags/move cost)
+    - runtime hard blockers (buildings/resources)
+
+    Legacy `Tile` fields are kept for compatibility while systems migrate.
+*/
 
 typedef struct {
 	int walkable;  // 1 - walkable, 0 - blocked
 	int occupied;  // 1 - unit present, 0 - free
 } Tile;
 
+typedef enum
+{
+    MAP_TERRAIN_GRASS = 0,
+    MAP_TERRAIN_DIRT,
+    MAP_TERRAIN_WATER,
+    MAP_TERRAIN_CLIFF,
+    MAP_TERRAIN_COUNT
+} MapTerrainType;
+
+typedef enum
+{
+    MAP_TILEFLAG_WALKABLE = 1 << 0,
+    MAP_TILEFLAG_BUILDABLE = 1 << 1,
+    MAP_TILEFLAG_RESOURCE_ALLOWED = 1 << 2
+} MapTileFlags;
+
+typedef struct
+{
+    uint32_t version;
+    int width;
+    int height;
+    int tile_size;
+    uint32_t seed;
+} MapHeader;
+
 typedef struct {
+    MapHeader header;
+
+    // Legacy compatibility view.
 	Tile tiles[MAP_HEIGHT][MAP_WIDTH];
+
+    // Static/authored layers.
+    uint8_t terrain_type[MAP_HEIGHT][MAP_WIDTH];
+    uint8_t terrain_flags[MAP_HEIGHT][MAP_WIDTH];
+    uint8_t move_cost[MAP_HEIGHT][MAP_WIDTH];
+    int16_t region_id[MAP_HEIGHT][MAP_WIDTH];
+
+    // Runtime hard blockers.
+    uint8_t blocked_building[MAP_HEIGHT][MAP_WIDTH];
+    uint8_t blocked_resource[MAP_HEIGHT][MAP_WIDTH];
 } Map;
 
 void Map_Init(Map *map);
@@ -23,5 +70,24 @@ bool Map_IsWalkable(const Map *map, int tx, int ty);
 
 bool Map_IsOccupied(const Map *map, int tx, int ty);
 void Map_SetOccupied(Map *map, int tx, int ty, bool value);
+
+// Layered map queries used by upgraded map systems.
+bool Map_IsWalkableStatic(const Map *map, int tx, int ty);
+bool Map_IsBuildableStatic(const Map *map, int tx, int ty);
+int Map_GetMoveCostStatic(const Map *map, int tx, int ty);
+bool Map_IsBlockedRuntime(const Map *map, int tx, int ty);
+bool Map_IsWalkableNow(const Map *map, int tx, int ty);
+bool Map_IsBuildableNow(const Map *map, int tx, int ty);
+
+// Static layer mutation helpers.
+void Map_SetTerrainType(Map *map, int tx, int ty, MapTerrainType terrain_type);
+void Map_SetTerrainFlags(Map *map, int tx, int ty, uint8_t terrain_flags);
+void Map_SetMoveCost(Map *map, int tx, int ty, uint8_t move_cost);
+void Map_SetRegionId(Map *map, int tx, int ty, int16_t region_id);
+
+// Runtime hard-blocker mutation helpers.
+void Map_SetBuildingBlocked(Map *map, int tx, int ty, bool value);
+void Map_SetResourceBlocked(Map *map, int tx, int ty, bool value);
+void Map_ClearRuntimeBlockers(Map *map);
 
 #endif

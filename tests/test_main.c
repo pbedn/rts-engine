@@ -8,6 +8,7 @@ int main(void)
 
     Test_Pathfinding_Run();
     Test_MapAndCoords_Run();
+    Test_MapLayers_Run();
     Test_UnitAndCommand_Run();
     Test_GameState_Run();
     Test_GameIntegration_Run();
