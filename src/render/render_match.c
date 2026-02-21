@@ -25,6 +25,7 @@ static void Render_DrawResources(const GameState *game);
 static void Render_DrawHud(const GameState *game);
 static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
+static Color Render_ColorForTerrainType(unsigned char terrain_type);
 static void Render_DrawCommandFeedback(const GameState *game);
 static void Render_DrawMinimap(const GameState *game);
 
@@ -62,6 +63,8 @@ void Render_DrawMatchScene(GameState *game)
             int world_y = WORLD_ORIGIN_Y + y * TILE_SIZE;
             world_x += WORLD_ORIGIN_X;
 
+            unsigned char terrain = game->map.terrain_type[y][x];
+            DrawRectangle(world_x, world_y, TILE_SIZE, TILE_SIZE, Render_ColorForTerrainType(terrain));
             DrawRectangleLines(world_x, world_y, TILE_SIZE, TILE_SIZE, PALETTE_GRID);
             if (render_debug_show_coordinates)
             {
@@ -170,6 +173,23 @@ static void Render_DrawSelectionBox(const SelectionBox *selection)
 
     DrawRectangle(rx, ry, rw, rh, (Color){110, 210, 255, 45});
     DrawRectangleLines(rx, ry, rw, rh, (Color){110, 210, 255, 230});
+}
+
+static Color Render_ColorForTerrainType(unsigned char terrain_type)
+{
+    if (terrain_type == MAP_TERRAIN_DIRT)
+    {
+        return (Color){96, 80, 56, 255};
+    }
+    if (terrain_type == MAP_TERRAIN_WATER)
+    {
+        return (Color){48, 88, 132, 255};
+    }
+    if (terrain_type == MAP_TERRAIN_CLIFF)
+    {
+        return (Color){94, 94, 106, 255};
+    }
+    return (Color){70, 88, 70, 255};
 }
 
 static void Render_DrawBuildings(const GameState *game)
