@@ -79,3 +79,27 @@ const BuildingBlueprint *Building_GetBlueprint(BuildingType type)
 
     return &BUILDING_BLUEPRINTS[type];
 }
+
+const char *Building_TypeName(BuildingType type)
+{
+    switch (type)
+    {
+        case BUILDING_TYPE_TOWN_CENTER: return "Town Center";
+        case BUILDING_TYPE_HOUSE: return "House";
+        case BUILDING_TYPE_STORAGE_PIT: return "Storage Pit";
+        case BUILDING_TYPE_COUNT:
+        default: return "Unknown";
+    }
+}
+
+const char *Building_TypePurpose(BuildingType type)
+{
+    switch (type)
+    {
+        case BUILDING_TYPE_TOWN_CENTER: return "Trains villagers and serves as drop-off.";
+        case BUILDING_TYPE_HOUSE: return "Increases population cap.";
+        case BUILDING_TYPE_STORAGE_PIT: return "Drop-off for gathered resources.";
+        case BUILDING_TYPE_COUNT:
+        default: return "No purpose available.";
+    }
+}

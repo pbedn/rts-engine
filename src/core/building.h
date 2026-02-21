@@ -65,5 +65,7 @@ void Building_Init(
     int builder_unit_id
 );
 const BuildingBlueprint *Building_GetBlueprint(BuildingType type);
+const char *Building_TypeName(BuildingType type);
+const char *Building_TypePurpose(BuildingType type);
 
 #endif

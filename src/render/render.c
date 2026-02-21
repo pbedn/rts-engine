@@ -265,6 +265,42 @@ static void Render_DrawBuildings(const GameState *game)
         DrawRectangle(world_x, world_y, width, height, fill);
         DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, border);
 
+        if (building->type == BUILDING_TYPE_TOWN_CENTER)
+        {
+            Vector2 roof[3] = {
+                {(float)world_x + width * 0.5f, (float)world_y + 4.0f},
+                {(float)world_x + 6.0f, (float)world_y + height * 0.45f},
+                {(float)world_x + width - 6.0f, (float)world_y + height * 0.45f}
+            };
+            DrawTriangle(roof[0], roof[1], roof[2], (Color){184, 126, 84, building->under_construction ? 140 : 255});
+            DrawRectangle(world_x + width / 2 - 5, world_y + height / 2, 10, height / 2 - 4, (Color){105, 76, 48, 255});
+        }
+        else if (building->type == BUILDING_TYPE_HOUSE)
+        {
+            DrawTriangle(
+                (Vector2){(float)world_x + width * 0.5f, (float)world_y + 6.0f},
+                (Vector2){(float)world_x + 6.0f, (float)world_y + height * 0.5f},
+                (Vector2){(float)world_x + width - 6.0f, (float)world_y + height * 0.5f},
+                (Color){201, 83, 70, building->under_construction ? 140 : 255}
+            );
+            DrawRectangle(world_x + width - 12, world_y + 8, 5, 10, (Color){84, 62, 50, 255});
+        }
+        else if (building->type == BUILDING_TYPE_STORAGE_PIT)
+        {
+            DrawCircle(world_x + width / 2, world_y + height / 2, (float)(width < height ? width : height) * 0.28f, (Color){92, 74, 52, building->under_construction ? 140 : 255});
+            DrawCircleLines(world_x + width / 2, world_y + height / 2, (float)(width < height ? width : height) * 0.28f, (Color){58, 44, 30, 255});
+            DrawLine(world_x + 7, world_y + 7, world_x + width - 7, world_y + height - 7, (Color){130, 104, 72, 220});
+        }
+
+        const char *label = "";
+        if (building->type == BUILDING_TYPE_TOWN_CENTER) label = "TC";
+        if (building->type == BUILDING_TYPE_HOUSE) label = "H";
+        if (building->type == BUILDING_TYPE_STORAGE_PIT) label = "SP";
+        int label_size = 12;
+        int label_w = MeasureText(label, label_size);
+        DrawRectangle(world_x + 2, world_y + 2, label_w + 6, label_size + 2, (Color){24, 20, 16, 200});
+        DrawText(label, world_x + 5, world_y + 3, label_size, (Color){241, 221, 183, 255});
+
         if (game->selected_building_id == i)
         {
             DrawRectangleLinesEx((Rectangle){world_x - 2, world_y - 2, width + 4, height + 4}, 2.0f, (Color){120, 210, 255, 255});
@@ -434,6 +470,8 @@ static void Render_DrawHud(const GameState *game)
             );
             DrawText(build_text, info_x, y, 15, (Color){255, 220, 140, 255});
             y += 20;
+            DrawText(Building_TypePurpose(bp->type), info_x, y, 14, (Color){220, 205, 165, 230});
+            y += 18;
             DrawText("RMB in build mode: cancel own construction site", info_x, y, 14, (Color){255, 210, 150, 230});
             y += 22;
         }
@@ -473,14 +511,16 @@ static void Render_DrawHud(const GameState *game)
             snprintf(
                 selected_building_text,
                 sizeof(selected_building_text),
-                "Building #%d Type:%d %s Queue:%d",
+                "Building #%d %s %s Queue:%d",
                 b->id,
-                (int)b->type,
+                Building_TypeName(b->type),
                 b->under_construction ? "Constructing" : "Completed",
                 b->training_queue_count
             );
             DrawText(selected_building_text, info_x, y, 18, (Color){210, 225, 245, 255});
             y += 20;
+            DrawText(Building_TypePurpose(b->type), info_x, y, 14, (Color){188, 208, 229, 240});
+            y += 16;
 
             if (b->training_queue_count > 0)
             {
