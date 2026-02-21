@@ -749,6 +749,55 @@ static void Render_DrawHud(const GameState *game)
                         : (Color){255, 170, 140, 255}
                 );
                 y += 20;
+                ResourceStockpile pack_cost = (ResourceStockpile){0};
+                const char *pack_reason = "Ready";
+                bool can_pack = TechnologySystem_QueryResearch(
+                    game,
+                    b->owner_id,
+                    TECHNOLOGY_PACK_FRAMES,
+                    &pack_cost,
+                    &pack_reason
+                );
+                char pack_text[190];
+                if (player->research_in_progress && player->active_research == TECHNOLOGY_PACK_FRAMES && player->research_total_seconds > 0.0f)
+                {
+                    float pack_ratio = player->research_progress_seconds / player->research_total_seconds;
+                    if (pack_ratio < 0.0f)
+                    {
+                        pack_ratio = 0.0f;
+                    }
+                    if (pack_ratio > 1.0f)
+                    {
+                        pack_ratio = 1.0f;
+                    }
+                    snprintf(pack_text, sizeof(pack_text), "I Pack Frames: %.0f%%", pack_ratio * 100.0f);
+                }
+                else if (player->researched[TECHNOLOGY_PACK_FRAMES])
+                {
+                    snprintf(pack_text, sizeof(pack_text), "I Pack Frames: Researched (+%d carry)", RESEARCH_PACK_FRAMES_CARRY_BONUS);
+                }
+                else
+                {
+                    snprintf(
+                        pack_text,
+                        sizeof(pack_text),
+                        "I Pack Frames (F:%d W:%d S:%d): %s",
+                        pack_cost.food,
+                        pack_cost.wood,
+                        pack_cost.stone,
+                        can_pack ? "Ready" : pack_reason
+                    );
+                }
+                DrawText(
+                    pack_text,
+                    info_x,
+                    y,
+                    14,
+                    can_pack || player->research_in_progress || player->researched[TECHNOLOGY_PACK_FRAMES]
+                        ? (Color){180, 230, 190, 240}
+                        : (Color){255, 170, 140, 255}
+                );
+                y += 20;
                 DrawText("RMB sets rally point", info_x, y, 14, (Color){150, 210, 255, 240});
                 y += 20;
             }

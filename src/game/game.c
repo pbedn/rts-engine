@@ -428,7 +428,7 @@ static void Game_SpawnUnitForOwner(GameState *game, int owner_id, int tx, int ty
     unit->id = game->unit_count;
     unit->owner_id = owner_id;
     unit->ai_state = (owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
-    unit->carry_capacity = game->economy.unit_carry_capacity;
+    unit->carry_capacity = game->economy.unit_carry_capacity + game->players[owner_id].carry_capacity_bonus_tech;
     game->players[owner_id].population_used += unit->population_cost;
     game->unit_count++;
 }

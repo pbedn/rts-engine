@@ -26,6 +26,7 @@ typedef struct
     float research_time_seconds;
     int pop_cap_bonus;
     int gather_bonus_all_resources;
+    int carry_capacity_bonus;
 } TechnologyDefinition;
 
 static const TechnologyDefinition TECHNOLOGY_DEFINITIONS[] = {
@@ -37,7 +38,8 @@ static const TechnologyDefinition TECHNOLOGY_DEFINITIONS[] = {
         .cost = { .food = RESEARCH_LOGISTICS_FOOD_COST, .wood = RESEARCH_LOGISTICS_WOOD_COST, .stone = RESEARCH_LOGISTICS_STONE_COST, .gold = RESEARCH_LOGISTICS_GOLD_COST },
         .research_time_seconds = RESEARCH_LOGISTICS_TIME_SECONDS,
         .pop_cap_bonus = RESEARCH_LOGISTICS_POP_CAP_BONUS,
-        .gather_bonus_all_resources = 0
+        .gather_bonus_all_resources = 0,
+        .carry_capacity_bonus = 0
     },
     {
         .type = TECHNOLOGY_HAND_CART,
@@ -47,7 +49,19 @@ static const TechnologyDefinition TECHNOLOGY_DEFINITIONS[] = {
         .cost = { .food = RESEARCH_HAND_CART_FOOD_COST, .wood = RESEARCH_HAND_CART_WOOD_COST, .stone = RESEARCH_HAND_CART_STONE_COST, .gold = RESEARCH_HAND_CART_GOLD_COST },
         .research_time_seconds = RESEARCH_HAND_CART_TIME_SECONDS,
         .pop_cap_bonus = 0,
-        .gather_bonus_all_resources = RESEARCH_HAND_CART_GATHER_BONUS
+        .gather_bonus_all_resources = RESEARCH_HAND_CART_GATHER_BONUS,
+        .carry_capacity_bonus = 0
+    },
+    {
+        .type = TECHNOLOGY_PACK_FRAMES,
+        .name = "Pack Frames",
+        .min_age = PLAYER_AGE_3,
+        .prerequisite = TECHNOLOGY_HAND_CART,
+        .cost = { .food = RESEARCH_PACK_FRAMES_FOOD_COST, .wood = RESEARCH_PACK_FRAMES_WOOD_COST, .stone = RESEARCH_PACK_FRAMES_STONE_COST, .gold = RESEARCH_PACK_FRAMES_GOLD_COST },
+        .research_time_seconds = RESEARCH_PACK_FRAMES_TIME_SECONDS,
+        .pop_cap_bonus = 0,
+        .gather_bonus_all_resources = 0,
+        .carry_capacity_bonus = RESEARCH_PACK_FRAMES_CARRY_BONUS
     }
 };
 
@@ -487,12 +501,27 @@ static void Technology_ApplyResearchEffect(GameState *game, int player_id, const
 
     PlayerState *player = &game->players[player_id];
     player->population_cap_bonus_tech += definition->pop_cap_bonus;
+    player->carry_capacity_bonus_tech += definition->carry_capacity_bonus;
 
     if (definition->gather_bonus_all_resources != 0)
     {
         for (int type = RESOURCE_TYPE_FOOD; type < RESOURCE_TYPE_COUNT; ++type)
         {
             player->gather_bonus_per_cycle[type] += definition->gather_bonus_all_resources;
+        }
+    }
+
+    if (definition->carry_capacity_bonus != 0)
+    {
+        for (int i = 0; i < game->unit_count; ++i)
+        {
+            Unit *unit = &game->units[i];
+            if (!unit->active || unit->owner_id != player_id)
+            {
+                continue;
+            }
+
+            unit->carry_capacity = game->economy.unit_carry_capacity + player->carry_capacity_bonus_tech;
         }
     }
 }

@@ -400,7 +400,7 @@ void BuildSystem_UpdateTrainingQueues(GameState *game, float dt)
             unit->owner_id = building->owner_id;
             Unit_ApplyTemplate(unit, active_type);
             unit->ai_state = (building->owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
-            unit->carry_capacity = game->economy.unit_carry_capacity;
+            unit->carry_capacity = game->economy.unit_carry_capacity + game->players[building->owner_id].carry_capacity_bonus_tech;
             game->players[building->owner_id].population_used += unit->population_cost;
             game->unit_count++;
 

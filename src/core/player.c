@@ -9,6 +9,7 @@ void Player_Init(PlayerState *player, int id, int starting_pop_cap)
     player->population_used = 0;
     player->population_cap = starting_pop_cap;
     player->population_cap_bonus_tech = 0;
+    player->carry_capacity_bonus_tech = 0;
     for (int i = 0; i < RESOURCE_TYPE_COUNT; ++i)
     {
         player->gather_bonus_per_cycle[i] = 0;

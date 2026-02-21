@@ -444,6 +444,118 @@ static void test_storage_pit_build_is_age_gated(void)
     assert(game.building_count == before_buildings + 2);
 }
 
+static void test_pack_frames_increases_carry_capacity_for_existing_and_new_units(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    // Satisfy prerequisites for Age 3.
+    Building *house = &game.buildings[game.building_count];
+    Building_Init(
+        house,
+        game.building_count,
+        0,
+        3,
+        3,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS,
+        BUILDING_TYPE_HOUSE,
+        false,
+        0.0f,
+        -1
+    );
+    game.building_count++;
+
+    Building *storage = &game.buildings[game.building_count];
+    Building_Init(
+        storage,
+        game.building_count,
+        0,
+        6,
+        3,
+        BUILDING_FOOTPRINT_W,
+        BUILDING_FOOTPRINT_H,
+        0,
+        BUILDING_TYPE_STORAGE_PIT,
+        false,
+        0.0f,
+        -1
+    );
+    game.building_count++;
+
+    game.players[0].stockpile.food = 5000;
+    game.players[0].stockpile.wood = 5000;
+    game.players[0].stockpile.stone = 5000;
+
+    // Reach Age 3.
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    assert(game.players[0].age >= PLAYER_AGE_3);
+
+    // Research chain: logistics -> hand cart -> pack frames.
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_LOGISTICS;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].research_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_HAND_CART;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].research_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+
+    int existing_carry_before = game.units[0].carry_capacity;
+    game.input.has_research_request = true;
+    game.input.research_player_id = 0;
+    game.input.research_type = TECHNOLOGY_PACK_FRAMES;
+    Game_Update(&game, 1.0f / 60.0f);
+    for (int i = 0; i < 3000 && game.players[0].research_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+
+    assert(game.players[0].researched[TECHNOLOGY_PACK_FRAMES]);
+    assert(game.units[0].carry_capacity == existing_carry_before + RESEARCH_PACK_FRAMES_CARRY_BONUS);
+
+    // New trained villager should inherit upgraded carry capacity.
+    Building *tc = &game.buildings[0];
+    int before_units = game.unit_count;
+    game.input.has_train_request = true;
+    game.input.train_building_id = tc->id;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+    assert(villager != NULL);
+    for (int i = 0; i < 2000 && game.unit_count == before_units; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+    assert(game.unit_count == before_units + 1);
+    assert(game.units[before_units].carry_capacity ==
+           game.economy.unit_carry_capacity + game.players[0].carry_capacity_bonus_tech);
+}
+
 static void test_town_center_rally_on_resource_starts_gathering_after_spawn(void)
 {
     GameState game = (GameState){0};
@@ -886,6 +998,7 @@ void Test_GameIntegration_Run(void)
     test_logistics_research_spends_and_applies_bonus();
     test_hand_cart_requires_logistics_and_increases_gather_bonus();
     test_storage_pit_build_is_age_gated();
+    test_pack_frames_increases_carry_capacity_for_existing_and_new_units();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();
