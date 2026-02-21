@@ -1,62 +1,11 @@
 #include <assert.h>
 #include <stdint.h>
-#include <string.h>
+#include <stddef.h>
 
 #include "../src/game/game.h"
 #include "../src/core/command.h"
 #include "../src/game/constants.h"
-
-static uint64_t checksum_mix_u32(uint64_t current, uint32_t value)
-{
-    current ^= (uint64_t)value + 0x9e3779b97f4a7c15ull + (current << 6) + (current >> 2);
-    return current;
-}
-
-static uint32_t float_bits(float value)
-{
-    uint32_t bits = 0;
-    memcpy(&bits, &value, sizeof(bits));
-    return bits;
-}
-
-static uint64_t checksum_game_state(const GameState *game)
-{
-    uint64_t checksum = 1469598103934665603ull;
-    checksum = checksum_mix_u32(checksum, game->sim_tick);
-    checksum = checksum_mix_u32(checksum, float_bits(game->time));
-    checksum = checksum_mix_u32(checksum, (uint32_t)game->unit_count);
-    checksum = checksum_mix_u32(checksum, (uint32_t)game->building_count);
-    checksum = checksum_mix_u32(checksum, (uint32_t)game->resource_count);
-
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        const Unit *u = &game->units[i];
-        checksum = checksum_mix_u32(checksum, (uint32_t)u->id);
-        checksum = checksum_mix_u32(checksum, (uint32_t)u->active);
-        checksum = checksum_mix_u32(checksum, (uint32_t)(u->tx + 1024));
-        checksum = checksum_mix_u32(checksum, (uint32_t)(u->ty + 1024));
-        checksum = checksum_mix_u32(checksum, float_bits(u->wx));
-        checksum = checksum_mix_u32(checksum, float_bits(u->wy));
-        checksum = checksum_mix_u32(checksum, (uint32_t)(u->movement.count + 2048));
-        checksum = checksum_mix_u32(checksum, (uint32_t)(u->movement.current_index + 2048));
-        checksum = checksum_mix_u32(checksum, (uint32_t)u->task);
-        checksum = checksum_mix_u32(checksum, (uint32_t)u->carry_amount);
-        checksum = checksum_mix_u32(checksum, (uint32_t)u->health);
-    }
-
-    for (int i = 0; i < game->player_count; ++i)
-    {
-        const PlayerState *p = &game->players[i];
-        checksum = checksum_mix_u32(checksum, (uint32_t)p->stockpile.food);
-        checksum = checksum_mix_u32(checksum, (uint32_t)p->stockpile.wood);
-        checksum = checksum_mix_u32(checksum, (uint32_t)p->stockpile.stone);
-        checksum = checksum_mix_u32(checksum, (uint32_t)p->stockpile.gold);
-        checksum = checksum_mix_u32(checksum, (uint32_t)p->population_used);
-        checksum = checksum_mix_u32(checksum, (uint32_t)p->population_cap);
-    }
-
-    return checksum;
-}
+#include "../src/core/sim_signature.h"
 
 static void setup_identical_scenario(GameState *game)
 {
@@ -113,7 +62,7 @@ static void test_fixed_step_is_stable_across_different_frame_chunking(void)
 
     assert(a.sim_tick == b.sim_tick);
     assert(a.time == b.time);
-    assert(checksum_game_state(&a) == checksum_game_state(&b));
+    assert(SimSignature_FromGameState(&a) == SimSignature_FromGameState(&b));
 }
 
 void Test_SimDeterminism_Run(void)

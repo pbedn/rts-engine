@@ -11,6 +11,7 @@ int main(void)
     Test_MapLayers_Run();
     Test_MapIO_Run();
     Test_SimRng_Run();
+    Test_SimSignature_Run();
     Test_SimDeterminism_Run();
     Test_FixedStep_Run();
     Test_SlotReservations_Run();
