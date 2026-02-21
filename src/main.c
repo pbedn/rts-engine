@@ -30,6 +30,7 @@ int main(void)
 
     InitWindow(screenWidth, screenHeight, "RTS Project");
     CenterWindowOnCurrentMonitor();
+    SetTextureFilter(GetFontDefault().texture, TEXTURE_FILTER_POINT);
     UiScale_Update();
     // printf("Window: %d x %d\n", GetScreenWidth(), GetScreenHeight());
     // printf("Render: %d x %d\n", GetRenderWidth(), GetRenderHeight());
