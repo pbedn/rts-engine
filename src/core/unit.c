@@ -111,6 +111,7 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->stuck_seconds = 0.0f;
     unit->stuck_repath_attempts = 0;
     unit->stuck_repath_cooldown_seconds = 0.0f;
+    unit->crowd_defer_ticks = 0;
     unit->reserved_slot_tx = -1;
     unit->reserved_slot_ty = -1;
     unit->reserved_slot_purpose = SLOT_RESERVATION_NONE;
@@ -131,7 +132,14 @@ void Unit_Update(Unit *unit, Map *map, float dt)
     }
 
     if (!unit->moving)
+    {
+        if (unit->crowd_defer_ticks > 0)
+        {
+            unit->crowd_defer_ticks--;
+            return;
+        }
         Unit_StartNextStep(unit);
+    }
 
     // if moving, interpolate toward target tile
     float target_wx = unit->target_tx * TILE_SIZE;

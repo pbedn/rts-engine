@@ -30,6 +30,9 @@ static void Game_ResetMatchState(GameState *game);
 
 static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_RepathStuckUnits(GameState *game, float dt);
+static void Game_ResolveLocalCrowdConflicts(GameState *game);
+static bool Game_GetUnitPlannedNextTile(const Unit *unit, int *out_tx, int *out_ty);
+static bool Game_UnitWillLeaveCurrentTileThisTick(const GameState *game, const bool blocked[MAX_UNITS], int unit_index);
 static void Game_UpdateSlotReservations(GameState *game);
 static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
@@ -226,6 +229,9 @@ void Game_Update(GameState *game, float dt)
         OrderSystem_HandleMoveOrder(game);
         game->input.has_move_order = false;
     }
+
+    // Resolve short-horizon crowd conflicts before units start their next step.
+    Game_ResolveLocalCrowdConflicts(game);
 
     // Update simulation objects
     for (int i = 0; i < game->unit_count; ++i)
@@ -669,6 +675,175 @@ static void Game_UpdateSlotReservations(GameState *game)
             18
         );
     }
+}
+
+static void Game_ResolveLocalCrowdConflicts(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    bool blocked[MAX_UNITS] = {0};
+    int claimant_for_tile[MAP_HEIGHT][MAP_WIDTH];
+    for (int y = 0; y < MAP_HEIGHT; ++y)
+    {
+        for (int x = 0; x < MAP_WIDTH; ++x)
+        {
+            claimant_for_tile[y][x] = -1;
+        }
+    }
+
+    // Pass 1: deterministic winner for "multiple units want the same tile".
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        int next_tx = -1;
+        int next_ty = -1;
+        if (!unit->active || unit->moving || !Game_GetUnitPlannedNextTile(unit, &next_tx, &next_ty))
+        {
+            continue;
+        }
+
+        if (!Map_IsInside(&game->map, next_tx, next_ty))
+        {
+            continue;
+        }
+
+        int claimant = claimant_for_tile[next_ty][next_tx];
+        if (claimant < 0)
+        {
+            claimant_for_tile[next_ty][next_tx] = i;
+            continue;
+        }
+
+        Unit *other = &game->units[claimant];
+        bool this_wins = false;
+        if (unit->stuck_repath_attempts > other->stuck_repath_attempts)
+        {
+            this_wins = true;
+        }
+        else if (unit->stuck_repath_attempts == other->stuck_repath_attempts && unit->id < other->id)
+        {
+            this_wins = true;
+        }
+
+        if (this_wins)
+        {
+            blocked[claimant] = true;
+            claimant_for_tile[next_ty][next_tx] = i;
+        }
+        else
+        {
+            blocked[i] = true;
+        }
+    }
+
+    // Pass 2: avoid stepping into a tile occupied by a unit that will not leave this tick.
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        int next_tx = -1;
+        int next_ty = -1;
+        if (blocked[i] || !unit->active || unit->moving || !Game_GetUnitPlannedNextTile(unit, &next_tx, &next_ty))
+        {
+            continue;
+        }
+
+        int occupant_index = -1;
+        for (int o = 0; o < game->unit_count; ++o)
+        {
+            if (o == i)
+            {
+                continue;
+            }
+
+            Unit *occupant = &game->units[o];
+            if (!occupant->active)
+            {
+                continue;
+            }
+            if (occupant->tx == next_tx && occupant->ty == next_ty)
+            {
+                occupant_index = o;
+                break;
+            }
+        }
+
+        if (occupant_index < 0)
+        {
+            continue;
+        }
+
+        if (!Game_UnitWillLeaveCurrentTileThisTick(game, blocked, occupant_index))
+        {
+            blocked[i] = true;
+        }
+    }
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        Unit *unit = &game->units[i];
+        if (!unit->active)
+        {
+            continue;
+        }
+
+        if (blocked[i])
+        {
+            unit->crowd_defer_ticks = 1;
+        }
+    }
+}
+
+static bool Game_GetUnitPlannedNextTile(const Unit *unit, int *out_tx, int *out_ty)
+{
+    if (!unit || !out_tx || !out_ty)
+    {
+        return false;
+    }
+
+    if (unit->movement.current_index >= unit->movement.count)
+    {
+        return false;
+    }
+
+    *out_tx = unit->movement.tiles[unit->movement.current_index][0];
+    *out_ty = unit->movement.tiles[unit->movement.current_index][1];
+    return true;
+}
+
+static bool Game_UnitWillLeaveCurrentTileThisTick(const GameState *game, const bool blocked[MAX_UNITS], int unit_index)
+{
+    if (!game || unit_index < 0 || unit_index >= game->unit_count)
+    {
+        return false;
+    }
+
+    const Unit *unit = &game->units[unit_index];
+    if (!unit->active)
+    {
+        return false;
+    }
+
+    if (unit->moving)
+    {
+        return true;
+    }
+
+    if (blocked[unit_index])
+    {
+        return false;
+    }
+
+    int next_tx = -1;
+    int next_ty = -1;
+    if (!Game_GetUnitPlannedNextTile(unit, &next_tx, &next_ty))
+    {
+        return false;
+    }
+
+    return next_tx != unit->tx || next_ty != unit->ty;
 }
 
 static float Game_ClampFloat(float value, float min_value, float max_value)

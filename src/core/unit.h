@@ -110,6 +110,7 @@ typedef struct {
 	float stuck_seconds;
 	int stuck_repath_attempts;
 	float stuck_repath_cooldown_seconds;
+	int crowd_defer_ticks;
 	int reserved_slot_tx;
 	int reserved_slot_ty;
 	SlotReservationPurpose reserved_slot_purpose;

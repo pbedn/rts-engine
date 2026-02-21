@@ -29,7 +29,7 @@
 #define MENU_RES_MONITOR_H 900
 #define MENU_RES_LAPTOP_W 1024
 #define MENU_RES_LAPTOP_H 576
-#define GAME_VERSION_TEXT "v0.4.9.1-dev"
+#define GAME_VERSION_TEXT "v0.4.9.2-dev"
 
 // Phase 5
 #define BUILDING_FOOTPRINT_W 2
