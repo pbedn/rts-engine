@@ -195,7 +195,7 @@ void Render_DrawEditorScene(const GameState *game)
     DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
     DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
     DrawText("Map Editor", 16, 14, 26, (Color){228, 236, 246, 255});
-    DrawText("F5 Save As  F6 Load  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
+    DrawText("Tab Tool  F5 Save As  F6 Load  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
 
     for (int ty = 0; ty < MAP_HEIGHT; ++ty)
     {
@@ -381,7 +381,6 @@ void Render_DrawEditorScene(const GameState *game)
         DrawText(resource_line, tool_text_x, tool_text_y + 26, 18, (Color){184, 206, 228, 255});
     }
 
-    DrawText("Global: Tab tool  F5 save-as  F6 load-as  Enter play map", tool_text_x, (int)(tool_container.y + tool_container.height) - 22, 18, (Color){184, 206, 228, 255});
 }
 
 void Render_DrawOptionsScene(const GameState *game)
