@@ -9,6 +9,7 @@
 #include "render.h"
 #include "render_internal.h"
 #include "../game/constants.h"
+#include "../game/ui_scale.h"
 #include "../core/coords.h"
 
 void Render_Draw(GameState *game)
@@ -17,24 +18,27 @@ void Render_Draw(GameState *game)
     {
         case SCENE_MENU:
             Render_DrawMenuScene(game);
-            return;
+            break;
         case SCENE_EDITOR:
             Render_DrawEditorScene(game);
-            return;
+            break;
         case SCENE_TECH:
             Render_DrawTechScene(game);
-            return;
+            break;
         case SCENE_OPTIONS:
             Render_DrawOptionsScene(game);
-            return;
+            break;
         case SCENE_GAME_OVER:
             Render_DrawGameOverScene(game);
-            return;
+            break;
         case SCENE_MATCH:
         default:
             Render_DrawMatchScene(game);
-            return;
+            break;
     }
+
+    int version_y = UiScale_GetVirtualHeight() - 18;
+    DrawText(GAME_VERSION_TEXT, 8, version_y, 14, (Color){170, 182, 198, 210});
 }
 
 void Render_DrawPathDebug(const GameState *game)

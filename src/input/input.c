@@ -415,6 +415,7 @@ static void Input_HandleMenuScene(GameState *game)
     Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
     Rectangle editor_button = UiLayout_GetMenuEditorButton();
     Rectangle start_button = UiLayout_GetMenuStartButton();
+    Rectangle exit_button = UiLayout_GetMenuExitButton();
 
     if (game->menu_map_picker_open)
     {
@@ -532,11 +533,11 @@ static void Input_HandleMenuScene(GameState *game)
 
     if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_UP))
     {
-        game->menu_focus_index = (game->menu_focus_index + 3) % 4;
+        game->menu_focus_index = (game->menu_focus_index + 4) % 5;
     }
     if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_DOWN))
     {
-        game->menu_focus_index = (game->menu_focus_index + 1) % 4;
+        game->menu_focus_index = (game->menu_focus_index + 1) % 5;
     }
 
     if (IsKeyPressed(KEY_ONE))
@@ -589,12 +590,24 @@ static void Input_HandleMenuScene(GameState *game)
             Game_OpenEditor(game);
             return;
         }
+        if (Input_PointInRect(mouse.x, mouse.y, exit_button.x, exit_button.y, exit_button.width, exit_button.height))
+        {
+            game->menu_focus_index = 4;
+            CloseWindow();
+            return;
+        }
     }
 
     if (IsKeyPressed(KEY_E))
     {
         game->menu_focus_index = 3;
         Game_OpenEditor(game);
+        return;
+    }
+    if (IsKeyPressed(KEY_X))
+    {
+        game->menu_focus_index = 4;
+        CloseWindow();
         return;
     }
 
@@ -615,6 +628,11 @@ static void Input_HandleMenuScene(GameState *game)
         if (game->menu_focus_index == 3)
         {
             Game_OpenEditor(game);
+            return;
+        }
+        if (game->menu_focus_index == 4)
+        {
+            CloseWindow();
             return;
         }
 

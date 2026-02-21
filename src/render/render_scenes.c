@@ -102,10 +102,12 @@ void Render_DrawMenuScene(const GameState *game)
     Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
     Rectangle editor_button = UiLayout_GetMenuEditorButton();
     Rectangle start_button = UiLayout_GetMenuStartButton();
+    Rectangle exit_button = UiLayout_GetMenuExitButton();
     bool focus_monitor = (game->menu_focus_index == 0);
     bool focus_laptop = (game->menu_focus_index == 1);
     bool focus_start = (game->menu_focus_index == 2);
     bool focus_editor = (game->menu_focus_index == 3);
+    bool focus_exit = (game->menu_focus_index == 4);
 
     Color monitor_fill = (game->menu_selected_resolution == 0) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
     Color laptop_fill = (game->menu_selected_resolution == 1) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
@@ -126,7 +128,11 @@ void Render_DrawMenuScene(const GameState *game)
     DrawRectangleRoundedLinesEx(editor_button, 0.2f, 4, focus_editor ? 3.0f : 2.0f, focus_editor ? focus_color : (Color){136, 172, 210, 230});
     DrawText("Map Editor [E]", (int)editor_button.x + 14, (int)editor_button.y + 10, 20, (Color){236, 244, 252, 255});
 
-    DrawText("Arrows move focus, Enter activate, [1]/[2] set resolution.", (int)status_row.x + 4, (int)status_row.y + 2, 17, (Color){160, 184, 210, 255});
+    DrawRectangleRounded(exit_button, 0.2f, 4, (Color){122, 74, 74, 235});
+    DrawRectangleRoundedLinesEx(exit_button, 0.2f, 4, focus_exit ? 3.0f : 2.0f, focus_exit ? focus_color : (Color){202, 132, 132, 230});
+    DrawText("Exit [X]", (int)exit_button.x + 24, (int)exit_button.y + 10, 20, (Color){246, 228, 228, 255});
+
+    DrawText("Arrows move focus, Enter activate, [1]/[2] set resolution, [X] exit.", (int)status_row.x + 4, (int)status_row.y + 2, 17, (Color){160, 184, 210, 255});
     DrawText("F10 returns to this menu from in-game scenes.", (int)status_row.x + 4, (int)status_row.y + 20, 17, (Color){160, 184, 210, 255});
     DrawText(
         game->menu_status,

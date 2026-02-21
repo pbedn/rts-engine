@@ -93,15 +93,22 @@ Rectangle UiLayout_GetMenuLaptopButton(void)
 Rectangle UiLayout_GetMenuStartButton(void)
 {
     Rectangle row = UiLayout_GetMenuRow(3);
-    UiContainer split = UiContainer_MakeHorizontal(row, 2, 14.0f);
+    UiContainer split = UiContainer_MakeHorizontal(row, 3, 14.0f);
     return UiContainer_GetSlot(&split, 1);
 }
 
 Rectangle UiLayout_GetMenuEditorButton(void)
 {
     Rectangle row = UiLayout_GetMenuRow(3);
-    UiContainer split = UiContainer_MakeHorizontal(row, 2, 14.0f);
+    UiContainer split = UiContainer_MakeHorizontal(row, 3, 14.0f);
     return UiContainer_GetSlot(&split, 0);
+}
+
+Rectangle UiLayout_GetMenuExitButton(void)
+{
+    Rectangle row = UiLayout_GetMenuRow(3);
+    UiContainer split = UiContainer_MakeHorizontal(row, 3, 14.0f);
+    return UiContainer_GetSlot(&split, 2);
 }
 
 UiWindowLayout UiLayout_GetMenuMapPickerWindow(void)

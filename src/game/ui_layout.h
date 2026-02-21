@@ -31,6 +31,7 @@ Rectangle UiLayout_GetMenuMonitorButton(void);
 Rectangle UiLayout_GetMenuLaptopButton(void);
 Rectangle UiLayout_GetMenuEditorButton(void);
 Rectangle UiLayout_GetMenuStartButton(void);
+Rectangle UiLayout_GetMenuExitButton(void);
 UiWindowLayout UiLayout_GetMenuMapPickerWindow(void);
 Rectangle UiLayout_GetMenuMapListRect(void);
 Rectangle UiLayout_GetMenuMapRowRect(int index);
