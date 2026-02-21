@@ -1232,6 +1232,13 @@ static bool Game_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, in
                 continue;
             }
 
+            // Never request a path to the unit's current tile; that can cause
+            // repeated no-op path queries when chasing diagonally.
+            if (x == unit->tx && y == unit->ty)
+            {
+                continue;
+            }
+
             if (Map_IsOccupied(&game->map, x, y) && !(x == unit->tx && y == unit->ty))
             {
                 continue;
