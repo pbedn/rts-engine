@@ -5,6 +5,7 @@
 
 void Render_DrawMatchScene(GameState *game);
 void Render_DrawMenuScene(const GameState *game);
+void Render_DrawEditorScene(const GameState *game);
 void Render_DrawTechScene(const GameState *game);
 void Render_DrawOptionsScene(const GameState *game);
 void Render_DrawGameOverScene(const GameState *game);

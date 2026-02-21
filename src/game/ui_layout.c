@@ -83,6 +83,12 @@ Rectangle UiLayout_GetMenuStartButton(void)
     return (Rectangle){panel.x + panel.width - 210.0f, panel.y + panel.height - 70.0f, 170.0f, 42.0f};
 }
 
+Rectangle UiLayout_GetMenuEditorButton(void)
+{
+    Rectangle panel = UiLayout_GetMenuPanel();
+    return (Rectangle){panel.x + 40.0f, panel.y + panel.height - 70.0f, 170.0f, 42.0f};
+}
+
 Rectangle UiLayout_GetSceneSwitchButton(void)
 {
     return UiLayout_GetHudLayout().scene_button;

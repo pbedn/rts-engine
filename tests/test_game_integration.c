@@ -222,6 +222,19 @@ static void test_scene_toggle_roundtrip(void)
     assert(game.active_scene == SCENE_MATCH);
 }
 
+static void test_editor_scene_entry_and_return_to_menu(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    assert(game.active_scene == SCENE_MENU);
+
+    Game_OpenEditor(&game);
+    assert(game.active_scene == SCENE_EDITOR);
+
+    Game_OpenMenu(&game);
+    assert(game.active_scene == SCENE_MENU);
+}
+
 static void test_game_init_uses_map_authored_spawns(void)
 {
     GameState game = (GameState){0};
@@ -430,6 +443,7 @@ void Test_GameIntegration_Run(void)
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();
+    test_editor_scene_entry_and_return_to_menu();
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();
     test_two_gatherers_both_complete_dropoff_cycles();

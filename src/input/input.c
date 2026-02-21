@@ -7,6 +7,7 @@
 #include "../game/ui_scale.h"
 #include "../core/gamestate.h"
 #include "../core/coords.h"
+#include "../core/map_io.h"
 
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 static void Input_SetWindowSizeCentered(int width, int height);
@@ -14,6 +15,12 @@ static Vector2 Input_GetVirtualMouse(void);
 static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse);
 static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id);
 static void Input_ClearFocus(GameState *game);
+static void Input_HandleEditorScene(GameState *game);
+static void Input_EditorApplyAtTile(GameState *game, int tx, int ty, bool erase);
+static void Input_EditorRemovePlayerStartAt(GameState *game, int tx, int ty);
+static void Input_EditorRemoveResourceSpawnAt(GameState *game, int tx, int ty);
+static void Input_EditorSetPlayerStart(GameState *game, int player_slot, int tx, int ty);
+static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, ResourceType type, int amount);
 
 /*
     Input module interprets user intent.
@@ -43,6 +50,7 @@ void Input_Process(GameState *game)
     {
         Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
         Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
+        Rectangle editor_button = UiLayout_GetMenuEditorButton();
         Rectangle start_button = UiLayout_GetMenuStartButton();
 
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
@@ -70,12 +78,27 @@ void Input_Process(GameState *game)
                 Game_StartMatch(game);
                 return;
             }
+            if (Input_PointInRect(mouse.x, mouse.y, editor_button.x, editor_button.y, editor_button.width, editor_button.height))
+            {
+                Game_OpenEditor(game);
+                return;
+            }
         }
 
         if (IsKeyPressed(KEY_ENTER))
         {
             Game_StartMatch(game);
         }
+        if (IsKeyPressed(KEY_E))
+        {
+            Game_OpenEditor(game);
+        }
+        return;
+    }
+
+    if (game->active_scene == SCENE_EDITOR)
+    {
+        Input_HandleEditorScene(game);
         return;
     }
 
@@ -437,4 +460,234 @@ static void Input_ClearFocus(GameState *game)
     game->build_mode_enabled = false;
     game->selection_box.active = false;
     game->input = (PendingInput){0};
+}
+
+static void Input_HandleEditorScene(GameState *game)
+{
+    if (IsKeyPressed(KEY_TAB))
+    {
+        game->editor.tool = (EditorTool)((game->editor.tool + 1) % EDITOR_TOOL_COUNT);
+    }
+
+    if (IsKeyPressed(KEY_P))
+    {
+        game->editor.player_slot = (game->editor.player_slot + 1) % MAX_PLAYERS;
+    }
+
+    if (IsKeyPressed(KEY_ONE))
+    {
+        if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+            game->editor.resource_type = RESOURCE_TYPE_FOOD;
+        else
+            game->editor.terrain_type = MAP_TERRAIN_GRASS;
+    }
+    if (IsKeyPressed(KEY_TWO))
+    {
+        if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+            game->editor.resource_type = RESOURCE_TYPE_WOOD;
+        else
+            game->editor.terrain_type = MAP_TERRAIN_DIRT;
+    }
+    if (IsKeyPressed(KEY_THREE))
+    {
+        if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+            game->editor.resource_type = RESOURCE_TYPE_STONE;
+        else
+            game->editor.terrain_type = MAP_TERRAIN_WATER;
+    }
+    if (IsKeyPressed(KEY_FOUR))
+    {
+        if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+            game->editor.resource_type = RESOURCE_TYPE_GOLD;
+        else
+            game->editor.terrain_type = MAP_TERRAIN_CLIFF;
+    }
+
+    if (IsKeyPressed(KEY_W))
+    {
+        game->editor.terrain_flags ^= MAP_TILEFLAG_WALKABLE;
+    }
+    if (IsKeyPressed(KEY_B))
+    {
+        game->editor.terrain_flags ^= MAP_TILEFLAG_BUILDABLE;
+    }
+    if (IsKeyPressed(KEY_R))
+    {
+        game->editor.terrain_flags ^= MAP_TILEFLAG_RESOURCE_ALLOWED;
+    }
+
+    if (IsKeyPressed(KEY_EQUAL))
+    {
+        if (game->editor.tool == EDITOR_TOOL_MOVE_COST)
+            game->editor.move_cost++;
+        else if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+            game->editor.resource_amount += 25;
+    }
+    if (IsKeyPressed(KEY_MINUS))
+    {
+        if (game->editor.tool == EDITOR_TOOL_MOVE_COST)
+            game->editor.move_cost--;
+        else if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+            game->editor.resource_amount -= 25;
+    }
+    if (game->editor.move_cost < 1) game->editor.move_cost = 1;
+    if (game->editor.move_cost > 255) game->editor.move_cost = 255;
+    if (game->editor.resource_amount < 25) game->editor.resource_amount = 25;
+    if (game->editor.resource_amount > 5000) game->editor.resource_amount = 5000;
+
+    if (IsKeyPressed(KEY_F5))
+    {
+        if (MapIO_SaveV1(&game->map, "maps/default_v1.map"))
+        {
+            game->editor.dirty = false;
+        }
+    }
+    if (IsKeyPressed(KEY_F6))
+    {
+        if (MapIO_LoadV1(&game->map, "maps/default_v1.map"))
+        {
+            game->editor.dirty = false;
+        }
+    }
+    if (IsKeyPressed(KEY_ENTER))
+    {
+        MapIO_SaveV1(&game->map, "maps/default_v1.map");
+        Game_Init(game);
+        Game_StartMatch(game);
+        return;
+    }
+
+    Vector2 raw_mouse = GetMousePosition();
+    if (!UiScale_IsInViewport(raw_mouse))
+    {
+        return;
+    }
+    Vector2 mouse = Input_GetVirtualMouse();
+    bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
+    if (mouse_over_hud)
+    {
+        return;
+    }
+
+    Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+    int tx = (int)tile.x;
+    int ty = (int)tile.y;
+    if (!Map_IsInside(&game->map, tx, ty))
+    {
+        return;
+    }
+
+    if (IsMouseButtonDown(MOUSE_LEFT_BUTTON))
+    {
+        Input_EditorApplyAtTile(game, tx, ty, false);
+    }
+    if (IsMouseButtonDown(MOUSE_RIGHT_BUTTON))
+    {
+        Input_EditorApplyAtTile(game, tx, ty, true);
+    }
+}
+
+static void Input_EditorApplyAtTile(GameState *game, int tx, int ty, bool erase)
+{
+    if (game->editor.tool == EDITOR_TOOL_TERRAIN)
+    {
+        Map_SetTerrainType(&game->map, tx, ty, erase ? MAP_TERRAIN_GRASS : (MapTerrainType)game->editor.terrain_type);
+        game->editor.dirty = true;
+        return;
+    }
+
+    if (game->editor.tool == EDITOR_TOOL_FLAGS)
+    {
+        Map_SetTerrainFlags(&game->map, tx, ty, erase ? (MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_BUILDABLE | MAP_TILEFLAG_RESOURCE_ALLOWED) : game->editor.terrain_flags);
+        game->editor.dirty = true;
+        return;
+    }
+
+    if (game->editor.tool == EDITOR_TOOL_MOVE_COST)
+    {
+        Map_SetMoveCost(&game->map, tx, ty, erase ? 1 : (unsigned char)game->editor.move_cost);
+        game->editor.dirty = true;
+        return;
+    }
+
+    if (game->editor.tool == EDITOR_TOOL_PLAYER_START)
+    {
+        if (erase)
+            Input_EditorRemovePlayerStartAt(game, tx, ty);
+        else
+            Input_EditorSetPlayerStart(game, game->editor.player_slot, tx, ty);
+        game->editor.dirty = true;
+        return;
+    }
+
+    if (game->editor.tool == EDITOR_TOOL_RESOURCE_SPAWN)
+    {
+        if (erase)
+            Input_EditorRemoveResourceSpawnAt(game, tx, ty);
+        else
+            Input_EditorSetResourceSpawn(game, tx, ty, game->editor.resource_type, game->editor.resource_amount);
+        game->editor.dirty = true;
+    }
+}
+
+static void Input_EditorRemovePlayerStartAt(GameState *game, int tx, int ty)
+{
+    for (int i = 0; i < game->map.player_start_count; ++i)
+    {
+        if (game->map.player_starts[i].tx != tx || game->map.player_starts[i].ty != ty)
+        {
+            continue;
+        }
+        for (int j = i + 1; j < game->map.player_start_count; ++j)
+        {
+            game->map.player_starts[j - 1] = game->map.player_starts[j];
+        }
+        game->map.player_start_count--;
+        return;
+    }
+}
+
+static void Input_EditorSetPlayerStart(GameState *game, int player_slot, int tx, int ty)
+{
+    for (int i = 0; i < game->map.player_start_count; ++i)
+    {
+        if (game->map.player_starts[i].player_slot == player_slot)
+        {
+            game->map.player_starts[i].tx = tx;
+            game->map.player_starts[i].ty = ty;
+            return;
+        }
+    }
+    (void)Map_AddPlayerStart(&game->map, player_slot, tx, ty);
+}
+
+static void Input_EditorRemoveResourceSpawnAt(GameState *game, int tx, int ty)
+{
+    for (int i = 0; i < game->map.resource_spawn_count; ++i)
+    {
+        if (game->map.resource_spawns[i].tx != tx || game->map.resource_spawns[i].ty != ty)
+        {
+            continue;
+        }
+        for (int j = i + 1; j < game->map.resource_spawn_count; ++j)
+        {
+            game->map.resource_spawns[j - 1] = game->map.resource_spawns[j];
+        }
+        game->map.resource_spawn_count--;
+        return;
+    }
+}
+
+static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, ResourceType type, int amount)
+{
+    for (int i = 0; i < game->map.resource_spawn_count; ++i)
+    {
+        if (game->map.resource_spawns[i].tx == tx && game->map.resource_spawns[i].ty == ty)
+        {
+            game->map.resource_spawns[i].type = type;
+            game->map.resource_spawns[i].amount = amount;
+            return;
+        }
+    }
+    (void)Map_AddResourceSpawn(&game->map, tx, ty, type, amount);
 }

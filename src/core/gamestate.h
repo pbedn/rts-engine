@@ -88,11 +88,34 @@ typedef struct {
 
 typedef enum {
 	SCENE_MENU = 0,
+	SCENE_EDITOR,
 	SCENE_MATCH,
 	SCENE_TECH,
 	SCENE_OPTIONS,
 	SCENE_GAME_OVER
 } SceneType;
+
+typedef enum
+{
+	EDITOR_TOOL_TERRAIN = 0,
+	EDITOR_TOOL_FLAGS,
+	EDITOR_TOOL_MOVE_COST,
+	EDITOR_TOOL_PLAYER_START,
+	EDITOR_TOOL_RESOURCE_SPAWN,
+	EDITOR_TOOL_COUNT
+} EditorTool;
+
+typedef struct
+{
+	EditorTool tool;
+	int terrain_type;
+	unsigned char terrain_flags;
+	int move_cost;
+	int player_slot;
+	ResourceType resource_type;
+	int resource_amount;
+	bool dirty;
+} EditorState;
 
 typedef struct {
 	Map map;
@@ -119,6 +142,7 @@ typedef struct {
 
 	SelectionBox selection_box;
 	PendingInput input;
+	EditorState editor;
 	SceneType active_scene;
 	int menu_selected_resolution;
 } GameState;

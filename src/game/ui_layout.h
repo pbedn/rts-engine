@@ -29,6 +29,7 @@ Rectangle UiLayout_GetGridSlot(Rectangle area, int cols, int rows, int index, fl
 Rectangle UiLayout_GetMenuPanel(void);
 Rectangle UiLayout_GetMenuMonitorButton(void);
 Rectangle UiLayout_GetMenuLaptopButton(void);
+Rectangle UiLayout_GetMenuEditorButton(void);
 Rectangle UiLayout_GetMenuStartButton(void);
 Rectangle UiLayout_GetSceneSwitchButton(void);
 Rectangle UiLayout_GetMinimapRect(void);

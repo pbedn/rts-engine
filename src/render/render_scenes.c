@@ -10,6 +10,20 @@
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 
+static const char *Render_EditorToolName(EditorTool tool)
+{
+    switch (tool)
+    {
+        case EDITOR_TOOL_TERRAIN: return "Terrain";
+        case EDITOR_TOOL_FLAGS: return "Flags";
+        case EDITOR_TOOL_MOVE_COST: return "Move Cost";
+        case EDITOR_TOOL_PLAYER_START: return "Player Start";
+        case EDITOR_TOOL_RESOURCE_SPAWN: return "Resource Spawn";
+        case EDITOR_TOOL_COUNT:
+        default: return "Unknown";
+    }
+}
+
 void Render_DrawSceneSwitchButton(const GameState *game)
 {
     Rectangle button = UiLayout_GetSceneSwitchButton();
@@ -80,6 +94,7 @@ void Render_DrawMenuScene(const GameState *game)
 
     Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
     Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
+    Rectangle editor_button = UiLayout_GetMenuEditorButton();
     Rectangle start_button = UiLayout_GetMenuStartButton();
     Color monitor_fill = (game->menu_selected_resolution == 0) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
     Color laptop_fill = (game->menu_selected_resolution == 1) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
@@ -95,7 +110,93 @@ void Render_DrawMenuScene(const GameState *game)
     DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, 2.0f, (Color){156, 214, 174, 230});
     DrawText("Start Match", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
 
+    DrawRectangleRounded(editor_button, 0.2f, 4, (Color){62, 92, 132, 235});
+    DrawRectangleRoundedLinesEx(editor_button, 0.2f, 4, 2.0f, (Color){136, 172, 210, 230});
+    DrawText("Map Editor [E]", (int)editor_button.x + 14, (int)editor_button.y + 10, 20, (Color){236, 244, 252, 255});
+
     DrawText("F10 returns to this menu from in-game scenes.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 42, 18, (Color){160, 184, 210, 255});
+}
+
+void Render_DrawEditorScene(const GameState *game)
+{
+    int screen_w = UiScale_GetVirtualWidth();
+    int screen_h = UiScale_GetVirtualHeight();
+    int world_x = WORLD_ORIGIN_X;
+    int world_y = WORLD_ORIGIN_Y;
+
+    DrawRectangle(0, 0, screen_w, screen_h, (Color){20, 24, 30, 255});
+    DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
+    DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
+    DrawText("Map Editor", 16, 14, 26, (Color){228, 236, 246, 255});
+    DrawText("F5 Save  F6 Load  Enter Match  Esc Menu", 210, 18, 18, (Color){175, 198, 224, 255});
+
+    for (int ty = 0; ty < MAP_HEIGHT; ++ty)
+    {
+        for (int tx = 0; tx < MAP_WIDTH; ++tx)
+        {
+            int x = world_x + tx * TILE_SIZE;
+            int y = world_y + ty * TILE_SIZE;
+
+            Color base = (Color){70, 88, 70, 255};
+            unsigned char terrain = game->map.terrain_type[ty][tx];
+            if (terrain == MAP_TERRAIN_DIRT) base = (Color){96, 80, 56, 255};
+            if (terrain == MAP_TERRAIN_WATER) base = (Color){48, 88, 132, 255};
+            if (terrain == MAP_TERRAIN_CLIFF) base = (Color){94, 94, 106, 255};
+
+            DrawRectangle(x, y, TILE_SIZE, TILE_SIZE, base);
+            DrawRectangleLines(x, y, TILE_SIZE, TILE_SIZE, (Color){52, 62, 76, 170});
+
+            if (!Map_IsWalkableStatic(&game->map, tx, ty))
+            {
+                DrawLine(x + 3, y + 3, x + TILE_SIZE - 3, y + TILE_SIZE - 3, (Color){220, 90, 90, 220});
+                DrawLine(x + TILE_SIZE - 3, y + 3, x + 3, y + TILE_SIZE - 3, (Color){220, 90, 90, 220});
+            }
+        }
+    }
+
+    for (int i = 0; i < game->map.resource_spawn_count; ++i)
+    {
+        const MapResourceSpawn *spawn = &game->map.resource_spawns[i];
+        Color c = (Color){70, 170, 90, 230};
+        if (spawn->type == RESOURCE_TYPE_WOOD) c = (Color){130, 96, 58, 230};
+        if (spawn->type == RESOURCE_TYPE_STONE) c = (Color){170, 170, 170, 230};
+        if (spawn->type == RESOURCE_TYPE_GOLD) c = (Color){212, 182, 72, 230};
+        DrawCircle(world_x + spawn->tx * TILE_SIZE + TILE_SIZE / 2, world_y + spawn->ty * TILE_SIZE + TILE_SIZE / 2, 8.0f, c);
+    }
+
+    for (int i = 0; i < game->map.player_start_count; ++i)
+    {
+        const MapPlayerStart *start = &game->map.player_starts[i];
+        Color c = (start->player_slot == 0) ? (Color){90, 170, 255, 230} : (Color){230, 90, 90, 230};
+        int x = world_x + start->tx * TILE_SIZE;
+        int y = world_y + start->ty * TILE_SIZE;
+        DrawRectangleLinesEx((Rectangle){(float)x + 3, (float)y + 3, TILE_SIZE - 6.0f, TILE_SIZE - 6.0f}, 2.0f, c);
+    }
+
+    UiBlocks_DrawPanel(
+        (Rectangle){14.0f, (float)screen_h - HUD_BOTTOM_PANEL_HEIGHT + 12.0f, (float)screen_w - 28.0f, HUD_BOTTOM_PANEL_HEIGHT - 24.0f},
+        (Color){29, 36, 44, 248},
+        (Color){110, 136, 164, 230},
+        (Color){15, 20, 26, 240}
+    );
+
+    char line0[256];
+    snprintf(
+        line0,
+        sizeof(line0),
+        "Tool: %s | Terrain:%d Flags:%u Cost:%d Player:%d Resource:%s Amount:%d %s",
+        Render_EditorToolName(game->editor.tool),
+        game->editor.terrain_type,
+        game->editor.terrain_flags,
+        game->editor.move_cost,
+        game->editor.player_slot,
+        Resource_TypeShortName(game->editor.resource_type),
+        game->editor.resource_amount,
+        game->editor.dirty ? "[Unsaved]" : "[Saved]"
+    );
+    DrawText(line0, 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 28, 20, (Color){226, 236, 248, 255});
+    DrawText("Tab:Tool  1-4:Terrain/Resource  W/B/R:Flags  +/-:Cost/Amount  P:PlayerSlot  LMB:Paint  RMB:Erase", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 58, 18, (Color){184, 206, 228, 255});
+    DrawText("F5:Save maps/default_v1.map  F6:Load maps/default_v1.map  Enter:Play Map  Esc:Menu", 24, screen_h - HUD_BOTTOM_PANEL_HEIGHT + 84, 18, (Color){184, 206, 228, 255});
 }
 
 void Render_DrawOptionsScene(const GameState *game)

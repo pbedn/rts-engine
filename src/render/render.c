@@ -18,6 +18,9 @@ void Render_Draw(GameState *game)
         case SCENE_MENU:
             Render_DrawMenuScene(game);
             return;
+        case SCENE_EDITOR:
+            Render_DrawEditorScene(game);
+            return;
         case SCENE_TECH:
             Render_DrawTechScene(game);
             return;

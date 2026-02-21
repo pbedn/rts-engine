@@ -67,6 +67,18 @@ void SceneManager_OpenMenu(GameState *game)
     SceneManager_ClearPendingInput(&game->input);
 }
 
+void SceneManager_OpenEditor(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    game->active_scene = SCENE_EDITOR;
+    game->selection_box.active = false;
+    SceneManager_ClearPendingInput(&game->input);
+}
+
 void SceneManager_OpenMatch(GameState *game)
 {
     if (!game)

@@ -78,6 +78,16 @@ void Game_Init(GameState *game)
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
+    game->editor = (EditorState){
+        .tool = EDITOR_TOOL_TERRAIN,
+        .terrain_type = MAP_TERRAIN_GRASS,
+        .terrain_flags = MAP_TILEFLAG_WALKABLE | MAP_TILEFLAG_BUILDABLE | MAP_TILEFLAG_RESOURCE_ALLOWED,
+        .move_cost = 1,
+        .player_slot = 0,
+        .resource_type = RESOURCE_TYPE_WOOD,
+        .resource_amount = 200,
+        .dirty = false
+    };
     SceneManager_Init(game);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
@@ -190,6 +200,11 @@ void Game_ToggleScene(GameState *game)
 void Game_OpenMenu(GameState *game)
 {
     SceneManager_OpenMenu(game);
+}
+
+void Game_OpenEditor(GameState *game)
+{
+    SceneManager_OpenEditor(game);
 }
 
 void Game_StartMatch(GameState *game)
