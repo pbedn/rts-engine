@@ -24,6 +24,8 @@ static void Render_DrawHud(const GameState *game);
 static void Render_DrawSceneSwitchButton(const GameState *game);
 static void Render_DrawMenuScene(const GameState *game);
 static void Render_DrawTechScene(const GameState *game);
+static void Render_DrawBevelPanel(Rectangle rect, Color fill, Color light, Color dark);
+static void Render_DrawBevelButton(Rectangle rect, const char *label, bool active, bool disabled, bool hovered);
 static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
 static void Render_DrawCommandFeedback(const GameState *game);
@@ -367,6 +369,10 @@ static void Render_DrawHud(const GameState *game)
     const int top_y = 10;
     const int bottom_y = UiLayout_GetBottomPanelY();
     const Rectangle minimap = UiLayout_GetMinimapRect();
+    const Rectangle command_panel = UiLayout_GetCommandPanelRect();
+    const Vector2 raw_mouse = GetMousePosition();
+    const Vector2 mouse = UiScale_ScreenToVirtual(raw_mouse);
+    const bool mouse_in_view = UiScale_IsInViewport(raw_mouse);
 
     // Top status strip.
     char stockpile_text[128];
@@ -381,7 +387,8 @@ static void Render_DrawHud(const GameState *game)
         game->players[0].population_used,
         game->players[0].population_cap
     );
-    DrawText(stockpile_text, 12, top_y + 4, 24, (Color){230, 230, 230, 255});
+    Render_DrawBevelPanel((Rectangle){10.0f, 8.0f, 640.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
+    DrawText(stockpile_text, 20, top_y + 4, 22, (Color){242, 225, 186, 255});
     Render_DrawSceneSwitchButton(game);
 
     int enemies_alive = 0;
@@ -395,14 +402,18 @@ static void Render_DrawHud(const GameState *game)
     }
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies: %d", enemies_alive);
-    DrawText(ai_text, screen_width - 220, top_y + 8, 20, (Color){220, 180, 180, 255});
+    Render_DrawBevelPanel((Rectangle){(float)(screen_width - 230), 8.0f, 220.0f, 38.0f}, (Color){49, 37, 24, 240}, (Color){167, 138, 94, 255}, (Color){24, 18, 12, 255});
+    DrawText(ai_text, screen_width - 220, top_y + 10, 18, (Color){235, 190, 170, 255});
+
+    Render_DrawBevelPanel(minimap, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
+    Render_DrawBevelPanel(command_panel, (Color){37, 31, 25, 255}, (Color){137, 112, 82, 255}, (Color){18, 14, 10, 255});
 
     // Bottom command strip.
     const int mini_x = (int)minimap.x;
     const int mini_y = (int)minimap.y;
     const int info_x = (int)(minimap.x + minimap.width + 14.0f);
     const int info_w = screen_width - info_x - 12;
-    int y = bottom_y + 14;
+    int y = bottom_y + 18;
 
     if (game->build_mode_enabled)
     {
@@ -421,9 +432,9 @@ static void Render_DrawHud(const GameState *game)
                 bp->cost.gold,
                 bp->build_time_seconds
             );
-            DrawText(build_text, info_x, y, 18, (Color){255, 220, 140, 255});
+            DrawText(build_text, info_x, y, 15, (Color){255, 220, 140, 255});
             y += 20;
-            DrawText("RMB in build mode: cancel own construction site", info_x, y, 16, (Color){255, 210, 150, 230});
+            DrawText("RMB in build mode: cancel own construction site", info_x, y, 14, (Color){255, 210, 150, 230});
             y += 22;
         }
     }
@@ -491,7 +502,7 @@ static void Render_DrawHud(const GameState *game)
                     Unit_TypeName(active_type),
                     b->training_queue_count - 1
                 );
-                DrawText(queue_text, info_x, y, 16, (Color){190, 220, 255, 240});
+                DrawText(queue_text, info_x, y, 14, (Color){190, 220, 255, 240});
                 y += 20;
             }
 
@@ -529,9 +540,9 @@ static void Render_DrawHud(const GameState *game)
                     train_time_seconds,
                     can_train ? "Ready" : reason
                 );
-                DrawText(train_text, info_x, y, 16, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
+                DrawText(train_text, info_x, y, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
                 y += 20;
-                DrawText("RMB sets rally point", info_x, y, 16, (Color){150, 210, 255, 240});
+                DrawText("RMB sets rally point", info_x, y, 14, (Color){150, 210, 255, 240});
                 y += 20;
             }
         }
@@ -549,7 +560,7 @@ static void Render_DrawHud(const GameState *game)
         selected_stone,
         selected_gold
     );
-    DrawText(carry_text, info_x, bottom_y + HUD_BOTTOM_PANEL_HEIGHT - 42, 16, (Color){220, 220, 220, 255});
+    DrawText(carry_text, info_x, bottom_y + HUD_BOTTOM_PANEL_HEIGHT - 38, 14, (Color){220, 220, 220, 255});
 
     if (game->players[0].defeated)
     {
@@ -579,16 +590,39 @@ static void Render_DrawHud(const GameState *game)
         DrawText(tuning_line1, 12, bottom_y - 28, 16, (Color){170, 220, 255, 255});
     }
 
-    DrawText("Minimap", mini_x + 6, mini_y - 2, 14, (Color){190, 210, 230, 230});
+    DrawText("MINIMAP", mini_x + 6, mini_y - 14, 14, (Color){206, 188, 151, 230});
+
+    bool can_train_button = !game->build_mode_enabled && game->selected_building_id >= 0;
+    for (int i = 0; i < 6; ++i)
+    {
+        Rectangle button = UiLayout_GetCommandButtonRect(i);
+        bool hovered = mouse_in_view && CheckCollisionPointRec(mouse, button);
+        bool active = false;
+        bool disabled = false;
+        const char *label = "";
+        if (i == 0) { label = "Build [B]"; active = game->build_mode_enabled; }
+        if (i == 1) { label = "Train [Q]"; disabled = !can_train_button; }
+        if (i == 2) { label = "Tech [T]"; }
+        if (i == 3) { label = "House [1]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_HOUSE; disabled = !game->build_mode_enabled; }
+        if (i == 4) { label = "Storage [2]"; active = game->build_mode_enabled && game->selected_build_type == BUILDING_TYPE_STORAGE_PIT; disabled = !game->build_mode_enabled; }
+        if (i == 5) { label = "Cancel"; disabled = !game->build_mode_enabled; }
+        Render_DrawBevelButton(button, label, active, disabled, hovered);
+    }
 }
 
 static void Render_DrawSceneSwitchButton(const GameState *game)
 {
     Rectangle button = UiLayout_GetSceneSwitchButton();
-    Color fill = (game->active_scene == SCENE_MATCH) ? (Color){55, 95, 130, 235} : (Color){80, 70, 110, 235};
-    DrawRectangleRounded(button, 0.18f, 4, fill);
-    DrawRectangleRoundedLinesEx(button, 0.18f, 4, 1.5f, (Color){160, 190, 220, 230});
-    DrawText("Technology [T]", (int)button.x + 22, (int)button.y + 8, 18, (Color){225, 235, 245, 255});
+    Vector2 raw_mouse = GetMousePosition();
+    bool hovered = UiScale_IsInViewport(raw_mouse) &&
+                   CheckCollisionPointRec(UiScale_ScreenToVirtual(raw_mouse), button);
+    Render_DrawBevelButton(
+        button,
+        (game->active_scene == SCENE_MATCH) ? "Tech Tree [T]" : "Back To Match [T]",
+        false,
+        false,
+        hovered
+    );
 }
 
 static void Render_DrawTechScene(const GameState *game)
@@ -667,6 +701,51 @@ static void Render_DrawMenuScene(const GameState *game)
     DrawText("Start Match", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
 
     DrawText("F10 returns to this menu from in-game scenes.", (int)panel.x + 40, (int)panel.y + (int)panel.height - 42, 18, (Color){160, 184, 210, 255});
+}
+
+static void Render_DrawBevelPanel(Rectangle rect, Color fill, Color light, Color dark)
+{
+    DrawRectangleRec(rect, fill);
+    DrawRectangleLinesEx(rect, 2.0f, dark);
+    DrawLineEx((Vector2){rect.x, rect.y}, (Vector2){rect.x + rect.width, rect.y}, 2.0f, light);
+    DrawLineEx((Vector2){rect.x, rect.y}, (Vector2){rect.x, rect.y + rect.height}, 2.0f, light);
+    DrawLineEx((Vector2){rect.x + rect.width, rect.y}, (Vector2){rect.x + rect.width, rect.y + rect.height}, 2.0f, dark);
+    DrawLineEx((Vector2){rect.x, rect.y + rect.height}, (Vector2){rect.x + rect.width, rect.y + rect.height}, 2.0f, dark);
+}
+
+static void Render_DrawBevelButton(Rectangle rect, const char *label, bool active, bool disabled, bool hovered)
+{
+    Color fill = (Color){73, 58, 43, 248};
+    Color light = (Color){184, 154, 108, 255};
+    Color dark = (Color){31, 24, 16, 255};
+    Color text = (Color){242, 225, 186, 255};
+
+    if (active)
+    {
+        fill = (Color){111, 79, 42, 248};
+        light = (Color){218, 186, 125, 255};
+    }
+    if (hovered && !disabled)
+    {
+        fill.r += 16;
+        fill.g += 16;
+        fill.b += 16;
+    }
+    if (disabled)
+    {
+        fill = (Color){52, 47, 40, 230};
+        light = (Color){96, 88, 78, 230};
+        dark = (Color){30, 28, 24, 230};
+        text = (Color){144, 136, 122, 230};
+    }
+
+    Render_DrawBevelPanel(rect, fill, light, dark);
+
+    int font_size = 18;
+    int text_w = MeasureText(label, font_size);
+    int text_x = (int)(rect.x + (rect.width - text_w) * 0.5f);
+    int text_y = (int)(rect.y + (rect.height - font_size) * 0.5f);
+    DrawText(label, text_x, text_y, font_size, text);
 }
 
 static Color Render_ColorForResourceType(ResourceType type)

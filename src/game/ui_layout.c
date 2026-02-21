@@ -32,11 +32,15 @@ Rectangle UiLayout_GetMenuStartButton(void)
 
 Rectangle UiLayout_GetSceneSwitchButton(void)
 {
+    float w = 220.0f;
+    float h = 34.0f;
+    float x = (float)UiScale_GetVirtualWidth() * 0.5f - w * 0.5f;
+    float y = 10.0f;
     return (Rectangle){
-        (float)HUD_SCENE_BUTTON_X,
-        (float)HUD_SCENE_BUTTON_Y,
-        (float)HUD_SCENE_BUTTON_W,
-        (float)HUD_SCENE_BUTTON_H
+        x,
+        y,
+        w,
+        h
     };
 }
 
@@ -44,11 +48,38 @@ Rectangle UiLayout_GetMinimapRect(void)
 {
     int bottom_y = UiLayout_GetBottomPanelY();
     return (Rectangle){
-        12.0f,
-        (float)(bottom_y + 12),
-        260.0f,
-        (float)(HUD_BOTTOM_PANEL_HEIGHT - 24)
+        18.0f,
+        (float)(bottom_y + 20),
+        254.0f,
+        (float)(HUD_BOTTOM_PANEL_HEIGHT - 40)
     };
+}
+
+Rectangle UiLayout_GetCommandPanelRect(void)
+{
+    Rectangle minimap = UiLayout_GetMinimapRect();
+    int bottom_y = UiLayout_GetBottomPanelY();
+    float x = minimap.x + minimap.width + 18.0f;
+    float y = (float)bottom_y + 16.0f;
+    float w = (float)UiScale_GetVirtualWidth() - x - 18.0f;
+    float h = (float)HUD_BOTTOM_PANEL_HEIGHT - 32.0f;
+    return (Rectangle){x, y, w, h};
+}
+
+Rectangle UiLayout_GetCommandButtonRect(int index)
+{
+    Rectangle panel = UiLayout_GetCommandPanelRect();
+    if (index < 0) index = 0;
+    if (index > 8) index = 8;
+
+    int col = index % 3;
+    int row = index / 3;
+    float gap = 10.0f;
+    float button_w = (panel.width - gap * 4.0f) / 3.0f;
+    float button_h = (panel.height - gap * 4.0f) / 3.0f;
+    float x = panel.x + gap + col * (button_w + gap);
+    float y = panel.y + gap + row * (button_h + gap);
+    return (Rectangle){x, y, button_w, button_h};
 }
 
 int UiLayout_GetBottomPanelY(void)

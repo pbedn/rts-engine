@@ -11,6 +11,7 @@
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
+static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse);
 
 /*
     Input module interprets user intent.
@@ -99,6 +100,20 @@ void Input_Process(GameState *game)
     if (game->active_scene != SCENE_MATCH)
     {
         return;
+    }
+
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+    {
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
+        if (Input_HandleMatchHudButtons(game, mouse))
+        {
+            return;
+        }
     }
 
     Balance_ProcessDebugHotkeys(game);
@@ -304,4 +319,71 @@ static void Input_SetWindowSizeCentered(int width, int height)
 static Vector2 Input_GetVirtualMouse(void)
 {
     return UiScale_ScreenToVirtual(GetMousePosition());
+}
+
+static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse)
+{
+    if (!UiLayout_IsPointOverHud(mouse))
+    {
+        return false;
+    }
+
+    for (int i = 0; i < 6; ++i)
+    {
+        Rectangle button = UiLayout_GetCommandButtonRect(i);
+        if (!Input_PointInRect(mouse.x, mouse.y, button.x, button.y, button.width, button.height))
+        {
+            continue;
+        }
+
+        if (i == 0)
+        {
+            game->build_mode_enabled = !game->build_mode_enabled;
+            if (game->build_mode_enabled && game->selected_build_type != BUILDING_TYPE_HOUSE && game->selected_build_type != BUILDING_TYPE_STORAGE_PIT)
+            {
+                game->selected_build_type = BUILDING_TYPE_HOUSE;
+            }
+            return true;
+        }
+        if (i == 1)
+        {
+            if (!game->build_mode_enabled && game->selected_building_id >= 0)
+            {
+                game->input.has_train_request = true;
+                game->input.train_building_id = game->selected_building_id;
+            }
+            return true;
+        }
+        if (i == 2)
+        {
+            Game_ToggleScene(game);
+            return true;
+        }
+        if (i == 3)
+        {
+            if (game->build_mode_enabled)
+            {
+                game->selected_build_type = BUILDING_TYPE_HOUSE;
+            }
+            return true;
+        }
+        if (i == 4)
+        {
+            if (game->build_mode_enabled)
+            {
+                game->selected_build_type = BUILDING_TYPE_STORAGE_PIT;
+            }
+            return true;
+        }
+        if (i == 5)
+        {
+            if (game->build_mode_enabled)
+            {
+                game->build_mode_enabled = false;
+            }
+            return true;
+        }
+    }
+
+    return UiLayout_IsPointOverHud(mouse);
 }
