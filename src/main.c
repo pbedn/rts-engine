@@ -23,10 +23,9 @@ int main(void)
     const int screenWidth = SCREEN_WIDTH;
     const int screenHeight = SCREEN_HEIGHT;
 
-    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE);
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT);
 
     InitWindow(screenWidth, screenHeight, "RTS Project");
-    SetWindowMinSize(screenWidth, screenHeight);
     // printf("Window: %d x %d\n", GetScreenWidth(), GetScreenHeight());
     // printf("Render: %d x %d\n", GetRenderWidth(), GetRenderHeight());
     // printf("Monitor: %d x %d\n", GetMonitorWidth(0), GetMonitorHeight(0));
