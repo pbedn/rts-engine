@@ -3,11 +3,13 @@
 #include "../game/game.h"
 #include "../game/balance.h"
 #include "../game/constants.h"
+#include "../game/ui_scale.h"
 #include "../core/gamestate.h"
 #include "../core/coords.h"
 
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 static void Input_SetWindowSizeCentered(int width, int height);
+static Vector2 Input_GetVirtualMouse(void);
 
 /*
     Input module interprets user intent.
@@ -29,8 +31,8 @@ void Input_Process(GameState *game)
 
     if (game->active_scene == SCENE_MENU)
     {
-        int screen_w = GetScreenWidth();
-        int screen_h = GetScreenHeight();
+        int screen_w = UiScale_GetVirtualWidth();
+        int screen_h = UiScale_GetVirtualHeight();
         float panel_w = 760.0f;
         float panel_h = 360.0f;
         float panel_x = (screen_w - panel_w) * 0.5f;
@@ -42,7 +44,12 @@ void Input_Process(GameState *game)
 
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
         {
-            Vector2 mouse = GetMousePosition();
+            Vector2 raw_mouse = GetMousePosition();
+            if (!UiScale_IsInViewport(raw_mouse))
+            {
+                return;
+            }
+            Vector2 mouse = Input_GetVirtualMouse();
             if (Input_PointInRect(mouse.x, mouse.y, monitor_button.x, monitor_button.y, monitor_button.width, monitor_button.height))
             {
                 Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
@@ -77,7 +84,12 @@ void Input_Process(GameState *game)
 
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
         bool in_scene_button =
             mouse.x >= HUD_SCENE_BUTTON_X &&
             mouse.x <= HUD_SCENE_BUTTON_X + HUD_SCENE_BUTTON_W &&
@@ -119,9 +131,14 @@ void Input_Process(GameState *game)
 
     if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
         bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
         if (!mouse_over_hud)
         {
             Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
@@ -139,9 +156,14 @@ void Input_Process(GameState *game)
 
     if (game->build_mode_enabled && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
         bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
         if (!mouse_over_hud)
         {
             Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
@@ -155,9 +177,14 @@ void Input_Process(GameState *game)
 
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
         bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
         if (!mouse_over_hud)
         {
             game->selection_box.active = true;
@@ -170,14 +197,14 @@ void Input_Process(GameState *game)
 
     if (game->selection_box.active && IsMouseButtonDown(MOUSE_LEFT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 mouse = Input_GetVirtualMouse();
         game->selection_box.end_x = (int)mouse.x;
         game->selection_box.end_y = (int)mouse.y;
     }
 
     if (game->selection_box.active && IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 mouse = Input_GetVirtualMouse();
 
         game->selection_box.end_x = (int)mouse.x;
         game->selection_box.end_y = (int)mouse.y;
@@ -192,9 +219,14 @@ void Input_Process(GameState *game)
 
     if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON))
     {
-        Vector2 mouse = GetMousePosition();
+        Vector2 raw_mouse = GetMousePosition();
+        if (!UiScale_IsInViewport(raw_mouse))
+        {
+            return;
+        }
+        Vector2 mouse = Input_GetVirtualMouse();
         bool mouse_over_hud = mouse.y < HUD_TOP_PANEL_HEIGHT ||
-                              mouse.y >= (GetScreenHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+                              mouse.y >= (UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
         if (mouse_over_hud)
         {
             return;
@@ -277,4 +309,9 @@ static void Input_SetWindowSizeCentered(int width, int height)
     if (pos_x < 0) pos_x = 0;
     if (pos_y < 0) pos_y = 0;
     SetWindowPosition(pos_x, pos_y);
+}
+
+static Vector2 Input_GetVirtualMouse(void)
+{
+    return UiScale_ScreenToVirtual(GetMousePosition());
 }

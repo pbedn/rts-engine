@@ -19,7 +19,7 @@ This file defines default working rules for coding agents in this repository.
 - After completing requested work:
   - stage all related changes
   - create a commit
-- Prefer commit message as the stage/phase name (for example: `A4.3`, `A4.3.1`).
+- Prefer commit message as the stage/phase name plus ome description(for example: `A4.3 - combat engagement stabilization`).
 
 ## Test Organization Rules
 - Keep broad flow tests in integration-style files (for example `tests/test_game_integration.c`).

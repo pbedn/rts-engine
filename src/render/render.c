@@ -11,6 +11,7 @@
 #include "palette.h"
 #include "render.h"
 #include "../game/constants.h"
+#include "../game/ui_scale.h"
 #include "../core/coords.h"
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size);
@@ -45,8 +46,8 @@ void Render_Draw(GameState *game)
     bool render_debug_show_coordinates = false;
     int map_pixel_width = MAP_WIDTH * TILE_SIZE;
     int map_pixel_height = MAP_HEIGHT * TILE_SIZE;
-    int screen_width = GetScreenWidth();
-    int screen_height = GetScreenHeight();
+    int screen_width = UiScale_GetVirtualWidth();
+    int screen_height = UiScale_GetVirtualHeight();
 
     DrawRectangle(WORLD_ORIGIN_X, WORLD_ORIGIN_Y, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
     DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
@@ -355,8 +356,8 @@ static void Render_DrawBuildPreview(const GameState *game)
 
 static void Render_DrawHud(const GameState *game)
 {
-    const int screen_width = GetScreenWidth();
-    const int screen_height = GetScreenHeight();
+    const int screen_width = UiScale_GetVirtualWidth();
+    const int screen_height = UiScale_GetVirtualHeight();
     const int top_y = 10;
     const int bottom_y = screen_height - HUD_BOTTOM_PANEL_HEIGHT;
 
@@ -591,8 +592,8 @@ static void Render_DrawSceneSwitchButton(const GameState *game)
 
 static void Render_DrawTechScene(const GameState *game)
 {
-    const int screen_width = GetScreenWidth();
-    const int screen_height = GetScreenHeight();
+    const int screen_width = UiScale_GetVirtualWidth();
+    const int screen_height = UiScale_GetVirtualHeight();
     DrawRectangle(0, 0, screen_width, screen_height, (Color){21, 20, 27, 255});
     DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
     DrawRectangle(
@@ -632,8 +633,8 @@ static void Render_DrawTechScene(const GameState *game)
 
 static void Render_DrawMenuScene(const GameState *game)
 {
-    int screen_w = GetScreenWidth();
-    int screen_h = GetScreenHeight();
+    int screen_w = UiScale_GetVirtualWidth();
+    int screen_h = UiScale_GetVirtualHeight();
 
     DrawRectangleGradientV(0, 0, screen_w, screen_h, (Color){23, 27, 36, 255}, (Color){16, 20, 28, 255});
     DrawText("RTS Prototype", 28, 24, 46, (Color){228, 234, 244, 255});
@@ -749,7 +750,7 @@ static void Render_DrawCommandFeedback(const GameState *game)
 
 static void Render_DrawMinimap(const GameState *game)
 {
-    const int screen_height = GetScreenHeight();
+    const int screen_height = UiScale_GetVirtualHeight();
     const int bottom_y = screen_height - HUD_BOTTOM_PANEL_HEIGHT;
     const int mini_w = 260;
     const int mini_h = HUD_BOTTOM_PANEL_HEIGHT - 24;

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "game/game.h"
+#include "game/ui_scale.h"
 #include "raylib.h"
 #include "palette.h"
 
@@ -29,6 +30,7 @@ int main(void)
 
     InitWindow(screenWidth, screenHeight, "RTS Project");
     CenterWindowOnCurrentMonitor();
+    UiScale_Update();
     // printf("Window: %d x %d\n", GetScreenWidth(), GetScreenHeight());
     // printf("Render: %d x %d\n", GetRenderWidth(), GetRenderHeight());
     // printf("Monitor: %d x %d\n", GetMonitorWidth(0), GetMonitorHeight(0));
@@ -41,16 +43,20 @@ int main(void)
 
     while (!WindowShouldClose())
     {
+        UiScale_Update();
         float dt = GetFrameTime();  // Time since last frame (seconds)
 
         Game_ProcessInput(&game);
         Game_Update(&game, dt);
 
         BeginDrawing();
+        ClearBackground(BLACK);
+
+        BeginMode2D(UiScale_GetCamera());
         ClearBackground(PALETTE_BACKGROUND);
-        
         Game_Render(&game);
-        
+        EndMode2D();
+
         EndDrawing();
     }
 
