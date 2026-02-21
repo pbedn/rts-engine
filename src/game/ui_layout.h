@@ -3,6 +3,7 @@
 
 #include "raylib.h"
 
+// Pure layout helpers that compute UI rectangles for current virtual screen size.
 typedef struct
 {
     Rectangle top_bar;

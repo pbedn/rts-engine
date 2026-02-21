@@ -3,6 +3,7 @@
 
 #include "../core/gamestate.h"
 
+// Scene transitions and per-scene input clearing rules.
 void SceneManager_Init(GameState *game);
 bool SceneManager_BeginFrame(GameState *game);
 void SceneManager_Toggle(GameState *game);

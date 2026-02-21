@@ -3,6 +3,16 @@
 #include "../core/building.h"
 #include "../core/command.h"
 
+/*
+    Build system handles:
+    - construction placement/cancel/assist
+    - builder assignment and queue chaining
+    - building completion
+    - training queues and spawn
+
+    Builder movement to construction uses crowd-aware adjacent slot scoring.
+*/
+
 static int Build_FindBuilderForBuildRequest(const GameState *game, int owner_id);
 static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_id, int building_id, bool queue_if_busy);
 static void Build_AssignNextQueuedConstruction(GameState *game, Unit *builder);
@@ -678,7 +688,7 @@ static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
             int claims = Build_CountDynamicTileClaims(game, unit, x, y);
-            int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
+            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
             int score = dist * 2048 + claims * 4096 + (tie % 256);
             if (score < best_score)
             {

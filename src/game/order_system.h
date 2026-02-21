@@ -3,6 +3,7 @@
 
 #include "../core/gamestate.h"
 
+// Player order translation layer for unit selection, move, gather and attack.
 void OrderSystem_ApplySelection(GameState *game);
 void OrderSystem_HandleMoveOrder(GameState *game);
 void OrderSystem_HandleGatherOrder(GameState *game);

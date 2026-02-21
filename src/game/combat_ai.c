@@ -4,6 +4,14 @@
 #include "../core/command.h"
 #include "constants.h"
 
+/*
+    Combat AI has two passes:
+    - UpdateAI: pick/refresh targets and chase intent
+    - UpdateCombat: apply attacks, cooldowns, and deaths
+
+    Movement to targets uses crowd-aware adjacent slot scoring.
+*/
+
 static bool Combat_IsUnitIdleForOrder(const Unit *unit);
 static bool Combat_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Combat_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
@@ -221,7 +229,7 @@ static bool Combat_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, 
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
             int claims = Combat_CountDynamicTileClaims(game, unit, x, y);
-            int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
+            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
             int score = dist * 2048 + claims * 4096 + (tie % 256);
             if (score < best_score)
             {

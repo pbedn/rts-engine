@@ -3,6 +3,7 @@
 
 #include "raylib.h"
 
+// Virtual-screen scaling and screen<->virtual coordinate transforms.
 void UiScale_Update(void);
 Camera2D UiScale_GetCamera(void);
 Vector2 UiScale_ScreenToVirtual(Vector2 screen_point);

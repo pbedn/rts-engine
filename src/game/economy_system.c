@@ -2,6 +2,14 @@
 #include "economy_system.h"
 #include "../core/command.h"
 
+/*
+    Economy system drives worker loops:
+    TO_RESOURCE -> GATHERING -> TO_DROPOFF -> repeat.
+
+    It does not create commands directly from input; it only advances
+    already-assigned worker jobs and repaths when needed.
+*/
+
 static int Economy_GatherAmountForType(const GameState *game, ResourceType type);
 static void Economy_DepositCarry(GameState *game, Unit *unit);
 static bool Economy_IsUnitIdleForOrder(const Unit *unit);
@@ -319,7 +327,7 @@ static bool Economy_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx,
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
             int claims = Economy_CountDynamicTileClaims(game, unit, x, y);
-            int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
+            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
             int score = dist * 2048 + claims * 4096 + (tie % 256);
             if (score < best_score)
             {

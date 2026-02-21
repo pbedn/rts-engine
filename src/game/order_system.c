@@ -4,6 +4,15 @@
 #include "../core/command.h"
 #include "constants.h"
 
+/*
+    Order system translates high-level player intents into unit tasks.
+
+    How it works:
+    - selection writes `unit.selected`
+    - move/gather/attack assign task + path destination
+    - adjacent-target movement picks nearby slots with crowd-aware scoring
+*/
+
 static bool Order_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static bool Order_IsUnitIdleForOrder(const Unit *unit);
 static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
@@ -257,7 +266,7 @@ static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
             int claims = Order_CountDynamicTileClaims(game, unit, x, y);
-            int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
+            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
             int score = dist * 2048 + claims * 4096 + (tie % 256);
             if (score < best_score)
             {

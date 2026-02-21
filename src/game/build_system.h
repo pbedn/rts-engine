@@ -3,6 +3,7 @@
 
 #include "../core/gamestate.h"
 
+// Building placement, construction, assist/cancel and training queue orchestration.
 void BuildSystem_HandleBuildRequest(GameState *game);
 void BuildSystem_HandleCancelBuildRequest(GameState *game);
 void BuildSystem_HandleBuildAssistRequest(GameState *game);
