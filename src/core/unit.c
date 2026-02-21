@@ -109,6 +109,8 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->last_progress_tx = tx;
     unit->last_progress_ty = ty;
     unit->stuck_seconds = 0.0f;
+    unit->stuck_repath_attempts = 0;
+    unit->stuck_repath_cooldown_seconds = 0.0f;
 }
 
 void Unit_Update(Unit *unit, Map *map, float dt)

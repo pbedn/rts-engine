@@ -2,6 +2,7 @@
 #include "build_system.h"
 #include "../core/building.h"
 #include "../core/command.h"
+#include "interaction_slots.h"
 
 /*
     Build system handles:
@@ -21,11 +22,7 @@ static bool Build_FindSpawnTileForBuilding(const GameState *game, const Building
 static bool Build_BuildingCanTrainType(const Building *building, UnitType type);
 static bool Build_BuildingEnqueueTraining(Building *building, UnitType type);
 static bool Build_BuildingDequeueTraining(Building *building, UnitType *out_type);
-static bool Build_IsUnitIdleForOrder(const Unit *unit);
-static bool Build_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int width, int height);
-static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
 static void Build_ApplyOwnerCombatTuning(Unit *unit);
-static int Build_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty);
 
 void BuildSystem_HandleBuildRequest(GameState *game)
 {
@@ -290,11 +287,11 @@ void BuildSystem_UpdateConstruction(GameState *game, float dt)
                 continue;
             }
 
-            if (!Build_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
+            if (!InteractionSlots_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
             {
-                if (Build_IsUnitIdleForOrder(builder))
+                if (InteractionSlots_IsUnitIdleForOrder(builder))
                 {
-                    Build_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+                    InteractionSlots_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
                 }
                 builder->task = UNIT_TASK_TO_BUILD;
                 continue;
@@ -418,9 +415,9 @@ void BuildSystem_UpdateTrainingQueues(GameState *game, float dt)
                     unit->gather_timer = 0.0f;
                     unit->target_unit_id = -1;
                     unit->target_building_id = -1;
-                    if (Build_IsUnitIdleForOrder(unit))
+                    if (InteractionSlots_IsUnitIdleForOrder(unit))
                     {
-                        Build_IssueMoveAdjacentToRect(
+                        InteractionSlots_IssueMoveAdjacentToRect(
                             game,
                             unit,
                             game->resources[rally_resource_id].tx,
@@ -520,9 +517,9 @@ static void Build_AssignBuilderToConstructionSite(GameState *game, int builder_i
     builder->target_unit_id = -1;
     builder->gather_timer = 0.0f;
 
-    if (!Build_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
+    if (!InteractionSlots_IsUnitAdjacentToRect(builder, building->tx, building->ty, building->width, building->height))
     {
-        Build_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
+        InteractionSlots_IssueMoveAdjacentToRect(game, builder, building->tx, building->ty, building->width, building->height);
     }
     else if (reassigned_to_different_site)
     {
@@ -661,113 +658,6 @@ static bool Build_BuildingDequeueTraining(Building *building, UnitType *out_type
     }
 
     return true;
-}
-
-static bool Build_IsUnitIdleForOrder(const Unit *unit)
-{
-    return !unit->moving &&
-           (unit->movement.current_index >= unit->movement.count);
-}
-
-static bool Build_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int width, int height)
-{
-    if (unit->tx >= tx && unit->tx < tx + width &&
-        unit->ty >= ty && unit->ty < ty + height)
-    {
-        return false;
-    }
-
-    return unit->tx >= tx - 1 && unit->tx <= tx + width &&
-           unit->ty >= ty - 1 && unit->ty <= ty + height;
-}
-
-static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height)
-{
-    int best_tx = -1;
-    int best_ty = -1;
-    int best_score = 1000000000;
-
-    for (int y = ty - 1; y <= ty + height; ++y)
-    {
-        for (int x = tx - 1; x <= tx + width; ++x)
-        {
-            bool border = (x == tx - 1) || (x == tx + width) ||
-                          (y == ty - 1) || (y == ty + height);
-            if (!border)
-            {
-                continue;
-            }
-
-            if (!Map_IsInside(&game->map, x, y))
-            {
-                continue;
-            }
-
-            if (!Map_IsWalkable(&game->map, x, y))
-            {
-                continue;
-            }
-
-            if (x == unit->tx && y == unit->ty)
-            {
-                continue;
-            }
-
-            if (Map_IsOccupied(&game->map, x, y) && !(x == unit->tx && y == unit->ty))
-            {
-                continue;
-            }
-
-            int dist = abs(unit->tx - x) + abs(unit->ty - y);
-            int claims = Build_CountDynamicTileClaims(game, unit, x, y);
-            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
-            int score = dist * 2048 + claims * 4096 + (tie % 256);
-            if (score < best_score)
-            {
-                best_score = score;
-                best_tx = x;
-                best_ty = y;
-            }
-        }
-    }
-
-    if (best_tx < 0 || best_ty < 0)
-    {
-        return false;
-    }
-
-    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path, game->debug_draw_pathfinding);
-    return true;
-}
-
-static int Build_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty)
-{
-    int claims = 0;
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        const Unit *other = &game->units[i];
-        if (!other->active || other == self)
-        {
-            continue;
-        }
-        if (other->tx == tx && other->ty == ty)
-        {
-            claims += 2;
-        }
-        if (other->target_tx == tx && other->target_ty == ty)
-        {
-            claims += 1;
-        }
-        if (other->movement.count > 0)
-        {
-            int dst = other->movement.count - 1;
-            if (other->movement.tiles[dst][0] == tx && other->movement.tiles[dst][1] == ty)
-            {
-                claims += 2;
-            }
-        }
-    }
-    return claims;
 }
 
 static void Build_ApplyOwnerCombatTuning(Unit *unit)

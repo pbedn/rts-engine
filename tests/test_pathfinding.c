@@ -57,8 +57,34 @@ static void test_pathfinding_occupied_goal_is_rejected(void)
     Path path = (Path){0};
     make_empty_map(&map);
 
-    map.tiles[2][2].occupied = 1;
+    Map_SetOccupied(&map, 2, 2, true);
     assert(!Pathfinding_FindPath(&map, 0, 0, 2, 2, &path));
+}
+
+static void test_pathfinding_prefers_lower_move_cost_route(void)
+{
+    Map map;
+    Path path = (Path){0};
+    make_empty_map(&map);
+
+    // Direct center corridor is short but expensive.
+    for (int x = 1; x <= 3; ++x)
+    {
+        Map_SetMoveCost(&map, x, 1, 20);
+    }
+
+    bool found = Pathfinding_FindPath(&map, 0, 1, 4, 1, &path);
+    assert(found);
+    assert(path.length > 0);
+
+    // Weighted A* should avoid the high-cost center line.
+    for (int i = 0; i < path.length; ++i)
+    {
+        int tx = path.tiles[i][0];
+        int ty = path.tiles[i][1];
+        bool expensive_center = (ty == 1 && tx >= 1 && tx <= 3);
+        assert(!expensive_center);
+    }
 }
 
 void Test_Pathfinding_Run(void)
@@ -68,4 +94,5 @@ void Test_Pathfinding_Run(void)
     test_pathfinding_same_tile();
     test_pathfinding_out_of_bounds_inputs();
     test_pathfinding_occupied_goal_is_rejected();
+    test_pathfinding_prefers_lower_move_cost_route();
 }

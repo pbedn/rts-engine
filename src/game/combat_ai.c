@@ -3,6 +3,7 @@
 #include "combat_ai.h"
 #include "../core/command.h"
 #include "constants.h"
+#include "interaction_slots.h"
 
 /*
     Combat AI has two passes:
@@ -12,12 +13,9 @@
     Movement to targets uses crowd-aware adjacent slot scoring.
 */
 
-static bool Combat_IsUnitIdleForOrder(const Unit *unit);
 static bool Combat_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Combat_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
-static bool Combat_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
 static void Combat_HandleUnitDeath(Unit *unit);
-static int Combat_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty);
 
 void CombatAI_UpdateAI(GameState *game)
 {
@@ -67,9 +65,9 @@ void CombatAI_UpdateAI(GameState *game)
 
         unit->ai_state = UNIT_AI_CHASE;
         unit->task = UNIT_TASK_TO_ATTACK;
-        if (Combat_IsUnitIdleForOrder(unit))
+        if (InteractionSlots_IsUnitIdleForOrder(unit))
         {
-            Combat_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
+            InteractionSlots_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
         }
     }
 }
@@ -102,9 +100,9 @@ void CombatAI_UpdateCombat(GameState *game)
 
         if (!Combat_IsUnitInAttackRange(attacker, target))
         {
-            if (Combat_IsUnitIdleForOrder(attacker))
+            if (InteractionSlots_IsUnitIdleForOrder(attacker))
             {
-                Combat_IssueMoveAdjacentToRect(game, attacker, target->tx, target->ty, 1, 1);
+                InteractionSlots_IssueMoveAdjacentToRect(game, attacker, target->tx, target->ty, 1, 1);
             }
             continue;
         }
@@ -133,12 +131,6 @@ void CombatAI_UpdateCombat(GameState *game)
             }
         }
     }
-}
-
-static bool Combat_IsUnitIdleForOrder(const Unit *unit)
-{
-    return !unit->moving &&
-           (unit->movement.current_index >= unit->movement.count);
 }
 
 static bool Combat_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
@@ -188,67 +180,6 @@ static int Combat_FindClosestEnemyInRange(const GameState *game, const Unit *see
     return best_index;
 }
 
-static bool Combat_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height)
-{
-    int best_tx = -1;
-    int best_ty = -1;
-    int best_score = 1000000000;
-
-    for (int y = ty - 1; y <= ty + height; ++y)
-    {
-        for (int x = tx - 1; x <= tx + width; ++x)
-        {
-            bool border = (x == tx - 1) || (x == tx + width) ||
-                          (y == ty - 1) || (y == ty + height);
-            if (!border)
-            {
-                continue;
-            }
-
-            if (!Map_IsInside(&game->map, x, y))
-            {
-                continue;
-            }
-
-            if (!Map_IsWalkable(&game->map, x, y))
-            {
-                continue;
-            }
-
-            // Never request a path to the unit's current tile; that can cause
-            // repeated no-op path queries when chasing diagonally.
-            if (x == unit->tx && y == unit->ty)
-            {
-                continue;
-            }
-
-            if (Map_IsOccupied(&game->map, x, y) && !(x == unit->tx && y == unit->ty))
-            {
-                continue;
-            }
-
-            int dist = abs(unit->tx - x) + abs(unit->ty - y);
-            int claims = Combat_CountDynamicTileClaims(game, unit, x, y);
-            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
-            int score = dist * 2048 + claims * 4096 + (tie % 256);
-            if (score < best_score)
-            {
-                best_score = score;
-                best_tx = x;
-                best_ty = y;
-            }
-        }
-    }
-
-    if (best_tx < 0 || best_ty < 0)
-    {
-        return false;
-    }
-
-    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path, game->debug_draw_pathfinding);
-    return true;
-}
-
 static void Combat_HandleUnitDeath(Unit *unit)
 {
     if (!unit->active)
@@ -268,34 +199,4 @@ static void Combat_HandleUnitDeath(Unit *unit)
     unit->carry_amount = 0;
     unit->movement.count = 0;
     unit->movement.current_index = 0;
-}
-
-static int Combat_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty)
-{
-    int claims = 0;
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        const Unit *other = &game->units[i];
-        if (!other->active || other == self)
-        {
-            continue;
-        }
-        if (other->tx == tx && other->ty == ty)
-        {
-            claims += 2;
-        }
-        if (other->target_tx == tx && other->target_ty == ty)
-        {
-            claims += 1;
-        }
-        if (other->movement.count > 0)
-        {
-            int dst = other->movement.count - 1;
-            if (other->movement.tiles[dst][0] == tx && other->movement.tiles[dst][1] == ty)
-            {
-                claims += 2;
-            }
-        }
-    }
-    return claims;
 }

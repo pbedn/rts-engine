@@ -101,7 +101,9 @@ bool Pathfinding_FindPath(
     {
         return false;
     }
-    if (!Map_IsWalkable(map, goal_tx, goal_ty))
+    // Hard blockers are terrain/buildings/resources. Units are handled as soft blockers
+    // by slot scoring and repath logic in higher-level systems.
+    if (!Map_IsWalkableNow(map, goal_tx, goal_ty))
     {
         return false;
     }
@@ -157,13 +159,7 @@ bool Pathfinding_FindPath(
             {
                 continue;
             }
-            if (!Map_IsWalkable(map, nx, ny))
-            {
-                continue;
-            }
-            // Unit-body occupancy is handled at command layer. For path search,
-            // occupied tiles are non-traversable.
-            if (Map_IsOccupied(map, nx, ny))
+            if (!Map_IsWalkableNow(map, nx, ny))
             {
                 continue;
             }
@@ -175,7 +171,8 @@ bool Pathfinding_FindPath(
                 continue;
             }
 
-            int tentative_g = current->g_cost + 1;
+            int step_cost = Map_GetMoveCostStatic(map, nx, ny);
+            int tentative_g = current->g_cost + step_cost;
             if (!neighbor->opened || tentative_g < neighbor->g_cost)
             {
                 neighbor->g_cost = tentative_g;

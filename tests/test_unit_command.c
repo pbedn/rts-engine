@@ -26,6 +26,8 @@ static void test_unit_init_defaults(void)
     assert(unit.build_queue_count == 0);
     assert(unit.last_progress_tx == 2 && unit.last_progress_ty == 3);
     assert(unit.stuck_seconds == 0.0f);
+    assert(unit.stuck_repath_attempts == 0);
+    assert(unit.stuck_repath_cooldown_seconds == 0.0f);
     assert(!Map_IsOccupied(&map, 2, 3));
 }
 

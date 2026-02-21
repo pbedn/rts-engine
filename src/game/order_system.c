@@ -3,6 +3,7 @@
 #include "order_system.h"
 #include "../core/command.h"
 #include "constants.h"
+#include "interaction_slots.h"
 
 /*
     Order system translates high-level player intents into unit tasks.
@@ -14,11 +15,8 @@
 */
 
 static bool Order_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
-static bool Order_IsUnitIdleForOrder(const Unit *unit);
-static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
 static void Order_CancelUnitResourceJob(Unit *unit);
 static bool Order_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
-static int Order_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty);
 
 void OrderSystem_ApplySelection(GameState *game)
 {
@@ -150,9 +148,9 @@ void OrderSystem_HandleGatherOrder(GameState *game)
         unit->target_unit_id = -1;
         unit->target_building_id = -1;
 
-        if (Order_IsUnitIdleForOrder(unit))
+        if (InteractionSlots_IsUnitIdleForOrder(unit))
         {
-            Order_IssueMoveAdjacentToRect(
+            InteractionSlots_IssueMoveAdjacentToRect(
                 game,
                 unit,
                 game->resources[resource_id].tx,
@@ -200,9 +198,9 @@ void OrderSystem_HandleAttackOrder(GameState *game)
         unit->target_unit_id = target_id;
         unit->target_building_id = -1;
 
-        if (Order_IsUnitIdleForOrder(unit) && !Order_IsUnitInAttackRange(unit, target))
+        if (InteractionSlots_IsUnitIdleForOrder(unit) && !Order_IsUnitInAttackRange(unit, target))
         {
-            Order_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
+            InteractionSlots_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
         }
     }
 
@@ -220,71 +218,6 @@ static bool Order_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh)
 {
     return x >= rx && x <= (rx + rw) &&
            y >= ry && y <= (ry + rh);
-}
-
-static bool Order_IsUnitIdleForOrder(const Unit *unit)
-{
-    return !unit->moving &&
-           (unit->movement.current_index >= unit->movement.count);
-}
-
-static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height)
-{
-    int best_tx = -1;
-    int best_ty = -1;
-    int best_score = 1000000000;
-
-    for (int y = ty - 1; y <= ty + height; ++y)
-    {
-        for (int x = tx - 1; x <= tx + width; ++x)
-        {
-            bool border = (x == tx - 1) || (x == tx + width) ||
-                          (y == ty - 1) || (y == ty + height);
-            if (!border)
-            {
-                continue;
-            }
-
-            if (!Map_IsInside(&game->map, x, y))
-            {
-                continue;
-            }
-
-            if (!Map_IsWalkable(&game->map, x, y))
-            {
-                continue;
-            }
-
-            if (x == unit->tx && y == unit->ty)
-            {
-                continue;
-            }
-
-            if (Map_IsOccupied(&game->map, x, y) && !(x == unit->tx && y == unit->ty))
-            {
-                continue;
-            }
-
-            int dist = abs(unit->tx - x) + abs(unit->ty - y);
-            int claims = Order_CountDynamicTileClaims(game, unit, x, y);
-            int tie = abs(unit->id - x) + abs((unit->id % MAP_HEIGHT) - y);
-            int score = dist * 2048 + claims * 4096 + (tie % 256);
-            if (score < best_score)
-            {
-                best_score = score;
-                best_tx = x;
-                best_ty = y;
-            }
-        }
-    }
-
-    if (best_tx < 0 || best_ty < 0)
-    {
-        return false;
-    }
-
-    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path, game->debug_draw_pathfinding);
-    return true;
 }
 
 static void Order_CancelUnitResourceJob(Unit *unit)
@@ -313,34 +246,4 @@ static bool Order_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
     }
 
     return dist_sq <= (range_pixels * range_pixels);
-}
-
-static int Order_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty)
-{
-    int claims = 0;
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        const Unit *other = &game->units[i];
-        if (!other->active || other == self)
-        {
-            continue;
-        }
-        if (other->tx == tx && other->ty == ty)
-        {
-            claims += 2;
-        }
-        if (other->target_tx == tx && other->target_ty == ty)
-        {
-            claims += 1;
-        }
-        if (other->movement.count > 0)
-        {
-            int dst = other->movement.count - 1;
-            if (other->movement.tiles[dst][0] == tx && other->movement.tiles[dst][1] == ty)
-            {
-                claims += 2;
-            }
-        }
-    }
-    return claims;
 }

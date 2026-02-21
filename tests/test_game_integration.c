@@ -459,6 +459,88 @@ static void test_two_builders_joint_construction_completes_faster(void)
     assert(finished_early);
 }
 
+static void test_two_attackers_do_not_deadlock_behind_each_other(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    int attacker_ids[2] = {-1, -1};
+    int enemy_id = -1;
+    for (int i = 0, a = 0; i < game.unit_count; ++i)
+    {
+        if (!game.units[i].active)
+        {
+            continue;
+        }
+        if (game.units[i].owner_id == 0 && a < 2)
+        {
+            attacker_ids[a++] = i;
+        }
+        if (game.units[i].owner_id == 1 && enemy_id < 0)
+        {
+            enemy_id = i;
+        }
+    }
+    assert(attacker_ids[0] >= 0 && attacker_ids[1] >= 0);
+    assert(enemy_id >= 0);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        game.units[i].selected = false;
+        if (i != attacker_ids[0] && i != attacker_ids[1] && i != enemy_id)
+        {
+            game.units[i].active = false;
+        }
+    }
+
+    Unit *a0 = &game.units[attacker_ids[0]];
+    Unit *a1 = &game.units[attacker_ids[1]];
+    Unit *enemy = &game.units[enemy_id];
+
+    a0->tx = 10; a0->ty = 10; a0->wx = 10 * TILE_SIZE; a0->wy = 10 * TILE_SIZE;
+    a1->tx = 9;  a1->ty = 10; a1->wx = 9 * TILE_SIZE;  a1->wy = 10 * TILE_SIZE;
+    enemy->tx = 13; enemy->ty = 10; enemy->wx = 13 * TILE_SIZE; enemy->wy = 10 * TILE_SIZE;
+
+    a0->selected = true;
+    a1->selected = true;
+    int start_a0_tx = a0->tx;
+    int start_a1_tx = a1->tx;
+    int start_enemy_hp = enemy->health;
+
+    game.input.has_attack_order = true;
+    game.input.attack_target_unit_id = enemy_id;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    bool a0_progressed = false;
+    bool a1_progressed = false;
+    bool enemy_took_damage = false;
+    for (int step = 0; step < 1200; ++step)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+        if (enemy->health < start_enemy_hp)
+        {
+            enemy_took_damage = true;
+        }
+        if (a0->tx != start_a0_tx || a0->attack_cooldown_remaining > 0.0f)
+        {
+            a0_progressed = true;
+        }
+        if (a1->tx != start_a1_tx || a1->attack_cooldown_remaining > 0.0f)
+        {
+            a1_progressed = true;
+        }
+        if (enemy_took_damage && a0_progressed && a1_progressed)
+        {
+            break;
+        }
+    }
+
+    assert(enemy_took_damage);
+    assert(a0_progressed);
+    assert(a1_progressed);
+}
+
 void Test_GameIntegration_Run(void)
 {
     test_build_assist_reassigns_builder_immediately();
@@ -474,4 +556,5 @@ void Test_GameIntegration_Run(void)
     test_multi_builder_prefers_distinct_approach_tiles();
     test_two_gatherers_both_complete_dropoff_cycles();
     test_two_builders_joint_construction_completes_faster();
+    test_two_attackers_do_not_deadlock_behind_each_other();
 }

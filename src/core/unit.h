@@ -107,6 +107,8 @@ typedef struct {
 	int last_progress_tx;
 	int last_progress_ty;
 	float stuck_seconds;
+	int stuck_repath_attempts;
+	float stuck_repath_cooldown_seconds;
 
 } Unit;
 

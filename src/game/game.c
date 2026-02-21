@@ -519,12 +519,28 @@ static void Game_ApplyUnitSeparation(GameState *game)
 
 static void Game_RepathStuckUnits(GameState *game, float dt)
 {
+    static const int fallback_offsets[4][2] = {
+        {1, 0},
+        {0, 1},
+        {-1, 0},
+        {0, -1}
+    };
+
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *unit = &game->units[i];
         if (!unit->active)
         {
             continue;
+        }
+
+        if (unit->stuck_repath_cooldown_seconds > 0.0f)
+        {
+            unit->stuck_repath_cooldown_seconds -= dt;
+            if (unit->stuck_repath_cooldown_seconds < 0.0f)
+            {
+                unit->stuck_repath_cooldown_seconds = 0.0f;
+            }
         }
 
         bool repathable_task = unit->task == UNIT_TASK_TO_RESOURCE ||
@@ -537,6 +553,7 @@ static void Game_RepathStuckUnits(GameState *game, float dt)
             unit->last_progress_tx = unit->tx;
             unit->last_progress_ty = unit->ty;
             unit->stuck_seconds = 0.0f;
+            unit->stuck_repath_attempts = 0;
             continue;
         }
 
@@ -549,19 +566,52 @@ static void Game_RepathStuckUnits(GameState *game, float dt)
             unit->last_progress_tx = unit->tx;
             unit->last_progress_ty = unit->ty;
             unit->stuck_seconds = 0.0f;
+            if (unit->stuck_repath_attempts > 0)
+            {
+                unit->stuck_repath_attempts--;
+            }
             continue;
         }
 
-        // Dynamic crowding can deadlock units around narrow adjacency rings.
-        // Drop stale path so the relevant subsystem can re-issue a fresh one.
-        if (unit->stuck_seconds >= 0.55f)
+        // Phase 4.8 anti-deadlock flow:
+        // 1) if possible, skip only one stale waypoint (incremental repath)
+        // 2) clear route only as fallback
+        // 3) apply deterministic symmetry-break step to reduce repeated collisions
+        if (unit->stuck_seconds >= 0.55f && unit->stuck_repath_cooldown_seconds <= 0.0f)
         {
             unit->moving = false;
-            unit->movement.count = 0;
-            unit->movement.current_index = 0;
-            unit->target_tx = unit->tx;
-            unit->target_ty = unit->ty;
+            if (unit->movement.current_index + 1 < unit->movement.count)
+            {
+                unit->movement.current_index++;
+            }
+            else
+            {
+                unit->movement.count = 0;
+                unit->movement.current_index = 0;
+            }
+
+            int offset_index = (unit->id + unit->stuck_repath_attempts) % 4;
+            int nx = unit->tx + fallback_offsets[offset_index][0];
+            int ny = unit->ty + fallback_offsets[offset_index][1];
+            if (Map_IsInside(&game->map, nx, ny) && Map_IsWalkableNow(&game->map, nx, ny))
+            {
+                unit->target_tx = nx;
+                unit->target_ty = ny;
+                unit->moving = true;
+            }
+            else
+            {
+                unit->target_tx = unit->tx;
+                unit->target_ty = unit->ty;
+            }
+
             unit->stuck_seconds = 0.0f;
+            unit->stuck_repath_attempts++;
+            if (unit->stuck_repath_attempts > 6)
+            {
+                unit->stuck_repath_attempts = 6;
+            }
+            unit->stuck_repath_cooldown_seconds = 0.16f + 0.04f * unit->stuck_repath_attempts;
         }
     }
 }
