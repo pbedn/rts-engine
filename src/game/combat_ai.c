@@ -9,6 +9,7 @@ static bool Combat_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
 static int Combat_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
 static bool Combat_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
 static void Combat_HandleUnitDeath(Unit *unit);
+static int Combat_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty);
 
 void CombatAI_UpdateAI(GameState *game)
 {
@@ -219,8 +220,9 @@ static bool Combat_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, 
             }
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
+            int claims = Combat_CountDynamicTileClaims(game, unit, x, y);
             int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
-            int score = dist * 1024 + (tie % 1024);
+            int score = dist * 2048 + claims * 4096 + (tie % 256);
             if (score < best_score)
             {
                 best_score = score;
@@ -258,4 +260,34 @@ static void Combat_HandleUnitDeath(Unit *unit)
     unit->carry_amount = 0;
     unit->movement.count = 0;
     unit->movement.current_index = 0;
+}
+
+static int Combat_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty)
+{
+    int claims = 0;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *other = &game->units[i];
+        if (!other->active || other == self)
+        {
+            continue;
+        }
+        if (other->tx == tx && other->ty == ty)
+        {
+            claims += 2;
+        }
+        if (other->target_tx == tx && other->target_ty == ty)
+        {
+            claims += 1;
+        }
+        if (other->movement.count > 0)
+        {
+            int dst = other->movement.count - 1;
+            if (other->movement.tiles[dst][0] == tx && other->movement.tiles[dst][1] == ty)
+            {
+                claims += 2;
+            }
+        }
+    }
+    return claims;
 }

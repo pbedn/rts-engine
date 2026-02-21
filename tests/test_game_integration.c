@@ -189,6 +189,45 @@ static void test_tech_scene_blocks_world_orders(void)
     assert(game.units[0].tx == 5 && game.units[0].ty == 5);
 }
 
+static void test_multi_builder_prefers_distinct_approach_tiles(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        game.units[i].selected = false;
+    }
+
+    // Force both builders into the same origin tile to stress adjacent-target allocation.
+    game.units[0].tx = 5; game.units[0].ty = 5;
+    game.units[0].wx = 5 * TILE_SIZE; game.units[0].wy = 5 * TILE_SIZE;
+    game.units[1].tx = 5; game.units[1].ty = 5;
+    game.units[1].wx = 5 * TILE_SIZE; game.units[1].wy = 5 * TILE_SIZE;
+    game.units[0].selected = true;
+    game.units[1].selected = true;
+
+    game.input.has_build_request = true;
+    game.input.build_tx = 8;
+    game.input.build_ty = 5;
+    game.input.build_type = BUILDING_TYPE_HOUSE;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.building_count == 2);
+    assert(game.units[0].target_building_id == 1);
+    assert(game.units[1].target_building_id == 1);
+    assert(game.units[0].movement.count > 0);
+    assert(game.units[1].movement.count > 0);
+
+    int u0_last_tx = -1, u0_last_ty = -1;
+    int u1_last_tx = -1, u1_last_ty = -1;
+    get_movement_last_tile(&game.units[0], &u0_last_tx, &u0_last_ty);
+    get_movement_last_tile(&game.units[1], &u1_last_tx, &u1_last_ty);
+
+    assert(u0_last_tx != u1_last_tx || u0_last_ty != u1_last_ty);
+}
+
 void Test_GameIntegration_Run(void)
 {
     test_build_assist_reassigns_builder_immediately();
@@ -196,4 +235,5 @@ void Test_GameIntegration_Run(void)
     test_training_queue_deterministic_multi_spawn();
     test_scene_toggle_roundtrip();
     test_tech_scene_blocks_world_orders();
+    test_multi_builder_prefers_distinct_approach_tiles();
 }

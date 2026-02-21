@@ -15,6 +15,7 @@ static bool Build_IsUnitIdleForOrder(const Unit *unit);
 static bool Build_IsUnitAdjacentToRect(const Unit *unit, int tx, int ty, int width, int height);
 static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, int ty, int width, int height);
 static void Build_ApplyOwnerCombatTuning(Unit *unit);
+static int Build_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty);
 
 void BuildSystem_HandleBuildRequest(GameState *game)
 {
@@ -676,8 +677,9 @@ static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
             }
 
             int dist = abs(unit->tx - x) + abs(unit->ty - y);
+            int claims = Build_CountDynamicTileClaims(game, unit, x, y);
             int tie = ((x * 73856093) ^ (y * 19349663) ^ (unit->id * 83492791)) & 0x7fffffff;
-            int score = dist * 1024 + (tie % 1024);
+            int score = dist * 2048 + claims * 4096 + (tie % 256);
             if (score < best_score)
             {
                 best_score = score;
@@ -694,6 +696,36 @@ static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
 
     Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path);
     return true;
+}
+
+static int Build_CountDynamicTileClaims(const GameState *game, const Unit *self, int tx, int ty)
+{
+    int claims = 0;
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *other = &game->units[i];
+        if (!other->active || other == self)
+        {
+            continue;
+        }
+        if (other->tx == tx && other->ty == ty)
+        {
+            claims += 2;
+        }
+        if (other->target_tx == tx && other->target_ty == ty)
+        {
+            claims += 1;
+        }
+        if (other->movement.count > 0)
+        {
+            int dst = other->movement.count - 1;
+            if (other->movement.tiles[dst][0] == tx && other->movement.tiles[dst][1] == ty)
+            {
+                claims += 2;
+            }
+        }
+    }
+    return claims;
 }
 
 static void Build_ApplyOwnerCombatTuning(Unit *unit)
