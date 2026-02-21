@@ -9,8 +9,8 @@
 Vector2 Map_TileToWorld(int tx, int ty)
 {
     Vector2 pos;
-    pos.x = tx * TILE_SIZE;
-    pos.y = ty * TILE_SIZE;
+    pos.x = WORLD_ORIGIN_X + tx * TILE_SIZE;
+    pos.y = WORLD_ORIGIN_Y + ty * TILE_SIZE;
     return pos;
 }
 
@@ -21,7 +21,7 @@ Vector2 Map_TileToWorld(int tx, int ty)
 Vector2 Map_WorldToTile(float wx, float wy)
 {
     Vector2 tile;
-    tile.x = (int)(wx / TILE_SIZE);
-    tile.y = (int)(wy / TILE_SIZE);
+    tile.x = (int)((wx - WORLD_ORIGIN_X) / TILE_SIZE);
+    tile.y = (int)((wy - WORLD_ORIGIN_Y) / TILE_SIZE);
     return tile;
 }

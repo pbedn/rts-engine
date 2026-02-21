@@ -7,13 +7,15 @@
 #define MAX_PLAYERS 2
 
 // Map properties
-#define MAP_WIDTH 44
-#define MAP_HEIGHT 27
+#define MAP_WIDTH 50
+#define MAP_HEIGHT 19
 #define TILE_SIZE 32
 #define SCREEN_WIDTH 1600
 #define SCREEN_HEIGHT 900
 #define HUD_TOP_PANEL_HEIGHT 56
 #define HUD_BOTTOM_PANEL_HEIGHT 220
+#define WORLD_ORIGIN_X 0
+#define WORLD_ORIGIN_Y HUD_TOP_PANEL_HEIGHT
 
 // Phase 5
 #define BUILDING_FOOTPRINT_W 2

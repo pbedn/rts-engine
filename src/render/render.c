@@ -33,7 +33,7 @@ void Render_Draw(GameState *game)
     int screen_width = GetScreenWidth();
     int screen_height = GetScreenHeight();
 
-    DrawRectangle(0, 0, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
+    DrawRectangle(WORLD_ORIGIN_X, WORLD_ORIGIN_Y, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
     DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
     DrawRectangle(
         0,
@@ -57,7 +57,8 @@ void Render_Draw(GameState *game)
         for (int x = 0; x < MAP_WIDTH; x++)
         {
             int world_x = x * TILE_SIZE;
-            int world_y = y * TILE_SIZE;
+            int world_y = WORLD_ORIGIN_Y + y * TILE_SIZE;
+            world_x += WORLD_ORIGIN_X;
 
             DrawRectangleLines(
                 world_x,
@@ -89,8 +90,8 @@ void Render_Draw(GameState *game)
         Color unit_color = (u->selected && u->owner_id == 0) ? (Color){255, 210, 90, 255} : base_color;
 
         DrawCircle(
-            u->wx + TILE_SIZE / 2,
-            u->wy + TILE_SIZE / 2,
+            WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
+            WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
             TILE_SIZE / 3,
             unit_color
         );
@@ -98,24 +99,24 @@ void Render_Draw(GameState *game)
         if (u->selected && u->owner_id == 0)
         {
             DrawCircleLines(
-                u->wx + TILE_SIZE / 2,
-                u->wy + TILE_SIZE / 2,
+                WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
+                WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
                 TILE_SIZE / 3 + 3,
                 (Color){255, 245, 180, 255}
             );
         }
 
         int hp_bar_width = TILE_SIZE - 8;
-        int hp_x = (int)u->wx + 4;
-        int hp_y = (int)u->wy - 6;
+        int hp_x = WORLD_ORIGIN_X + (int)u->wx + 4;
+        int hp_y = WORLD_ORIGIN_Y + (int)u->wy - 6;
         float hp_ratio = (u->max_health > 0) ? ((float)u->health / (float)u->max_health) : 0.0f;
         if (hp_ratio < 0.0f) hp_ratio = 0.0f;
         if (hp_ratio > 1.0f) hp_ratio = 1.0f;
         DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
         DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
         DrawCircle(
-            u->wx + TILE_SIZE / 2 + TILE_SIZE / 4,
-            u->wy + TILE_SIZE / 2 - TILE_SIZE / 4,
+            WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2 + TILE_SIZE / 4,
+            WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2 - TILE_SIZE / 4,
             3,
             Render_ColorForUnitState(u)
         );
@@ -229,8 +230,8 @@ static void Render_DrawBuildings(const GameState *game)
             continue;
         }
 
-        int world_x = building->tx * TILE_SIZE;
-        int world_y = building->ty * TILE_SIZE;
+        int world_x = WORLD_ORIGIN_X + building->tx * TILE_SIZE;
+        int world_y = WORLD_ORIGIN_Y + building->ty * TILE_SIZE;
         int width = building->width * TILE_SIZE;
         int height = building->height * TILE_SIZE;
         Color fill = (building->owner_id == 0) ? (Color){150, 105, 65, 255} : (Color){145, 80, 80, 255};
@@ -266,8 +267,8 @@ static void Render_DrawBuildings(const GameState *game)
         {
             int sx = world_x + width / 2;
             int sy = world_y + height / 2;
-            int rx = building->rally_tx * TILE_SIZE + TILE_SIZE / 2;
-            int ry = building->rally_ty * TILE_SIZE + TILE_SIZE / 2;
+            int rx = WORLD_ORIGIN_X + building->rally_tx * TILE_SIZE + TILE_SIZE / 2;
+            int ry = WORLD_ORIGIN_Y + building->rally_ty * TILE_SIZE + TILE_SIZE / 2;
             DrawLine(sx, sy, rx, ry, (Color){120, 210, 255, 180});
             DrawCircleLines(rx, ry, 6.0f, (Color){120, 210, 255, 220});
         }
@@ -284,8 +285,8 @@ static void Render_DrawResources(const GameState *game)
             continue;
         }
 
-        int world_x = resource->tx * TILE_SIZE;
-        int world_y = resource->ty * TILE_SIZE;
+        int world_x = WORLD_ORIGIN_X + resource->tx * TILE_SIZE;
+        int world_y = WORLD_ORIGIN_Y + resource->ty * TILE_SIZE;
         DrawRectangle(
             world_x + 4,
             world_y + 4,
@@ -322,8 +323,8 @@ static void Render_DrawBuildPreview(const GameState *game)
     {
         return;
     }
-    int world_x = tx * TILE_SIZE;
-    int world_y = ty * TILE_SIZE;
+    int world_x = WORLD_ORIGIN_X + tx * TILE_SIZE;
+    int world_y = WORLD_ORIGIN_Y + ty * TILE_SIZE;
     int width = blueprint->width * TILE_SIZE;
     int height = blueprint->height * TILE_SIZE;
     bool valid = GameState_CanPlaceBuilding(game, tx, ty, blueprint->width, blueprint->height) &&
@@ -597,8 +598,8 @@ static void Render_DrawCommandFeedback(const GameState *game)
         return;
     }
 
-    float cx = game->command_feedback.tx * TILE_SIZE + TILE_SIZE * 0.5f;
-    float cy = game->command_feedback.ty * TILE_SIZE + TILE_SIZE * 0.5f;
+    float cx = WORLD_ORIGIN_X + game->command_feedback.tx * TILE_SIZE + TILE_SIZE * 0.5f;
+    float cy = WORLD_ORIGIN_Y + game->command_feedback.ty * TILE_SIZE + TILE_SIZE * 0.5f;
 
     if (game->command_feedback.type == COMMAND_FEEDBACK_ATTACK &&
         game->command_feedback.target_unit_id >= 0 &&
@@ -608,7 +609,8 @@ static void Render_DrawCommandFeedback(const GameState *game)
         if (target->active)
         {
             cx = target->wx + TILE_SIZE * 0.5f;
-            cy = target->wy + TILE_SIZE * 0.5f;
+            cx += WORLD_ORIGIN_X;
+            cy = WORLD_ORIGIN_Y + target->wy + TILE_SIZE * 0.5f;
         }
     }
 

@@ -298,8 +298,8 @@ static void Game_ApplySelection(GameState *game)
     // Tiny drag is treated as a single-click selection.
     if (rw <= 4 && rh <= 4)
     {
-        int click_tx = x1 / TILE_SIZE;
-        int click_ty = y1 / TILE_SIZE;
+        int click_tx = (x1 - WORLD_ORIGIN_X) / TILE_SIZE;
+        int click_ty = (y1 - WORLD_ORIGIN_Y) / TILE_SIZE;
         bool any_selected = false;
         game->selected_building_id = -1;
 
@@ -332,8 +332,8 @@ static void Game_ApplySelection(GameState *game)
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *unit = &game->units[i];
-        int center_x = (int)(unit->wx + TILE_SIZE / 2);
-        int center_y = (int)(unit->wy + TILE_SIZE / 2);
+        int center_x = (int)(WORLD_ORIGIN_X + unit->wx + TILE_SIZE / 2);
+        int center_y = (int)(WORLD_ORIGIN_Y + unit->wy + TILE_SIZE / 2);
         unit->selected = unit->active &&
                          unit->owner_id == 0 &&
                          Game_PointInsideRect(center_x, center_y, rx, ry, rw, rh);
