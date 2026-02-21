@@ -7,9 +7,12 @@
 #define MAX_PLAYERS 2
 
 // Map properties
-#define MAP_WIDTH 30
-#define MAP_HEIGHT 20
+#define MAP_WIDTH 44
+#define MAP_HEIGHT 27
 #define TILE_SIZE 32
+#define SCREEN_WIDTH 1908
+#define SCREEN_HEIGHT 1080
+#define HUD_PANEL_WIDTH (SCREEN_WIDTH - (MAP_WIDTH * TILE_SIZE))
 
 // Phase 5
 #define BUILDING_FOOTPRINT_W 2

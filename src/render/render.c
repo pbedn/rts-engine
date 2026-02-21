@@ -27,7 +27,15 @@ static void Render_DrawMinimap(const GameState *game);
 
 void Render_Draw(GameState *game)
 {
-    bool render_debug_show_coordinates = true;
+    bool render_debug_show_coordinates = false;
+    int map_pixel_width = MAP_WIDTH * TILE_SIZE;
+    int map_pixel_height = MAP_HEIGHT * TILE_SIZE;
+    int screen_width = GetScreenWidth();
+    int screen_height = GetScreenHeight();
+
+    DrawRectangle(0, 0, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
+    DrawRectangle(map_pixel_width, 0, screen_width - map_pixel_width, screen_height, (Color){16, 21, 27, 245});
+    DrawLine(map_pixel_width, 0, map_pixel_width, screen_height, (Color){70, 90, 110, 220});
 
     // Draw tile grid
     for (int y = 0; y < MAP_HEIGHT; y++)
@@ -296,6 +304,10 @@ static void Render_DrawBuildPreview(const GameState *game)
     Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
     int tx = (int)tile.x;
     int ty = (int)tile.y;
+    if (!Map_IsInside(&game->map, tx, ty))
+    {
+        return;
+    }
     int world_x = tx * TILE_SIZE;
     int world_y = ty * TILE_SIZE;
     int width = blueprint->width * TILE_SIZE;
@@ -313,6 +325,22 @@ static void Render_DrawBuildPreview(const GameState *game)
 
 static void Render_DrawHud(const GameState *game)
 {
+    const int panel_x = MAP_WIDTH * TILE_SIZE;
+    const int panel_w = GetScreenWidth() - panel_x;
+    if (panel_w <= 0)
+    {
+        return;
+    }
+
+    const int x = panel_x + 12;
+    const int w = panel_w - 24;
+    int y = 12;
+
+    DrawText("Command Panel", x, y, 24, (Color){210, 225, 240, 255});
+    y += 34;
+    DrawLine(x, y, x + w, y, (Color){65, 95, 120, 220});
+    y += 10;
+
     char stockpile_text[128];
     snprintf(
         stockpile_text,
@@ -325,7 +353,8 @@ static void Render_DrawHud(const GameState *game)
         game->players[0].population_used,
         game->players[0].population_cap
     );
-    DrawText(stockpile_text, 8, 8, 18, (Color){230, 230, 230, 255});
+    DrawText(stockpile_text, x, y, 18, (Color){230, 230, 230, 255});
+    y += 26;
 
     if (game->build_mode_enabled)
     {
@@ -336,7 +365,7 @@ static void Render_DrawHud(const GameState *game)
             snprintf(
                 build_text,
                 sizeof(build_text),
-                "Build Mode (B)  Type:%d [1/2]  Cost F:%d W:%d S:%d G:%d  Time:%.1fs",
+                "Build Mode (B): Type:%d [1/2] Cost F:%d W:%d S:%d G:%d Time:%.1fs",
                 (int)bp->type,
                 bp->cost.food,
                 bp->cost.wood,
@@ -344,12 +373,15 @@ static void Render_DrawHud(const GameState *game)
                 bp->cost.gold,
                 bp->build_time_seconds
             );
-            DrawText(build_text, 8, 30, 16, (Color){255, 220, 140, 255});
-            DrawText("RMB in build mode cancels own construction site", 8, 48, 14, (Color){255, 210, 150, 230});
+            DrawText(build_text, x, y, 16, (Color){255, 220, 140, 255});
+            y += 20;
+            DrawText("RMB in build mode: cancel own construction site", x, y, 14, (Color){255, 210, 150, 230});
+            y += 22;
         }
         else
         {
-            DrawText("Build Mode (B)", 8, 30, 16, (Color){255, 220, 140, 255});
+            DrawText("Build Mode (B)", x, y, 16, (Color){255, 220, 140, 255});
+            y += 22;
         }
     }
 
@@ -368,7 +400,8 @@ static void Render_DrawHud(const GameState *game)
                 b->under_construction ? "Constructing" : "Completed",
                 b->training_queue_count
             );
-            DrawText(selected_building_text, 8, 48, 16, (Color){210, 225, 245, 255});
+            DrawText(selected_building_text, x, y, 16, (Color){210, 225, 245, 255});
+            y += 20;
 
             if (b->training_queue_count > 0)
             {
@@ -378,9 +411,11 @@ static void Render_DrawHud(const GameState *game)
                 float ratio = b->training_progress_seconds / train_time_seconds;
                 if (ratio < 0.0f) ratio = 0.0f;
                 if (ratio > 1.0f) ratio = 1.0f;
-                DrawText("Train Queue Progress", 8, 66, 14, (Color){210, 225, 245, 255});
-                DrawRectangle(8, 84, 180, 8, (Color){35, 45, 60, 220});
-                DrawRectangle(8, 84, (int)(180.0f * ratio), 8, (Color){100, 190, 255, 230});
+                DrawText("Train Queue Progress", x, y, 14, (Color){210, 225, 245, 255});
+                y += 16;
+                DrawRectangle(x, y, w, 10, (Color){35, 45, 60, 220});
+                DrawRectangle(x, y, (int)(w * ratio), 10, (Color){100, 190, 255, 230});
+                y += 16;
 
                 char queue_text[180];
                 snprintf(
@@ -390,7 +425,8 @@ static void Render_DrawHud(const GameState *game)
                     Unit_TypeName(active_type),
                     b->training_queue_count - 1
                 );
-                DrawText(queue_text, 8, 96, 14, (Color){190, 220, 255, 240});
+                DrawText(queue_text, x, y, 14, (Color){190, 220, 255, 240});
+                y += 20;
             }
 
             if (b->type == BUILDING_TYPE_TOWN_CENTER && !b->under_construction)
@@ -426,8 +462,10 @@ static void Render_DrawHud(const GameState *game)
                     train_time_seconds,
                     can_train ? "Ready" : reason
                 );
-                DrawText(train_text, 8, 112, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
-                DrawText("RMB sets rally point", 8, 128, 14, (Color){150, 210, 255, 240});
+                DrawText(train_text, x, y, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
+                y += 18;
+                DrawText("RMB sets rally point", x, y, 14, (Color){150, 210, 255, 240});
+                y += 22;
             }
         }
     }
@@ -471,7 +509,8 @@ static void Render_DrawHud(const GameState *game)
             selected_stone,
             selected_gold
         );
-        DrawText(carry_text, 8, 68, 16, (Color){220, 220, 220, 255});
+        DrawText(carry_text, x, y, 16, (Color){220, 220, 220, 255});
+        y += 20;
 
         int selected_moving = 0;
         int selected_gathering = 0;
@@ -499,7 +538,8 @@ static void Render_DrawHud(const GameState *game)
             selected_gathering,
             selected_attacking
         );
-        DrawText(state_text, 8, 88, 16, (Color){220, 220, 220, 255});
+        DrawText(state_text, x, y, 16, (Color){220, 220, 220, 255});
+        y += 22;
     }
 
     int enemies_alive = 0;
@@ -513,15 +553,18 @@ static void Render_DrawHud(const GameState *game)
     }
     char ai_text[72];
     snprintf(ai_text, sizeof(ai_text), "Enemies Alive: %d", enemies_alive);
-    DrawText(ai_text, 8, 108, 16, (Color){220, 180, 180, 255});
+    DrawText(ai_text, x, y, 16, (Color){220, 180, 180, 255});
+    y += 22;
 
     if (game->players[0].defeated)
     {
-        DrawText("Alert: Player 0 Defeated", 8, 128, 16, (Color){255, 120, 120, 255});
+        DrawText("Alert: Player 0 Defeated", x, y, 16, (Color){255, 120, 120, 255});
+        y += 22;
     }
     else if (game->player_count > 1 && game->players[1].defeated)
     {
-        DrawText("Alert: Enemy Defeated", 8, 128, 16, (Color){120, 255, 150, 255});
+        DrawText("Alert: Enemy Defeated", x, y, 16, (Color){120, 255, 150, 255});
+        y += 22;
     }
 
     if (game->debug_show_tuning)
@@ -540,8 +583,9 @@ static void Render_DrawHud(const GameState *game)
             gather_rate,
             game->economy.unit_carry_capacity
         );
-        DrawText(tuning_line1, 8, 146, 16, (Color){170, 220, 255, 255});
-        DrawText("1-4 type  -/+ gather  [/] carry  F3 toggle", 8, 166, 14, (Color){170, 220, 255, 230});
+        DrawText(tuning_line1, x, y, 16, (Color){170, 220, 255, 255});
+        y += 20;
+        DrawText("1-4 type  -/+ gather  [/] carry  F3 toggle", x, y, 14, (Color){170, 220, 255, 230});
     }
 }
 
@@ -622,10 +666,17 @@ static void Render_DrawCommandFeedback(const GameState *game)
 
 static void Render_DrawMinimap(const GameState *game)
 {
-    const int mini_w = 160;
-    const int mini_h = 120;
-    const int mini_x = MAP_WIDTH * TILE_SIZE - mini_w - 8;
-    const int mini_y = 8;
+    const int panel_x = MAP_WIDTH * TILE_SIZE;
+    const int panel_w = GetScreenWidth() - panel_x;
+    if (panel_w <= 0)
+    {
+        return;
+    }
+
+    const int mini_w = panel_w - 24;
+    const int mini_h = 220;
+    const int mini_x = panel_x + 12;
+    const int mini_y = GetScreenHeight() - mini_h - 12;
     const float sx = (float)mini_w / (float)(MAP_WIDTH * TILE_SIZE);
     const float sy = (float)mini_h / (float)(MAP_HEIGHT * TILE_SIZE);
 

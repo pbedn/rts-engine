@@ -20,13 +20,13 @@
 
 int main(void)
 {
-    // Window size derived from map dimensions.
-    const int screenWidth  = MAP_WIDTH * TILE_SIZE;
-    const int screenHeight = MAP_HEIGHT * TILE_SIZE;
+    const int screenWidth = SCREEN_WIDTH;
+    const int screenHeight = SCREEN_HEIGHT;
 
-    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT);
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE);
 
     InitWindow(screenWidth, screenHeight, "RTS Project");
+    SetWindowMinSize(screenWidth, screenHeight);
     // printf("Window: %d x %d\n", GetScreenWidth(), GetScreenHeight());
     // printf("Render: %d x %d\n", GetRenderWidth(), GetRenderHeight());
     // printf("Monitor: %d x %d\n", GetMonitorWidth(0), GetMonitorHeight(0));
