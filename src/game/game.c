@@ -82,7 +82,7 @@ void Game_Init(GameState *game)
         }
     }
     game->menu_map_scroll = 0;
-    game->menu_focus_index = 2;
+    game->menu_focus_index = 0;
     game->menu_map_picker_open = false;
     strncpy(game->menu_status, "Ready", sizeof(game->menu_status) - 1);
     game->menu_status[sizeof(game->menu_status) - 1] = '\0';

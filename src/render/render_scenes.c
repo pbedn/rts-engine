@@ -86,26 +86,26 @@ void Render_DrawMenuScene(const GameState *game)
     UiWindowLayout window = UiLayout_GetWindowLayout(760.0f, 360.0f, 94.0f, 70.0f);
     Rectangle panel = window.frame;
     Rectangle content = UiContainer_Pad(panel, 24.0f);
-    UiContainer rows = UiContainer_MakeVertical(content, 5, 10.0f);
+    UiContainer rows = UiContainer_MakeVertical(content, 7, 8.0f);
     Rectangle heading_row = UiContainer_GetSlot(&rows, 0);
-    Rectangle status_row = UiContainer_GetSlot(&rows, 4);
+    Rectangle status_row = UiContainer_GetSlot(&rows, 6);
 
     DrawRectangleGradientV(0, 0, screen_w, screen_h, (Color){23, 27, 36, 255}, (Color){16, 20, 28, 255});
     DrawText("RTS Prototype", 28, 24, 46, (Color){228, 234, 244, 255});
     DrawText("Main Menu", 30, 76, 24, (Color){166, 190, 220, 255});
     UiBlocks_DrawPanel(panel, (Color){28, 34, 45, 238}, (Color){114, 144, 176, 240}, (Color){20, 25, 36, 240});
 
-    DrawText("Resolution Presets", (int)heading_row.x + 4, (int)heading_row.y + 2, 30, (Color){214, 226, 240, 255});
-    DrawText("Choose one preset (applies immediately):", (int)heading_row.x + 4, (int)heading_row.y + 30, 19, (Color){170, 192, 218, 255});
+    DrawText("Main Menu", (int)heading_row.x + 4, (int)heading_row.y + 2, 28, (Color){214, 226, 240, 255});
+    DrawText("Choose action:", (int)heading_row.x + 4, (int)heading_row.y + 28, 18, (Color){170, 192, 218, 255});
 
     Rectangle monitor_button = UiLayout_GetMenuMonitorButton();
     Rectangle laptop_button = UiLayout_GetMenuLaptopButton();
     Rectangle editor_button = UiLayout_GetMenuEditorButton();
     Rectangle start_button = UiLayout_GetMenuStartButton();
     Rectangle exit_button = UiLayout_GetMenuExitButton();
-    bool focus_monitor = (game->menu_focus_index == 0);
-    bool focus_laptop = (game->menu_focus_index == 1);
-    bool focus_start = (game->menu_focus_index == 2);
+    bool focus_start = (game->menu_focus_index == 0);
+    bool focus_monitor = (game->menu_focus_index == 1);
+    bool focus_laptop = (game->menu_focus_index == 2);
     bool focus_editor = (game->menu_focus_index == 3);
     bool focus_exit = (game->menu_focus_index == 4);
 
@@ -113,34 +113,38 @@ void Render_DrawMenuScene(const GameState *game)
     Color laptop_fill = (game->menu_selected_resolution == 1) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
     Color focus_color = (Color){226, 236, 248, 245};
 
-    DrawRectangleRounded(monitor_button, 0.12f, 4, monitor_fill);
-    DrawRectangleRoundedLinesEx(monitor_button, 0.12f, 4, focus_monitor ? 3.0f : 2.0f, focus_monitor ? focus_color : (Color){130, 164, 198, 230});
-    DrawRectangleRounded(laptop_button, 0.12f, 4, laptop_fill);
-    DrawRectangleRoundedLinesEx(laptop_button, 0.12f, 4, focus_laptop ? 3.0f : 2.0f, focus_laptop ? focus_color : (Color){130, 164, 198, 230});
-    DrawText("Monitor: 1600 x 900 (16:9)", (int)monitor_button.x + 20, (int)monitor_button.y + 15, 26, (Color){230, 238, 248, 255});
-    DrawText("Laptop: 1024 x 576 (16:9)", (int)laptop_button.x + 20, (int)laptop_button.y + 15, 26, (Color){230, 238, 248, 255});
-
     DrawRectangleRounded(start_button, 0.2f, 4, (Color){72, 132, 92, 240});
     DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, focus_start ? 3.0f : 2.0f, focus_start ? focus_color : (Color){156, 214, 174, 230});
-    DrawText("Start Match...", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
+    DrawText("Start Game", (int)start_button.x + 20, (int)start_button.y + 9, 22, (Color){236, 248, 240, 255});
+
+    DrawRectangleRounded(monitor_button, 0.12f, 4, monitor_fill);
+    DrawRectangleRoundedLinesEx(monitor_button, 0.12f, 4, focus_monitor ? 3.0f : 2.0f, focus_monitor ? focus_color : (Color){130, 164, 198, 230});
+    DrawText("Monitor: 1600 x 900 (16:9)", (int)monitor_button.x + 20, (int)monitor_button.y + 9, 22, (Color){230, 238, 248, 255});
+
+    DrawRectangleRounded(laptop_button, 0.12f, 4, laptop_fill);
+    DrawRectangleRoundedLinesEx(laptop_button, 0.12f, 4, focus_laptop ? 3.0f : 2.0f, focus_laptop ? focus_color : (Color){130, 164, 198, 230});
+    DrawText("Laptop: 1024 x 576 (16:9)", (int)laptop_button.x + 20, (int)laptop_button.y + 9, 22, (Color){230, 238, 248, 255});
 
     DrawRectangleRounded(editor_button, 0.2f, 4, (Color){62, 92, 132, 235});
     DrawRectangleRoundedLinesEx(editor_button, 0.2f, 4, focus_editor ? 3.0f : 2.0f, focus_editor ? focus_color : (Color){136, 172, 210, 230});
-    DrawText("Map Editor [E]", (int)editor_button.x + 14, (int)editor_button.y + 10, 20, (Color){236, 244, 252, 255});
+    DrawText("Map Editor [E]", (int)editor_button.x + 20, (int)editor_button.y + 9, 22, (Color){236, 244, 252, 255});
 
     DrawRectangleRounded(exit_button, 0.2f, 4, (Color){122, 74, 74, 235});
     DrawRectangleRoundedLinesEx(exit_button, 0.2f, 4, focus_exit ? 3.0f : 2.0f, focus_exit ? focus_color : (Color){202, 132, 132, 230});
-    DrawText("Exit [X]", (int)exit_button.x + 24, (int)exit_button.y + 10, 20, (Color){246, 228, 228, 255});
+    DrawText("Exit [X]", (int)exit_button.x + 20, (int)exit_button.y + 9, 22, (Color){246, 228, 228, 255});
 
-    DrawText("Arrows move focus, Enter activate, [1]/[2] set resolution, [X] exit.", (int)status_row.x + 4, (int)status_row.y + 2, 17, (Color){160, 184, 210, 255});
-    DrawText("F10 returns to this menu from in-game scenes.", (int)status_row.x + 4, (int)status_row.y + 20, 17, (Color){160, 184, 210, 255});
+    DrawText("Status:", (int)status_row.x + 4, (int)status_row.y + 2, 16, (Color){160, 184, 210, 255});
     DrawText(
         game->menu_status,
         (int)status_row.x + 4,
-        (int)status_row.y + 38,
+        (int)status_row.y + 20,
         16,
         game->menu_status_error ? (Color){248, 174, 174, 255} : (Color){168, 210, 178, 255}
     );
+
+    Rectangle help_box = (Rectangle){(float)screen_w * 0.5f - 420.0f, (float)screen_h - 42.0f, 840.0f, 30.0f};
+    UiBlocks_DrawPanel(help_box, (Color){22, 30, 40, 220}, (Color){90, 120, 154, 220}, (Color){10, 16, 22, 220});
+    DrawText("Help: Arrows focus  Enter select  1/2 resolution  E editor  X exit  F10 menu", (int)help_box.x + 12, (int)help_box.y + 8, 14, (Color){176, 198, 224, 255});
 
     if (game->menu_map_picker_open)
     {

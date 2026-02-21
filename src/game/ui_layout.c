@@ -12,7 +12,7 @@ static Rectangle UiLayout_GetMenuContentRect(void)
 
 static Rectangle UiLayout_GetMenuRow(int index)
 {
-    UiContainer rows = UiContainer_MakeVertical(UiLayout_GetMenuContentRect(), 5, 10.0f);
+    UiContainer rows = UiContainer_MakeVertical(UiLayout_GetMenuContentRect(), 7, 8.0f);
     return UiContainer_GetSlot(&rows, index);
 }
 
@@ -80,35 +80,32 @@ Rectangle UiLayout_GetMenuPanel(void)
 
 Rectangle UiLayout_GetMenuMonitorButton(void)
 {
-    Rectangle row = UiLayout_GetMenuRow(1);
+    Rectangle row = UiLayout_GetMenuRow(2);
     return row;
 }
 
 Rectangle UiLayout_GetMenuLaptopButton(void)
 {
-    Rectangle row = UiLayout_GetMenuRow(2);
+    Rectangle row = UiLayout_GetMenuRow(3);
     return row;
 }
 
 Rectangle UiLayout_GetMenuStartButton(void)
 {
-    Rectangle row = UiLayout_GetMenuRow(3);
-    UiContainer split = UiContainer_MakeHorizontal(row, 3, 14.0f);
-    return UiContainer_GetSlot(&split, 1);
+    Rectangle row = UiLayout_GetMenuRow(1);
+    return row;
 }
 
 Rectangle UiLayout_GetMenuEditorButton(void)
 {
-    Rectangle row = UiLayout_GetMenuRow(3);
-    UiContainer split = UiContainer_MakeHorizontal(row, 3, 14.0f);
-    return UiContainer_GetSlot(&split, 0);
+    Rectangle row = UiLayout_GetMenuRow(4);
+    return row;
 }
 
 Rectangle UiLayout_GetMenuExitButton(void)
 {
-    Rectangle row = UiLayout_GetMenuRow(3);
-    UiContainer split = UiContainer_MakeHorizontal(row, 3, 14.0f);
-    return UiContainer_GetSlot(&split, 2);
+    Rectangle row = UiLayout_GetMenuRow(5);
+    return row;
 }
 
 UiWindowLayout UiLayout_GetMenuMapPickerWindow(void)

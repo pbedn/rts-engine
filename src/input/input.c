@@ -544,14 +544,14 @@ static void Input_HandleMenuScene(GameState *game)
     {
         Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
         game->menu_selected_resolution = 0;
-        game->menu_focus_index = 0;
+        game->menu_focus_index = 1;
         return;
     }
     if (IsKeyPressed(KEY_TWO))
     {
         Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
         game->menu_selected_resolution = 1;
-        game->menu_focus_index = 1;
+        game->menu_focus_index = 2;
         return;
     }
 
@@ -567,19 +567,19 @@ static void Input_HandleMenuScene(GameState *game)
         {
             Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
             game->menu_selected_resolution = 0;
-            game->menu_focus_index = 0;
+            game->menu_focus_index = 1;
             return;
         }
         if (Input_PointInRect(mouse.x, mouse.y, laptop_button.x, laptop_button.y, laptop_button.width, laptop_button.height))
         {
             Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
             game->menu_selected_resolution = 1;
-            game->menu_focus_index = 1;
+            game->menu_focus_index = 2;
             return;
         }
         if (Input_PointInRect(mouse.x, mouse.y, start_button.x, start_button.y, start_button.width, start_button.height))
         {
-            game->menu_focus_index = 2;
+            game->menu_focus_index = 0;
             Input_MenuRefreshMapList(game);
             game->menu_map_picker_open = true;
             return;
@@ -613,13 +613,13 @@ static void Input_HandleMenuScene(GameState *game)
 
     if (IsKeyPressed(KEY_ENTER))
     {
-        if (game->menu_focus_index == 0)
+        if (game->menu_focus_index == 1)
         {
             Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
             game->menu_selected_resolution = 0;
             return;
         }
-        if (game->menu_focus_index == 1)
+        if (game->menu_focus_index == 2)
         {
             Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
             game->menu_selected_resolution = 1;
