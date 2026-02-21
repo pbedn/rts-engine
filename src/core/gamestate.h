@@ -162,6 +162,7 @@ typedef struct {
 	char menu_map_stems[64][MAPIO_MAP_STEM_CAP];
 	int menu_map_count;
 	int menu_map_selected_index;
+	int menu_map_scroll;
 	int menu_focus_index;
 	bool menu_map_picker_open;
 	char menu_status[128];

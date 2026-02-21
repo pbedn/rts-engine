@@ -146,7 +146,7 @@ void Render_DrawMenuScene(const GameState *game)
         for (int row = 0; row < visible_rows; ++row)
         {
             Rectangle row_rect = UiLayout_GetMenuMapRowRect(row);
-            int map_index = row;
+            int map_index = game->menu_map_scroll + row;
             bool in_range = map_index < game->menu_map_count;
             bool selected = in_range && map_index == game->menu_map_selected_index;
             Color row_fill = selected ? (Color){62, 92, 128, 235} : (Color){31, 40, 52, 225};
@@ -161,6 +161,15 @@ void Render_DrawMenuScene(const GameState *game)
             {
                 DrawText("-", (int)row_rect.x + 12, (int)row_rect.y + 8, 20, (Color){95, 112, 130, 255});
             }
+        }
+
+        if (game->menu_map_scroll > 0)
+        {
+            DrawText("...", (int)list_rect.x + (int)list_rect.width - 28, (int)list_rect.y + 6, 18, (Color){172, 192, 216, 255});
+        }
+        if (game->menu_map_scroll + visible_rows < game->menu_map_count)
+        {
+            DrawText("...", (int)list_rect.x + (int)list_rect.width - 28, (int)list_rect.y + (int)list_rect.height - 20, 18, (Color){172, 192, 216, 255});
         }
 
         Rectangle cancel_button = UiLayout_GetMenuMapCancelButton();

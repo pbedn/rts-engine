@@ -357,11 +357,21 @@ static void Input_MenuRefreshMapList(GameState *game)
     if (game->menu_map_count <= 0)
     {
         game->menu_map_selected_index = 0;
+        game->menu_map_scroll = 0;
         return;
     }
 
     int selected_index = Input_MenuFindMapIndex(game, game->menu_selected_map_stem);
     game->menu_map_selected_index = (selected_index >= 0) ? selected_index : 0;
+    game->menu_map_scroll = game->menu_map_selected_index;
+    if (game->menu_map_scroll > game->menu_map_count - 8)
+    {
+        game->menu_map_scroll = game->menu_map_count - 8;
+    }
+    if (game->menu_map_scroll < 0)
+    {
+        game->menu_map_scroll = 0;
+    }
 }
 
 static bool Input_MenuStartSelectedMap(GameState *game)
@@ -422,6 +432,22 @@ static void Input_HandleMenuScene(GameState *game)
                 {
                     game->menu_map_selected_index = game->menu_map_count - 1;
                 }
+                if (game->menu_map_selected_index < game->menu_map_scroll)
+                {
+                    game->menu_map_scroll = game->menu_map_selected_index;
+                }
+                if (game->menu_map_selected_index >= game->menu_map_scroll + 8)
+                {
+                    game->menu_map_scroll = game->menu_map_selected_index - 7;
+                }
+                if (game->menu_map_scroll > game->menu_map_count - 8)
+                {
+                    game->menu_map_scroll = game->menu_map_count - 8;
+                }
+                if (game->menu_map_scroll < 0)
+                {
+                    game->menu_map_scroll = 0;
+                }
             }
             return;
         }
@@ -433,6 +459,22 @@ static void Input_HandleMenuScene(GameState *game)
                 if (game->menu_map_selected_index >= game->menu_map_count)
                 {
                     game->menu_map_selected_index = 0;
+                }
+                if (game->menu_map_selected_index >= game->menu_map_scroll + 8)
+                {
+                    game->menu_map_scroll = game->menu_map_selected_index - 7;
+                }
+                if (game->menu_map_selected_index < game->menu_map_scroll)
+                {
+                    game->menu_map_scroll = game->menu_map_selected_index;
+                }
+                if (game->menu_map_scroll > game->menu_map_count - 8)
+                {
+                    game->menu_map_scroll = game->menu_map_count - 8;
+                }
+                if (game->menu_map_scroll < 0)
+                {
+                    game->menu_map_scroll = 0;
                 }
             }
             return;
@@ -476,7 +518,7 @@ static void Input_HandleMenuScene(GameState *game)
                         continue;
                     }
 
-                    int map_index = row;
+                    int map_index = game->menu_map_scroll + row;
                     if (map_index < game->menu_map_count)
                     {
                         game->menu_map_selected_index = map_index;
