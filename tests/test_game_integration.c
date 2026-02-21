@@ -228,6 +228,63 @@ static void test_multi_builder_prefers_distinct_approach_tiles(void)
     assert(u0_last_tx != u1_last_tx || u0_last_ty != u1_last_ty);
 }
 
+static void test_two_gatherers_both_complete_dropoff_cycles(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    // Isolate the scenario from combat noise.
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        if (game.units[i].owner_id != 0)
+        {
+            game.units[i].active = false;
+        }
+        game.units[i].selected = false;
+    }
+
+    // Put one wood node near base for repeated gather/dropoff loops.
+    game.resources[0].active = true;
+    game.resources[0].type = RESOURCE_TYPE_WOOD;
+    game.resources[0].amount = 500;
+    game.resources[0].tx = 6;
+    game.resources[0].ty = 2;
+    Map_SetOccupied(&game.map, 6, 2, true);
+
+    // Start both villagers from the same tile to maximize crowding.
+    game.units[0].tx = 6; game.units[0].ty = 6;
+    game.units[0].wx = 6 * TILE_SIZE; game.units[0].wy = 6 * TILE_SIZE;
+    game.units[1].tx = 6; game.units[1].ty = 6;
+    game.units[1].wx = 6 * TILE_SIZE; game.units[1].wy = 6 * TILE_SIZE;
+    game.units[0].selected = true;
+    game.units[1].selected = true;
+
+    game.input.has_gather_order = true;
+    game.input.gather_resource_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    int deposit_cycles[2] = {0, 0};
+    int prev_carry[2] = {0, 0};
+    for (int step = 0; step < 1200; ++step)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+
+        for (int u = 0; u < 2; ++u)
+        {
+            int carry = game.units[u].carry_amount;
+            if (prev_carry[u] > 0 && carry == 0)
+            {
+                deposit_cycles[u]++;
+            }
+            prev_carry[u] = carry;
+        }
+    }
+
+    assert(deposit_cycles[0] > 0);
+    assert(deposit_cycles[1] > 0);
+}
+
 void Test_GameIntegration_Run(void)
 {
     test_build_assist_reassigns_builder_immediately();
@@ -236,4 +293,5 @@ void Test_GameIntegration_Run(void)
     test_scene_toggle_roundtrip();
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();
+    test_two_gatherers_both_complete_dropoff_cycles();
 }
