@@ -13,10 +13,11 @@
 #include <stddef.h>
 #include "unit.h"
 #include "map.h"
+#include "../data/data_runtime.h"
 
 static bool Unit_StartNextStep(Unit *unit);
 
-static const UnitTemplate UNIT_TEMPLATES[UNIT_TYPE_COUNT] = {
+static const UnitTemplate UNIT_TEMPLATES_FALLBACK[UNIT_TYPE_COUNT] = {
     {
         .type = UNIT_TYPE_VILLAGER,
         .name = "Villager",
@@ -37,7 +38,13 @@ const UnitTemplate *Unit_GetTemplate(UnitType type)
         return NULL;
     }
 
-    return &UNIT_TEMPLATES[type];
+    const DataCatalog *catalog = DataRuntime_GetCatalog();
+    if (catalog && catalog->has_unit[type])
+    {
+        return &catalog->units[type];
+    }
+
+    return &UNIT_TEMPLATES_FALLBACK[type];
 }
 
 const char *Unit_TypeName(UnitType type)
@@ -94,7 +101,8 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
     unit->target_resource_id = -1;
     unit->gather_timer = 0.0f;
     unit->carry_amount = 0;
-    unit->carry_capacity = UNIT_CARRY_CAPACITY;
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    unit->carry_capacity = rules ? rules->unit_carry_capacity : UNIT_CARRY_CAPACITY;
     unit->carry_resource_type = RESOURCE_TYPE_NONE;
 
     Unit_ApplyTemplate(unit, UNIT_TYPE_VILLAGER);

@@ -1,7 +1,8 @@
 #include <stddef.h>
 #include "building.h"
+#include "../data/data_runtime.h"
 
-static const BuildingBlueprint BUILDING_BLUEPRINTS[BUILDING_TYPE_COUNT] = {
+static const BuildingBlueprint BUILDING_BLUEPRINTS_FALLBACK[BUILDING_TYPE_COUNT] = {
     {
         .type = BUILDING_TYPE_TOWN_CENTER,
         .width = 2,
@@ -80,7 +81,13 @@ const BuildingBlueprint *Building_GetBlueprint(BuildingType type)
         return NULL;
     }
 
-    return &BUILDING_BLUEPRINTS[type];
+    const DataCatalog *catalog = DataRuntime_GetCatalog();
+    if (catalog && catalog->has_building[type])
+    {
+        return &catalog->buildings[type];
+    }
+
+    return &BUILDING_BLUEPRINTS_FALLBACK[type];
 }
 
 const char *Building_TypeName(BuildingType type)

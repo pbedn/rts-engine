@@ -3,6 +3,7 @@
 #include "combat_ai.h"
 #include "../core/command.h"
 #include "constants.h"
+#include "../data/data_runtime.h"
 #include "interaction_slots.h"
 
 /*
@@ -40,7 +41,9 @@ void CombatAI_UpdateAI(GameState *game)
 
         if (!target)
         {
-            target_id = Combat_FindClosestEnemyInRange(game, unit, AI_AGGRO_RANGE_TILES);
+            const GameRulesData *rules = DataRuntime_GetGameRules();
+            int aggro_range = rules ? rules->ai_aggro_range_tiles : AI_AGGRO_RANGE_TILES;
+            target_id = Combat_FindClosestEnemyInRange(game, unit, aggro_range);
             if (target_id >= 0)
             {
                 target = &game->units[target_id];

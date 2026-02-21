@@ -15,55 +15,7 @@
 #include "technology_system.h"
 #include "constants.h"
 #include <stddef.h>
-
-typedef struct
-{
-    TechnologyType type;
-    const char *name;
-    PlayerAge min_age;
-    TechnologyType prerequisite;
-    ResourceStockpile cost;
-    float research_time_seconds;
-    int pop_cap_bonus;
-    int gather_bonus_all_resources;
-    int carry_capacity_bonus;
-} TechnologyDefinition;
-
-static const TechnologyDefinition TECHNOLOGY_DEFINITIONS[] = {
-    {
-        .type = TECHNOLOGY_LOGISTICS,
-        .name = "Logistics",
-        .min_age = PLAYER_AGE_2,
-        .prerequisite = TECHNOLOGY_NONE,
-        .cost = { .food = RESEARCH_LOGISTICS_FOOD_COST, .wood = RESEARCH_LOGISTICS_WOOD_COST, .stone = RESEARCH_LOGISTICS_STONE_COST, .gold = RESEARCH_LOGISTICS_GOLD_COST },
-        .research_time_seconds = RESEARCH_LOGISTICS_TIME_SECONDS,
-        .pop_cap_bonus = RESEARCH_LOGISTICS_POP_CAP_BONUS,
-        .gather_bonus_all_resources = 0,
-        .carry_capacity_bonus = 0
-    },
-    {
-        .type = TECHNOLOGY_HAND_CART,
-        .name = "Hand Cart",
-        .min_age = PLAYER_AGE_3,
-        .prerequisite = TECHNOLOGY_LOGISTICS,
-        .cost = { .food = RESEARCH_HAND_CART_FOOD_COST, .wood = RESEARCH_HAND_CART_WOOD_COST, .stone = RESEARCH_HAND_CART_STONE_COST, .gold = RESEARCH_HAND_CART_GOLD_COST },
-        .research_time_seconds = RESEARCH_HAND_CART_TIME_SECONDS,
-        .pop_cap_bonus = 0,
-        .gather_bonus_all_resources = RESEARCH_HAND_CART_GATHER_BONUS,
-        .carry_capacity_bonus = 0
-    },
-    {
-        .type = TECHNOLOGY_PACK_FRAMES,
-        .name = "Pack Frames",
-        .min_age = PLAYER_AGE_3,
-        .prerequisite = TECHNOLOGY_HAND_CART,
-        .cost = { .food = RESEARCH_PACK_FRAMES_FOOD_COST, .wood = RESEARCH_PACK_FRAMES_WOOD_COST, .stone = RESEARCH_PACK_FRAMES_STONE_COST, .gold = RESEARCH_PACK_FRAMES_GOLD_COST },
-        .research_time_seconds = RESEARCH_PACK_FRAMES_TIME_SECONDS,
-        .pop_cap_bonus = 0,
-        .gather_bonus_all_resources = 0,
-        .carry_capacity_bonus = RESEARCH_PACK_FRAMES_CARRY_BONUS
-    }
-};
+#include "../data/data_runtime.h"
 
 typedef struct
 {
@@ -78,8 +30,8 @@ static const UnitUnlockDefinition UNIT_UNLOCK_DEFINITIONS[] = {
 
 static int Technology_CountCompletedBuildings(const GameState *game, int player_id, BuildingType type);
 static ResourceStockpile Technology_AgeUpCostForAge(PlayerAge current_age);
-static const TechnologyDefinition *Technology_FindDefinition(TechnologyType tech);
-static void Technology_ApplyResearchEffect(GameState *game, int player_id, const TechnologyDefinition *definition);
+static const TechnologyData *Technology_FindDefinition(TechnologyType tech);
+static void Technology_ApplyResearchEffect(GameState *game, int player_id, const TechnologyData *definition);
 static void Technology_RefreshAvailability(GameState *game, int player_id);
 static const UnitUnlockDefinition *Technology_FindUnitUnlockDefinition(UnitType type);
 
@@ -101,7 +53,8 @@ void TechnologySystem_HandleAgeUpRequest(GameState *game)
     GameState_SpendResources(game, player_id, &cost);
     player->age_up_in_progress = true;
     player->age_up_progress_seconds = 0.0f;
-    player->age_up_total_seconds = AGE_UP_TIME_SECONDS;
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    player->age_up_total_seconds = rules ? rules->age_up_time_seconds : AGE_UP_TIME_SECONDS;
 }
 
 void TechnologySystem_Update(GameState *game, float dt)
@@ -154,7 +107,7 @@ void TechnologySystem_Update(GameState *game, float dt)
         player->research_progress_seconds = 0.0f;
         player->research_total_seconds = 0.0f;
 
-        const TechnologyDefinition *definition = Technology_FindDefinition(completed);
+        const TechnologyData *definition = Technology_FindDefinition(completed);
         if (definition && completed > TECHNOLOGY_NONE && completed < TECHNOLOGY_COUNT)
         {
             player->researched[completed] = true;
@@ -282,7 +235,7 @@ bool TechnologySystem_QueryResearch(
         return false;
     }
 
-    const TechnologyDefinition *definition = Technology_FindDefinition(tech);
+    const TechnologyData *definition = Technology_FindDefinition(tech);
     if (!definition)
     {
         if (out_reason) *out_reason = REASON_INVALID;
@@ -432,7 +385,7 @@ void TechnologySystem_HandleResearchRequest(GameState *game)
         return;
     }
 
-    const TechnologyDefinition *definition = Technology_FindDefinition(tech);
+    const TechnologyData *definition = Technology_FindDefinition(tech);
     if (!definition)
     {
         return;
@@ -466,6 +419,12 @@ static int Technology_CountCompletedBuildings(const GameState *game, int player_
 
 static ResourceStockpile Technology_AgeUpCostForAge(PlayerAge current_age)
 {
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    if (rules && current_age >= PLAYER_AGE_1 && current_age <= PLAYER_AGE_4)
+    {
+        return rules->age_up_cost_by_age[current_age];
+    }
+
     switch (current_age)
     {
         case PLAYER_AGE_1:
@@ -480,19 +439,23 @@ static ResourceStockpile Technology_AgeUpCostForAge(PlayerAge current_age)
     }
 }
 
-static const TechnologyDefinition *Technology_FindDefinition(TechnologyType tech)
+static const TechnologyData *Technology_FindDefinition(TechnologyType tech)
 {
-    for (size_t i = 0; i < sizeof(TECHNOLOGY_DEFINITIONS) / sizeof(TECHNOLOGY_DEFINITIONS[0]); ++i)
+    if (tech <= TECHNOLOGY_NONE || tech >= TECHNOLOGY_COUNT)
     {
-        if (TECHNOLOGY_DEFINITIONS[i].type == tech)
-        {
-            return &TECHNOLOGY_DEFINITIONS[i];
-        }
+        return NULL;
     }
+
+    const DataCatalog *catalog = DataRuntime_GetCatalog();
+    if (catalog && catalog->has_technology[tech])
+    {
+        return &catalog->technologies[tech];
+    }
+
     return NULL;
 }
 
-static void Technology_ApplyResearchEffect(GameState *game, int player_id, const TechnologyDefinition *definition)
+static void Technology_ApplyResearchEffect(GameState *game, int player_id, const TechnologyData *definition)
 {
     if (!game || !definition || player_id < 0 || player_id >= game->player_count)
     {
@@ -544,10 +507,19 @@ static void Technology_RefreshAvailability(GameState *game, int player_id)
         return;
     }
 
-    for (size_t i = 0; i < sizeof(TECHNOLOGY_DEFINITIONS) / sizeof(TECHNOLOGY_DEFINITIONS[0]); ++i)
+    const DataCatalog *catalog = DataRuntime_GetCatalog();
+    if (!catalog)
     {
-        const TechnologyDefinition *definition = &TECHNOLOGY_DEFINITIONS[i];
-        TechnologyType tech = definition->type;
+        return;
+    }
+
+    for (int tech = 1; tech < TECHNOLOGY_COUNT; ++tech)
+    {
+        if (!catalog->has_technology[tech])
+        {
+            continue;
+        }
+        const TechnologyData *definition = &catalog->technologies[tech];
         if (player->researched[tech])
         {
             continue;

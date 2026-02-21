@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "game/game.h"
 #include "game/ui_scale.h"
+#include "data/data_runtime.h"
 #include "raylib.h"
 #include "palette.h"
 
@@ -23,6 +24,13 @@ static void CenterWindowOnCurrentMonitor(void);
 
 int main(void)
 {
+    char data_error[256] = {0};
+    if (!DataRuntime_LoadFromDirectory("data", data_error, (int)sizeof(data_error)))
+    {
+        fprintf(stderr, "Failed to load gameplay data: %s\n", data_error);
+        return 1;
+    }
+
     const int screenWidth = SCREEN_WIDTH;
     const int screenHeight = SCREEN_HEIGHT;
 

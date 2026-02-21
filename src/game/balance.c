@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include "balance.h"
 #include "constants.h"
+#include "../data/data_runtime.h"
 #include "raylib.h"
 
 static int *Balance_GatherRateSlot(EconomyTuning *economy, ResourceType type);
@@ -8,11 +9,23 @@ static int *Balance_GatherRateSlot(EconomyTuning *economy, ResourceType type);
 void Balance_InitEconomy(GameState *game)
 {
     game->economy = (EconomyTuning){0};
-    game->economy.unit_carry_capacity = UNIT_CARRY_CAPACITY;
-    game->economy.gather_per_cycle[RESOURCE_TYPE_FOOD] = RESOURCE_GATHER_PER_CYCLE_FOOD;
-    game->economy.gather_per_cycle[RESOURCE_TYPE_WOOD] = RESOURCE_GATHER_PER_CYCLE_WOOD;
-    game->economy.gather_per_cycle[RESOURCE_TYPE_STONE] = RESOURCE_GATHER_PER_CYCLE_STONE;
-    game->economy.gather_per_cycle[RESOURCE_TYPE_GOLD] = RESOURCE_GATHER_PER_CYCLE_GOLD;
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    if (rules)
+    {
+        game->economy.unit_carry_capacity = rules->unit_carry_capacity;
+        game->economy.gather_per_cycle[RESOURCE_TYPE_FOOD] = rules->gather_per_cycle[RESOURCE_TYPE_FOOD];
+        game->economy.gather_per_cycle[RESOURCE_TYPE_WOOD] = rules->gather_per_cycle[RESOURCE_TYPE_WOOD];
+        game->economy.gather_per_cycle[RESOURCE_TYPE_STONE] = rules->gather_per_cycle[RESOURCE_TYPE_STONE];
+        game->economy.gather_per_cycle[RESOURCE_TYPE_GOLD] = rules->gather_per_cycle[RESOURCE_TYPE_GOLD];
+    }
+    else
+    {
+        game->economy.unit_carry_capacity = UNIT_CARRY_CAPACITY;
+        game->economy.gather_per_cycle[RESOURCE_TYPE_FOOD] = RESOURCE_GATHER_PER_CYCLE_FOOD;
+        game->economy.gather_per_cycle[RESOURCE_TYPE_WOOD] = RESOURCE_GATHER_PER_CYCLE_WOOD;
+        game->economy.gather_per_cycle[RESOURCE_TYPE_STONE] = RESOURCE_GATHER_PER_CYCLE_STONE;
+        game->economy.gather_per_cycle[RESOURCE_TYPE_GOLD] = RESOURCE_GATHER_PER_CYCLE_GOLD;
+    }
     game->debug_show_tuning = false;
     game->debug_tuning_resource_type = RESOURCE_TYPE_WOOD;
 }

@@ -16,6 +16,7 @@
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../game/technology_system.h"
+#include "../data/data_runtime.h"
 #include "../core/coords.h"
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size);
@@ -677,7 +678,11 @@ static void Render_DrawHud(const GameState *game)
                 }
                 else if (player->researched[TECHNOLOGY_LOGISTICS])
                 {
-                    snprintf(research_text, sizeof(research_text), "Y Logistics: Researched (+%d pop cap)", RESEARCH_LOGISTICS_POP_CAP_BONUS);
+                    const DataCatalog *catalog = DataRuntime_GetCatalog();
+                    int bonus = (catalog && catalog->has_technology[TECHNOLOGY_LOGISTICS])
+                        ? catalog->technologies[TECHNOLOGY_LOGISTICS].pop_cap_bonus
+                        : RESEARCH_LOGISTICS_POP_CAP_BONUS;
+                    snprintf(research_text, sizeof(research_text), "Y Logistics: Researched (+%d pop cap)", bonus);
                 }
                 else
                 {
@@ -725,7 +730,11 @@ static void Render_DrawHud(const GameState *game)
                 }
                 else if (player->researched[TECHNOLOGY_HAND_CART])
                 {
-                    snprintf(cart_text, sizeof(cart_text), "U Hand Cart: Researched (+%d gather/cycle)", RESEARCH_HAND_CART_GATHER_BONUS);
+                    const DataCatalog *catalog = DataRuntime_GetCatalog();
+                    int bonus = (catalog && catalog->has_technology[TECHNOLOGY_HAND_CART])
+                        ? catalog->technologies[TECHNOLOGY_HAND_CART].gather_bonus_all_resources
+                        : RESEARCH_HAND_CART_GATHER_BONUS;
+                    snprintf(cart_text, sizeof(cart_text), "U Hand Cart: Researched (+%d gather/cycle)", bonus);
                 }
                 else
                 {
@@ -774,7 +783,11 @@ static void Render_DrawHud(const GameState *game)
                 }
                 else if (player->researched[TECHNOLOGY_PACK_FRAMES])
                 {
-                    snprintf(pack_text, sizeof(pack_text), "I Pack Frames: Researched (+%d carry)", RESEARCH_PACK_FRAMES_CARRY_BONUS);
+                    const DataCatalog *catalog = DataRuntime_GetCatalog();
+                    int bonus = (catalog && catalog->has_technology[TECHNOLOGY_PACK_FRAMES])
+                        ? catalog->technologies[TECHNOLOGY_PACK_FRAMES].carry_capacity_bonus
+                        : RESEARCH_PACK_FRAMES_CARRY_BONUS;
+                    snprintf(pack_text, sizeof(pack_text), "I Pack Frames: Researched (+%d carry)", bonus);
                 }
                 else
                 {

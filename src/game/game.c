@@ -18,6 +18,7 @@
 #include "economy_system.h"
 #include "interaction_slots.h"
 #include "technology_system.h"
+#include "../data/data_runtime.h"
 
 #define DEFAULT_MAP_PATH "maps/default_v1.map"
 
@@ -39,6 +40,9 @@ static bool Game_GetUnitPlannedNextTile(const Unit *unit, int *out_tx, int *out_
 static bool Game_UnitWillLeaveCurrentTileThisTick(const GameState *game, const bool blocked[MAX_UNITS], int unit_index);
 static void Game_UpdateSlotReservations(GameState *game);
 static float Game_ClampFloat(float value, float min_value, float max_value);
+static float Game_GetFixedDtSeconds(void);
+static float Game_GetMaxFrameSeconds(void);
+static int Game_GetMaxStepsPerFrame(void);
 void Game_Update(GameState *game, float dt);
 
 /*
@@ -190,27 +194,31 @@ void Game_UpdateFrame(GameState *game, float frame_dt)
     {
         frame_dt = 0.0f;
     }
-    if (frame_dt > SIM_MAX_FRAME_SECONDS)
+    float max_frame_seconds = Game_GetMaxFrameSeconds();
+    float fixed_dt_seconds = Game_GetFixedDtSeconds();
+    int max_steps = Game_GetMaxStepsPerFrame();
+
+    if (frame_dt > max_frame_seconds)
     {
-        frame_dt = SIM_MAX_FRAME_SECONDS;
+        frame_dt = max_frame_seconds;
     }
 
     game->sim_accumulator_seconds += frame_dt;
 
     int steps = 0;
-    while (game->sim_accumulator_seconds >= SIM_FIXED_DT_SECONDS &&
-           steps < SIM_MAX_STEPS_PER_FRAME)
+    while (game->sim_accumulator_seconds >= fixed_dt_seconds &&
+           steps < max_steps)
     {
-        Game_Update(game, SIM_FIXED_DT_SECONDS);
-        game->sim_accumulator_seconds -= SIM_FIXED_DT_SECONDS;
+        Game_Update(game, fixed_dt_seconds);
+        game->sim_accumulator_seconds -= fixed_dt_seconds;
         steps++;
     }
 
     // Guard against runaway accumulation under extreme stalls.
-    if (steps >= SIM_MAX_STEPS_PER_FRAME &&
-        game->sim_accumulator_seconds > SIM_FIXED_DT_SECONDS * 2.0f)
+    if (steps >= max_steps &&
+        game->sim_accumulator_seconds > fixed_dt_seconds * 2.0f)
     {
-        game->sim_accumulator_seconds = SIM_FIXED_DT_SECONDS * 2.0f;
+        game->sim_accumulator_seconds = fixed_dt_seconds * 2.0f;
     }
 }
 
@@ -230,8 +238,26 @@ void Game_RunTicks(GameState *game, int tick_count)
 
     for (int i = 0; i < tick_count; ++i)
     {
-        Game_Update(game, SIM_FIXED_DT_SECONDS);
+        Game_Update(game, Game_GetFixedDtSeconds());
     }
+}
+
+static float Game_GetFixedDtSeconds(void)
+{
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    return rules ? rules->fixed_dt_seconds : SIM_FIXED_DT_SECONDS;
+}
+
+static float Game_GetMaxFrameSeconds(void)
+{
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    return rules ? rules->max_frame_seconds : SIM_MAX_FRAME_SECONDS;
+}
+
+static int Game_GetMaxStepsPerFrame(void)
+{
+    const GameRulesData *rules = DataRuntime_GetGameRules();
+    return rules ? rules->max_steps_per_frame : SIM_MAX_STEPS_PER_FRAME;
 }
 
 void Game_Update(GameState *game, float dt)

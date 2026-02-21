@@ -7,6 +7,7 @@ void Test_MapLayers_Run(void);
 void Test_MapIO_Run(void);
 void Test_DataCsvLoader_Run(void);
 void Test_DataTomlLoader_Run(void);
+void Test_DataRuntime_Run(void);
 void Test_SimRng_Run(void);
 void Test_SimSignature_Run(void);
 void Test_SimDeterminism_Run(void);
