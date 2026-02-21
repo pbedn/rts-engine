@@ -15,10 +15,9 @@
 #include "build_system.h"
 #include "economy_system.h"
 
-#define DEFAULT_MAP_PATH "assets/maps/default_v1.map"
+#define DEFAULT_MAP_PATH "maps/default_v1.map"
 
-static bool Game_LoadMapOrFallback(Map *map);
-static void Game_BuildFallbackMapData(Map *map);
+static bool Game_LoadMapStrict(Map *map);
 static bool Game_FindPlayerStart(const Map *map, int player_slot, int *out_tx, int *out_ty);
 static void Game_SpawnInitialUnitsFromMap(GameState *game);
 static void Game_SpawnInitialTownCenter(GameState *game);
@@ -45,7 +44,11 @@ static float Game_ClampFloat(float value, float min_value, float max_value);
 
 void Game_Init(GameState *game)
 {
-    Game_LoadMapOrFallback(&game->map);
+    if (!Game_LoadMapStrict(&game->map))
+    {
+        Map_Init(&game->map);
+        Map_ClearAuthoredEntities(&game->map);
+    }
 
     Balance_InitEconomy(game);
 
@@ -207,30 +210,9 @@ static void Game_ApplyOwnerCombatTuning(Unit *unit)
     unit->attack_damage = 6;
 }
 
-static bool Game_LoadMapOrFallback(Map *map)
+static bool Game_LoadMapStrict(Map *map)
 {
-    if (MapIO_LoadV1(map, DEFAULT_MAP_PATH))
-    {
-        return true;
-    }
-
-    Game_BuildFallbackMapData(map);
-    return false;
-}
-
-static void Game_BuildFallbackMapData(Map *map)
-{
-    Map_Init(map);
-    Map_ClearAuthoredEntities(map);
-    map->header.seed = 1337;
-
-    Map_AddPlayerStart(map, 0, 1, 1);
-    Map_AddPlayerStart(map, 1, 40, 10);
-
-    Map_AddResourceSpawn(map, 12, 4, RESOURCE_TYPE_WOOD, 220);
-    Map_AddResourceSpawn(map, 14, 10, RESOURCE_TYPE_GOLD, 170);
-    Map_AddResourceSpawn(map, 3, 11, RESOURCE_TYPE_FOOD, 260);
-    Map_AddResourceSpawn(map, 9, 11, RESOURCE_TYPE_STONE, 240);
+    return MapIO_LoadV1(map, DEFAULT_MAP_PATH);
 }
 
 static bool Game_FindPlayerStart(const Map *map, int player_slot, int *out_tx, int *out_ty)
@@ -294,12 +276,18 @@ static void Game_SpawnInitialUnitsFromMap(GameState *game)
         {2, 1}
     };
 
-    int start0_tx = 1;
-    int start0_ty = 1;
-    int start1_tx = 40;
-    int start1_ty = 10;
-    (void)Game_FindPlayerStart(&game->map, 0, &start0_tx, &start0_ty);
-    (void)Game_FindPlayerStart(&game->map, 1, &start1_tx, &start1_ty);
+    int start0_tx = 0;
+    int start0_ty = 0;
+    int start1_tx = 0;
+    int start1_ty = 0;
+    if (!Game_FindPlayerStart(&game->map, 0, &start0_tx, &start0_ty))
+    {
+        return;
+    }
+    if (!Game_FindPlayerStart(&game->map, 1, &start1_tx, &start1_ty))
+    {
+        return;
+    }
 
     for (int i = 0; i < (int)(sizeof(p0_offsets) / sizeof(p0_offsets[0])); ++i)
     {
@@ -313,13 +301,11 @@ static void Game_SpawnInitialUnitsFromMap(GameState *game)
 
 static void Game_SpawnInitialTownCenter(GameState *game)
 {
-    int start_tx = 1;
-    int start_ty = 1;
-    (void)Game_FindPlayerStart(&game->map, 0, &start_tx, &start_ty);
-    if (!Map_IsInside(&game->map, start_tx, start_ty))
+    int start_tx = 0;
+    int start_ty = 0;
+    if (!Game_FindPlayerStart(&game->map, 0, &start_tx, &start_ty))
     {
-        start_tx = 1;
-        start_ty = 1;
+        return;
     }
 
     Building_Init(
