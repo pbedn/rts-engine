@@ -176,7 +176,18 @@ void Render_DrawEditorScene(const GameState *game)
         if (spawn->type == RESOURCE_TYPE_WOOD) c = (Color){130, 96, 58, 230};
         if (spawn->type == RESOURCE_TYPE_STONE) c = (Color){170, 170, 170, 230};
         if (spawn->type == RESOURCE_TYPE_GOLD) c = (Color){212, 182, 72, 230};
-        DrawCircle(world_x + spawn->tx * TILE_SIZE + TILE_SIZE / 2, world_y + spawn->ty * TILE_SIZE + TILE_SIZE / 2, 8.0f, c);
+        int center_x = world_x + spawn->tx * TILE_SIZE + TILE_SIZE / 2;
+        int center_y = world_y + spawn->ty * TILE_SIZE + TILE_SIZE / 2;
+        DrawCircle(center_x, center_y, 8.0f, c);
+
+        char amount_text[16];
+        snprintf(amount_text, sizeof(amount_text), "%d", spawn->amount);
+        int amount_font_size = 9;
+        int amount_w = MeasureText(amount_text, amount_font_size);
+        int amount_x = center_x - amount_w / 2;
+        int amount_y = center_y + 9;
+        DrawText(amount_text, amount_x + 1, amount_y + 1, amount_font_size, (Color){16, 18, 22, 220});
+        DrawText(amount_text, amount_x, amount_y, amount_font_size, (Color){236, 242, 248, 235});
     }
 
     for (int i = 0; i < game->map.player_start_count; ++i)
