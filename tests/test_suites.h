@@ -7,6 +7,7 @@ void Test_MapLayers_Run(void);
 void Test_MapIO_Run(void);
 void Test_SlotReservations_Run(void);
 void Test_CrowdFlow_Run(void);
+void Test_GroupOrders_Run(void);
 void Test_UnitAndCommand_Run(void);
 void Test_GameState_Run(void);
 void Test_GameIntegration_Run(void);

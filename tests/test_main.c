@@ -12,6 +12,7 @@ int main(void)
     Test_MapIO_Run();
     Test_SlotReservations_Run();
     Test_CrowdFlow_Run();
+    Test_GroupOrders_Run();
     Test_UnitAndCommand_Run();
     Test_GameState_Run();
     Test_GameIntegration_Run();

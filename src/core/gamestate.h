@@ -172,6 +172,7 @@ typedef struct {
 	bool menu_map_picker_open;
 	char menu_status[128];
 	bool menu_status_error;
+	int next_order_group_id;
 	SlotReservationGrid slot_reservations;
 } GameState;
 

@@ -111,6 +111,8 @@ typedef struct {
 	int stuck_repath_attempts;
 	float stuck_repath_cooldown_seconds;
 	int crowd_defer_ticks;
+	int order_group_id;
+	int group_leader_id;
 	int reserved_slot_tx;
 	int reserved_slot_ty;
 	SlotReservationPurpose reserved_slot_purpose;

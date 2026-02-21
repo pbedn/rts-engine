@@ -90,6 +90,7 @@ void Game_Init(GameState *game)
     game->menu_map_scroll = 0;
     game->menu_focus_index = 0;
     game->menu_map_picker_open = false;
+    game->next_order_group_id = 1;
     strncpy(game->menu_status, "Ready", sizeof(game->menu_status) - 1);
     game->menu_status[sizeof(game->menu_status) - 1] = '\0';
     game->menu_status_error = false;
@@ -141,6 +142,7 @@ static void Game_ResetMatchState(GameState *game)
 
     game->time = 0.0f;
     game->sim_tick = 0;
+    game->next_order_group_id = 1;
 
     game->players[0].stockpile = (ResourceStockpile){ .food = 200, .wood = 200, .stone = 150, .gold = 100 };
     game->players[1].stockpile = (ResourceStockpile){0};
