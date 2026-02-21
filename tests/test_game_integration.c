@@ -155,6 +155,41 @@ static void test_training_queue_deterministic_multi_spawn(void)
     assert(town_center->training_progress_seconds == 0.0f);
 }
 
+static void test_age_up_request_spends_resources_and_completes(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    Building *town_center = &game.buildings[0];
+    assert(town_center->active);
+    assert(town_center->type == BUILDING_TYPE_TOWN_CENTER);
+
+    game.selected_building_id = town_center->id;
+    game.players[0].stockpile.food = 1000;
+    game.players[0].stockpile.wood = 1000;
+
+    int food_before = game.players[0].stockpile.food;
+    int wood_before = game.players[0].stockpile.wood;
+    int age_before = (int)game.players[0].age;
+
+    game.input.has_age_up_request = true;
+    game.input.age_up_player_id = 0;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.players[0].age_up_in_progress);
+    assert(game.players[0].stockpile.food == food_before - AGE_UP_FOOD_COST);
+    assert(game.players[0].stockpile.wood == wood_before - AGE_UP_WOOD_COST);
+
+    for (int i = 0; i < 2000 && game.players[0].age_up_in_progress; ++i)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+    }
+
+    assert(!game.players[0].age_up_in_progress);
+    assert((int)game.players[0].age == age_before + 1);
+}
+
 static void test_town_center_rally_on_resource_starts_gathering_after_spawn(void)
 {
     GameState game = (GameState){0};
@@ -592,6 +627,7 @@ void Test_GameIntegration_Run(void)
     test_build_assist_reassigns_builder_immediately();
     test_enemy_units_use_default_combat_stats();
     test_training_queue_deterministic_multi_spawn();
+    test_age_up_request_spends_resources_and_completes();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();
     test_scene_toggle_roundtrip();

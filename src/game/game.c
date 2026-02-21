@@ -17,6 +17,7 @@
 #include "build_system.h"
 #include "economy_system.h"
 #include "interaction_slots.h"
+#include "technology_system.h"
 
 #define DEFAULT_MAP_PATH "maps/default_v1.map"
 
@@ -282,6 +283,12 @@ void Game_Update(GameState *game, float dt)
         game->input.has_train_request = false;
     }
 
+    if (game->input.has_age_up_request)
+    {
+        TechnologySystem_HandleAgeUpRequest(game);
+        game->input.has_age_up_request = false;
+    }
+
     if (game->input.has_gather_order)
     {
         OrderSystem_HandleGatherOrder(game);
@@ -319,6 +326,7 @@ void Game_Update(GameState *game, float dt)
     Game_RepathStuckUnits(game, dt);
     BuildSystem_UpdateConstruction(game, dt);
     BuildSystem_UpdateTrainingQueues(game, dt);
+    TechnologySystem_Update(game, dt);
     EconomySystem_UpdateResourceJobs(game, dt);
     CombatAI_UpdateAI(game);
     CombatAI_UpdateCombat(game);

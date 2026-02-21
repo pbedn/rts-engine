@@ -130,6 +130,19 @@ void Input_Process(GameState *game)
         game->input.has_train_request = true;
         game->input.train_building_id = game->selected_building_id;
     }
+    if (!game->build_mode_enabled && IsKeyPressed(KEY_R) && game->selected_building_id >= 0)
+    {
+        int building_id = game->selected_building_id;
+        if (building_id >= 0 && building_id < game->building_count)
+        {
+            const Building *building = &game->buildings[building_id];
+            if (building->active && building->owner_id == 0 && building->type == BUILDING_TYPE_TOWN_CENTER)
+            {
+                game->input.has_age_up_request = true;
+                game->input.age_up_player_id = 0;
+            }
+        }
+    }
 
     if (game->build_mode_enabled && IsKeyPressed(KEY_ONE))
     {

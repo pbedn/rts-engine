@@ -4,6 +4,14 @@
 #include <stdbool.h>
 #include "resource.h"
 
+typedef enum
+{
+    PLAYER_AGE_1 = 1,
+    PLAYER_AGE_2 = 2,
+    PLAYER_AGE_3 = 3,
+    PLAYER_AGE_4 = 4
+} PlayerAge;
+
 typedef struct
 {
     int id;
@@ -12,6 +20,10 @@ typedef struct
     ResourceStockpile stockpile;
     int population_used;
     int population_cap;
+    PlayerAge age;
+    bool age_up_in_progress;
+    float age_up_progress_seconds;
+    float age_up_total_seconds;
 } PlayerState;
 
 void Player_Init(PlayerState *player, int id, int starting_pop_cap);

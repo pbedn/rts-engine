@@ -29,7 +29,7 @@
 #define MENU_RES_MONITOR_H 900
 #define MENU_RES_LAPTOP_W 1024
 #define MENU_RES_LAPTOP_H 576
-#define GAME_VERSION_TEXT "v0.4.10.4-dev"
+#define GAME_VERSION_TEXT "v0.5.1-dev"
 
 // Fixed-step simulation timing foundation (Phase 4.10).
 #define SIM_FIXED_DT_SECONDS (1.0f / 30.0f)
@@ -66,3 +66,10 @@
 // Phase A3.5
 #define TRAIN_VILLAGER_FOOD_COST 50
 #define TRAIN_VILLAGER_TIME_SECONDS 8.0f
+
+// Phase 5.1 (technology/age foundation)
+#define AGE_UP_FOOD_COST 120
+#define AGE_UP_WOOD_COST 60
+#define AGE_UP_STONE_COST 0
+#define AGE_UP_GOLD_COST 0
+#define AGE_UP_TIME_SECONDS 18.0f

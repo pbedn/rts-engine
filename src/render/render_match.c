@@ -408,7 +408,8 @@ static void Render_DrawHud(const GameState *game)
     snprintf(
         stockpile_text,
         sizeof(stockpile_text),
-        "P0 F:%d W:%d S:%d G:%d Pop:%d/%d",
+        "P0 Age:%d F:%d W:%d S:%d G:%d Pop:%d/%d",
+        (int)game->players[0].age,
         game->players[0].stockpile.food,
         game->players[0].stockpile.wood,
         game->players[0].stockpile.stone,
@@ -602,6 +603,37 @@ static void Render_DrawHud(const GameState *game)
                     can_train ? "Ready" : reason
                 );
                 DrawText(train_text, info_x, y, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
+                y += 20;
+                const PlayerState *player = &game->players[b->owner_id];
+                bool can_age_up = !player->age_up_in_progress &&
+                                  player->age < PLAYER_AGE_4 &&
+                                  player->stockpile.food >= AGE_UP_FOOD_COST &&
+                                  player->stockpile.wood >= AGE_UP_WOOD_COST &&
+                                  player->stockpile.stone >= AGE_UP_STONE_COST &&
+                                  player->stockpile.gold >= AGE_UP_GOLD_COST;
+                char age_text[160];
+                if (player->age_up_in_progress && player->age_up_total_seconds > 0.0f)
+                {
+                    float age_ratio = player->age_up_progress_seconds / player->age_up_total_seconds;
+                    if (age_ratio < 0.0f)
+                    {
+                        age_ratio = 0.0f;
+                    }
+                    if (age_ratio > 1.0f)
+                    {
+                        age_ratio = 1.0f;
+                    }
+                    snprintf(age_text, sizeof(age_text), "R Age Up: %.0f%%", age_ratio * 100.0f);
+                }
+                else if (player->age >= PLAYER_AGE_4)
+                {
+                    snprintf(age_text, sizeof(age_text), "R Age Up: Max Age");
+                }
+                else
+                {
+                    snprintf(age_text, sizeof(age_text), "R Age Up (F:%d W:%d): %s", AGE_UP_FOOD_COST, AGE_UP_WOOD_COST, can_age_up ? "Ready" : "Missing resources");
+                }
+                DrawText(age_text, info_x, y, 14, can_age_up || player->age_up_in_progress ? (Color){160, 220, 255, 240} : (Color){255, 170, 140, 255});
                 y += 20;
                 DrawText("RMB sets rally point", info_x, y, 14, (Color){150, 210, 255, 240});
                 y += 20;

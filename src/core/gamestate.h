@@ -56,6 +56,8 @@ typedef struct {
 
 	bool has_train_request;
 	int train_building_id;
+	bool has_age_up_request;
+	int age_up_player_id;
 
 	bool has_build_assist_request;
 	int assist_building_id;
