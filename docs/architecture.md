@@ -245,6 +245,17 @@ Learning:
 - Hybrid architecture: global planner + local resolver + task-level reservations
 - Deterministic crowd handling under high unit density
 
+### Phase 4.10 – Simulation Foundation Hardening (Advanced)
+
+- Introduce fixed-step simulation scheduling with bounded catch-up.
+- Keep render frame delta decoupled from simulation tick delta.
+- Add deterministic RNG utility with explicit state ownership.
+- Add repeatability checks (same input sequence => same simulation signature).
+
+Learning:
+- Deterministic timing architecture
+- Reproducible simulation utilities for replays and AI testing
+
 ## 7. Future Advanced Systems
 
 Not early, but roadmap:

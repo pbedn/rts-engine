@@ -5,6 +5,8 @@ void Test_Pathfinding_Run(void);
 void Test_MapAndCoords_Run(void);
 void Test_MapLayers_Run(void);
 void Test_MapIO_Run(void);
+void Test_SimRng_Run(void);
+void Test_FixedStep_Run(void);
 void Test_SlotReservations_Run(void);
 void Test_CrowdFlow_Run(void);
 void Test_GroupOrders_Run(void);

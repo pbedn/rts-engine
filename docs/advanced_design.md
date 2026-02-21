@@ -94,7 +94,7 @@ Keep current principles:
 
 ## 3. Advanced Phases
 
-### Phase A1 - Multi-Resource Economy
+### Phase 1.1 - Multi-Resource Economy
 Goal:
 - Add `Food/Wood/Stone/Gold`.
 - Extend resource nodes by type and yield rate.
@@ -103,7 +103,7 @@ Deliverables:
 - Typed resources, per-player inventory, gather balancing constants.
 - Deterministic gather accounting tests.
 
-### Phase A2 - Player Model and Population
+### Phase 2.1 - Player Model and Population
 Goal:
 - Introduce `Player` entity and ownership for all assets.
 - Population usage/cap system.
@@ -111,7 +111,7 @@ Deliverables:
 - `PlayerState`, pop cap buildings, unit pop cost checks.
 - Defeat if no surviving critical assets (configurable rule).
 
-### Phase A2.5 - Unit Locomotion Model Upgrade
+### Phase 2.5 - Unit Locomotion Model Upgrade
 Goal:
 - Move units from strict tile occupancy to continuous movement occupancy.
 - Keep terrain/buildings/resources as tile blockers.
@@ -121,7 +121,7 @@ Deliverables:
 - Grid pathfinding retained; path execution becomes continuous with crowd handling.
 - Group movement pressure tests to avoid deadlocks and unit clumping.
 
-### Phase A2.6 - Readability and UX Layer (No Art/Audio)
+### Phase 2.6 - Readability and UX Layer (No Art/Audio)
 Goal:
 - Make the shape-based simulation clearly playable before deeper systems.
 Deliverables:
@@ -131,7 +131,7 @@ Deliverables:
 - Expanded HUD: resources, pop, selected-unit summary, alerts.
 - Optional logic-only minimap for battlefield awareness.
 
-### Phase A3 - Construction Pipeline
+### Phase 3.1 - Construction Pipeline
 Goal:
 - Construction takes time and builder commitment.
 - Building blueprints define cost, size, build time, prerequisites.
@@ -139,7 +139,7 @@ Deliverables:
 - `BuildingType` definitions.
 - Build progress system, interruption/cancel behavior.
 
-### Phase A3.5 - Production UX Layer
+### Phase 3.5 - Production UX Layer
 Goal:
 - Make construction/training systems operationally readable.
 Deliverables:
@@ -147,7 +147,7 @@ Deliverables:
 - Disabled-action reasons in HUD (cost/prereq/pop-cap).
 - Rally point and spawn feedback markers.
 
-### Phase A4 - Unit Production System
+### Phase 4.1 - Unit Production System
 Goal:
 - Train units from building queues.
 - Spawn validation and rally points.
@@ -155,7 +155,7 @@ Deliverables:
 - Production queues, queue UI data (logic only), unit templates.
 - Cost/time deduction and deterministic spawn timing.
 
-### Phase A4.6 - Map System Upgrade
+### Phase 4.6 - Map System Upgrade
 Goal:
 - Build a robust, data-driven map system suitable for long-term RTS growth.
 Deliverables:
@@ -164,7 +164,7 @@ Deliverables:
 - Deterministic map load/save format with versioning support.
 - Validation pipeline for map integrity (bounds, blocked zones, unreachable critical spawns).
 
-### Phase A4.7 - Map Editor
+### Phase 4.7 - Map Editor
 Goal:
 - Create an in-project editor workflow for authoring and iterating RTS maps quickly.
 Deliverables:
@@ -194,7 +194,15 @@ Deliverables:
 - Deterministic incremental replan policy (budgeted retries, cooldowns, bounded fallback).
 - Stress tests for choke points, resource drop-off crowding, and multi-attacker convergence.
 
-### Phase A5 - Technology and Age Advancement
+### Phase 4.10 - Simulation Foundation Hardening
+Goal:
+- Lock simulation timing and deterministic utility layer before tech progression.
+Deliverables:
+- Fixed-step simulation loop with bounded catch-up and frame-delta clamp.
+- Deterministic RNG utility with explicit GameState-owned seed/state.
+- Determinism verification tests for repeated runs under identical inputs.
+
+### Phase 5 - Technology and Age Advancement
 Goal:
 - Add tech tree and age-up progression.
 - Unlock units/buildings/upgrades by age and prerequisites.
@@ -202,7 +210,7 @@ Deliverables:
 - Tech graph data, research queue, upgrade modifiers.
 - Age transition with global unlock propagation.
 
-### Phase A6 - Combat Model Upgrade
+### Phase 6 - Combat Model Upgrade
 Goal:
 - Replace flat damage with armor/pierce/class interactions.
 - Add ranged projectiles and hit timing.
@@ -210,7 +218,7 @@ Deliverables:
 - Unit combat stats schema, projectile subsystem.
 - Targeting priorities, attack-move behavior.
 
-### Phase A6.5 - Combat Readability Layer
+### Phase 6.5 - Combat Readability Layer
 Goal:
 - Improve tactical clarity without art/sound dependencies.
 Deliverables:
@@ -218,7 +226,7 @@ Deliverables:
 - Target/focus indicators and hit feedback.
 - Better visibility of unit roles and threat focus.
 
-### Phase A7 - Formations and Group Commands
+### Phase 7 - Formations and Group Commands
 Goal:
 - Stable control groups and formation movement.
 - Better multi-unit command execution.
@@ -226,14 +234,14 @@ Deliverables:
 - Group IDs, formation offsets, regroup logic.
 - Collision stress tests.
 
-### Phase A8 - Vision and Fog of War
+### Phase 8 - Vision and Fog of War
 Goal:
 - Implement LOS and fog memory per player.
 Deliverables:
 - Visibility grids (`visible`, `explored`) per player.
 - Enemy information gating based on visibility.
 
-### Phase A8.5 - Fog and Intel UX Layer
+### Phase 8.5 - Fog and Intel UX Layer
 Goal:
 - Make fog-of-war information readable and actionable.
 Deliverables:
@@ -241,35 +249,35 @@ Deliverables:
 - Last-known enemy ghosting/silhouette markers.
 - Scouting and contact alerts in HUD.
 
-### Phase A9 - Map Objects and Economy Extensions
+### Phase 9 - Map Objects and Economy Extensions
 Goal:
 - Add farms/berries/hunt/fish style renewable/depleting economy mix.
 - Add drop-off specialization and efficiency modifiers.
 Deliverables:
 - Resource lifecycle rules and worker task switching.
 
-### Phase A10 - Rule System and Victory Conditions
+### Phase 10 - Rule System and Victory Conditions
 Goal:
 - Robust configurable match rules.
 Deliverables:
 - Standard annihilation victory.
 - Optional timer/wonder/score rule hooks.
 
-### Phase A11 - Strategic AI
+### Phase 11 - Strategic AI
 Goal:
 - AI can play full match loop (eco -> tech -> army -> attack).
 Deliverables:
 - Build orders, adaptive worker allocation, scouting assumptions.
 - Army production + attack timing logic.
 
-### Phase A12 - Determinism, Replay, Save/Load
+### Phase 12 - Determinism, Replay, Save/Load
 Goal:
 - Simulation reliability for long matches.
 Deliverables:
 - Fixed tick loop, deterministic RNG handling.
 - Replay event log and snapshot/load format.
 
-### Phase A12.5 - Debug and Replay Inspector
+### Phase 12.5 - Debug and Replay Inspector
 Goal:
 - Improve balance iteration and desync/debug speed.
 Deliverables:
@@ -277,7 +285,7 @@ Deliverables:
 - Overlay toggles for pathing, collision, AI states, and economy rates.
 - Replay inspection hooks for core events.
 
-### Phase A13 - Scale and Optimization
+### Phase 13 - Scale and Optimization
 Goal:
 - Support AoE-like match scale smoothly.
 Deliverables:
@@ -289,10 +297,10 @@ Deliverables:
 ## 4. Implementation Order Notes
 
 Recommended strict order:
-1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A4.6 -> A4.7 -> 4.8 -> 4.9 -> A5` (economy/ownership/locomotion/ux, map foundation, then unit-flow stability)
-2. `A6 -> A6.5 -> A7 -> A8 -> A8.5` (combat/control/visibility with readability support)
-3. `A9 -> A10 -> A11` (full game loop + AI)
-4. `A12 -> A12.5 -> A13` (stability/debugability/performance hardening)
+1. `1.1 -> 2.1 -> 2.5 -> 2.6 -> 3.1 -> 3.5 -> 4.1 -> 4.6 -> 4.7 -> 4.8 -> 4.9 -> 4.10 -> 5` (economy/ownership/locomotion/ux, map foundation, unit-flow stability, then simulation foundation before tech)
+2. `6 -> 6.5 -> 7 -> 8 -> 8.5` (combat/control/visibility with readability support)
+3. `9 -> 10 -> 11` (full game loop + AI)
+4. `12 -> 12.5 -> 13` (stability/debugability/performance hardening)
 
 Rationale:
 - Economy and production systems are prerequisites for meaningful strategy.

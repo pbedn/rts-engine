@@ -38,6 +38,7 @@ static bool Game_GetUnitPlannedNextTile(const Unit *unit, int *out_tx, int *out_
 static bool Game_UnitWillLeaveCurrentTileThisTick(const GameState *game, const bool blocked[MAX_UNITS], int unit_index);
 static void Game_UpdateSlotReservations(GameState *game);
 static float Game_ClampFloat(float value, float min_value, float max_value);
+void Game_Update(GameState *game, float dt);
 
 /*
     Game module orchestrates subsystems.
@@ -148,6 +149,8 @@ static void Game_ResetMatchState(GameState *game)
 
     game->players[0].stockpile = (ResourceStockpile){ .food = 200, .wood = 200, .stone = 150, .gold = 100 };
     game->players[1].stockpile = (ResourceStockpile){0};
+    game->sim_accumulator_seconds = 0.0f;
+    SimRng_Seed(&game->sim_rng_state, game->map.header.seed);
     game->debug_draw_pathfinding = false;
     game->debug_last_path = (Path){0};
     game->build_mode_enabled = false;
@@ -165,6 +168,49 @@ void Game_ProcessInput(GameState *game)
 {
     // Input modifies simulation state via commands
     Input_Process(game);
+}
+
+/*
+    Fixed-step frame driver.
+
+    How it works:
+    - accumulate render frame delta in `sim_accumulator_seconds`
+    - run zero or more fixed simulation ticks (`SIM_FIXED_DT_SECONDS`)
+    - cap catch-up work per frame to avoid spiral-of-death stalls
+*/
+void Game_UpdateFrame(GameState *game, float frame_dt)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    if (frame_dt < 0.0f)
+    {
+        frame_dt = 0.0f;
+    }
+    if (frame_dt > SIM_MAX_FRAME_SECONDS)
+    {
+        frame_dt = SIM_MAX_FRAME_SECONDS;
+    }
+
+    game->sim_accumulator_seconds += frame_dt;
+
+    int steps = 0;
+    while (game->sim_accumulator_seconds >= SIM_FIXED_DT_SECONDS &&
+           steps < SIM_MAX_STEPS_PER_FRAME)
+    {
+        Game_Update(game, SIM_FIXED_DT_SECONDS);
+        game->sim_accumulator_seconds -= SIM_FIXED_DT_SECONDS;
+        steps++;
+    }
+
+    // Guard against runaway accumulation under extreme stalls.
+    if (steps >= SIM_MAX_STEPS_PER_FRAME &&
+        game->sim_accumulator_seconds > SIM_FIXED_DT_SECONDS * 2.0f)
+    {
+        game->sim_accumulator_seconds = SIM_FIXED_DT_SECONDS * 2.0f;
+    }
 }
 
 void Game_Update(GameState *game, float dt)

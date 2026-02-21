@@ -29,7 +29,12 @@
 #define MENU_RES_MONITOR_H 900
 #define MENU_RES_LAPTOP_W 1024
 #define MENU_RES_LAPTOP_H 576
-#define GAME_VERSION_TEXT "v0.4.9.5.2-dev"
+#define GAME_VERSION_TEXT "v0.4.10.1-dev"
+
+// Fixed-step simulation timing foundation (Phase 4.10).
+#define SIM_FIXED_DT_SECONDS (1.0f / 30.0f)
+#define SIM_MAX_FRAME_SECONDS 0.25f
+#define SIM_MAX_STEPS_PER_FRAME 8
 
 // Phase 5
 #define BUILDING_FOOTPRINT_W 2

@@ -46,10 +46,10 @@ int main(void)
     while (!WindowShouldClose())
     {
         UiScale_Update();
-        float dt = GetFrameTime();  // Time since last frame (seconds)
+        float dt = GetFrameTime();  // Render-frame delta (seconds)
 
         Game_ProcessInput(&game);
-        Game_Update(&game, dt);
+        Game_UpdateFrame(&game, dt);
 
         BeginDrawing();
         ClearBackground(BLACK);

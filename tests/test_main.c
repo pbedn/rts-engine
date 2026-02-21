@@ -10,6 +10,8 @@ int main(void)
     Test_MapAndCoords_Run();
     Test_MapLayers_Run();
     Test_MapIO_Run();
+    Test_SimRng_Run();
+    Test_FixedStep_Run();
     Test_SlotReservations_Run();
     Test_CrowdFlow_Run();
     Test_GroupOrders_Run();

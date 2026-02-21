@@ -11,6 +11,7 @@
 #include "text_box.h"
 #include "map_io.h"
 #include "slot_reservations.h"
+#include "sim_rng.h"
 
 /*
     GameState is the single in-memory snapshot of the whole match.
@@ -148,6 +149,8 @@ typedef struct {
 	EconomyTuning economy;
 	float time;
 	uint32_t sim_tick;
+	float sim_accumulator_seconds;
+	uint32_t sim_rng_state;
 
 	// debug pathfinding
 	Path debug_last_path;
