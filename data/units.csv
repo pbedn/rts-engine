@@ -1,0 +1,3 @@
+# Unit balance table
+id,name,population_cost,max_health,attack_damage,attack_range_tiles,attack_cooldown_seconds,train_time_seconds,cost_food,cost_wood,cost_stone,cost_gold
+villager,Villager,1,100,10,1,0.7,8.0,50,0,0,0

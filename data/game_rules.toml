@@ -1,0 +1,29 @@
+[simulation]
+fixed_dt_seconds = 0.0333333333
+max_frame_seconds = 0.25
+max_steps_per_frame = 8
+
+[economy]
+unit_carry_capacity = 30
+gather_food = 12
+gather_wood = 10
+gather_stone = 8
+gather_gold = 7
+
+[ai]
+aggro_range_tiles = 8
+
+[age_up]
+time_seconds = 18.0
+age2_food = 120
+age2_wood = 60
+age2_stone = 0
+age2_gold = 0
+age3_food = 240
+age3_wood = 120
+age3_stone = 50
+age3_gold = 0
+age4_food = 360
+age4_wood = 220
+age4_stone = 0
+age4_gold = 120

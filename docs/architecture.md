@@ -206,6 +206,16 @@ Learning:
 Learning:
 - Spatial constraints
 
+### Phase 5.9 – Data-Driven Definitions
+
+- Move gameplay/balance values to `data/` flat files (CSV + TOML).
+- Keep simulation logic in C modules, keep tunable values in data files.
+- Add strict loaders with fail-fast validation and deterministic tests.
+
+Learning:
+- Data-driven architecture
+- Schema validation and runtime config ownership
+
 ### Phase 6 – Resources
 
 - Resource nodes

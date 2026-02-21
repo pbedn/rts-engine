@@ -1,0 +1,5 @@
+# Building balance table
+id,name,width,height,min_age,pop_cap_bonus,build_time_seconds,cost_food,cost_wood,cost_stone,cost_gold,prerequisite
+town_center,Town Center,2,2,1,5,10.0,0,0,0,0,none
+house,House,2,2,1,5,4.0,0,35,0,0,town_center
+storage_pit,Storage Pit,2,2,2,0,5.0,0,55,0,0,town_center

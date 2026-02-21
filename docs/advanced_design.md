@@ -210,6 +210,43 @@ Deliverables:
 - Tech graph data, research queue, upgrade modifiers.
 - Age transition with global unlock propagation.
 
+### Phase 5.9 - Data-Driven Gameplay Definitions
+Goal:
+- Move balance/config values from C constants into flat data files so tuning does not require recompilation.
+Deliverables:
+- `data/` root directory with CSV tables for units/buildings/technologies and TOML for global rules.
+- Strict loaders with clear parse/validation errors (file + line context).
+- Runtime data catalog API used as the single source of loaded definitions.
+- Deterministic tests for CSV and TOML parsing/validation paths.
+
+### Phase 5.9.1 - CSV Gameplay Tables
+Goal:
+- Introduce tabular balance data for units, buildings, and technologies.
+Deliverables:
+- CSV schema with stable IDs and fixed headers.
+- Loader + validation (unknown IDs, duplicates, missing rows).
+
+### Phase 5.9.2 - TOML Global Rules
+Goal:
+- Introduce non-tabular game rule config in TOML.
+Deliverables:
+- Loader for simulation/economy/AI/age-up rule sections.
+- Required-key validation to avoid silent defaults.
+
+### Phase 5.9.3 - Runtime Integration
+Goal:
+- Wire loaded data into game systems in place of hardcoded constants.
+Deliverables:
+- Systems read from runtime data catalog (unit/building/tech/rules).
+- Startup failure path when data is invalid or incomplete.
+
+### Phase 5.9.4 - Authoring Workflow
+Goal:
+- Improve balancing iteration speed and safety.
+Deliverables:
+- Data validation command path (`make test` covered).
+- Documentation for schema evolution and future editor compatibility.
+
 ### Phase 6 - Combat Model Upgrade
 Goal:
 - Replace flat damage with armor/pierce/class interactions.

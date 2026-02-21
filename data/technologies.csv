@@ -1,0 +1,5 @@
+# Technology balance table
+id,name,min_age,prerequisite,cost_food,cost_wood,cost_stone,cost_gold,research_time_seconds,pop_cap_bonus,gather_bonus_all_resources,carry_capacity_bonus
+logistics,Logistics,2,none,180,120,0,0,14.0,5,0,0
+hand_cart,Hand Cart,3,logistics,220,140,40,0,16.0,0,1,0
+pack_frames,Pack Frames,3,hand_cart,180,90,60,0,12.0,0,0,8
