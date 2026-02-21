@@ -173,6 +173,16 @@ Deliverables:
 - Save/load integration with runtime map format.
 - Editor-side validation preview (walkability, buildability, spawn sanity).
 
+### Phase 4.8 - Unit Flow and Anti-Blocking
+Goal:
+- Make multi-unit movement robust under crowding so units do not deadlock each other.
+Deliverables:
+- Hybrid movement model: global grid pathfinding + local steering/separation.
+- Soft dynamic unit blocking (terrain/buildings remain hard blockers).
+- Interaction slotting/reservations around gather/build/attack targets.
+- Stuck detection with incremental repath and symmetry-breaking fallback.
+- Deterministic regression scenarios for crowding near resources, buildings, and melee targets.
+
 ### Phase A5 - Technology and Age Advancement
 Goal:
 - Add tech tree and age-up progression.
@@ -268,7 +278,7 @@ Deliverables:
 ## 4. Implementation Order Notes
 
 Recommended strict order:
-1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A4.6 -> A4.7 -> A5` (economy/ownership/locomotion/ux and map foundation first)
+1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A4.6 -> A4.7 -> 4.8 -> A5` (economy/ownership/locomotion/ux, map foundation, then unit-flow stability)
 2. `A6 -> A6.5 -> A7 -> A8 -> A8.5` (combat/control/visibility with readability support)
 3. `A9 -> A10 -> A11` (full game loop + AI)
 4. `A12 -> A12.5 -> A13` (stability/debugability/performance hardening)
@@ -277,6 +287,7 @@ Rationale:
 - Economy and production systems are prerequisites for meaningful strategy.
 - Continuous locomotion before production/combat expansion prevents heavy rework.
 - A stronger map system and editor before deep tech/combat expansion reduces content bottlenecks.
+- Dedicated anti-blocking phase prevents late-stage rewrites in economy/combat behaviors.
 - Readability layers should ship alongside core systems, not after them.
 - Advanced combat without production/tech causes rework.
 - AI should be implemented after systemic rules are stable.
