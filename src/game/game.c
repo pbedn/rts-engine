@@ -225,7 +225,7 @@ static void Game_BuildFallbackMapData(Map *map)
     map->header.seed = 1337;
 
     Map_AddPlayerStart(map, 0, 1, 1);
-    Map_AddPlayerStart(map, 1, 14, 5);
+    Map_AddPlayerStart(map, 1, 40, 10);
 
     Map_AddResourceSpawn(map, 12, 4, RESOURCE_TYPE_WOOD, 220);
     Map_AddResourceSpawn(map, 14, 10, RESOURCE_TYPE_GOLD, 170);
@@ -296,8 +296,8 @@ static void Game_SpawnInitialUnitsFromMap(GameState *game)
 
     int start0_tx = 1;
     int start0_ty = 1;
-    int start1_tx = 14;
-    int start1_ty = 5;
+    int start1_tx = 40;
+    int start1_ty = 10;
     (void)Game_FindPlayerStart(&game->map, 0, &start0_tx, &start0_ty);
     (void)Game_FindPlayerStart(&game->map, 1, &start1_tx, &start1_ty);
 
