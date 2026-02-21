@@ -15,6 +15,7 @@
 #include "../game/ui_containers.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
+#include "../game/technology_system.h"
 #include "../core/coords.h"
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size);
@@ -605,12 +606,9 @@ static void Render_DrawHud(const GameState *game)
                 DrawText(train_text, info_x, y, 14, can_train ? (Color){120, 240, 140, 255} : (Color){255, 170, 140, 255});
                 y += 20;
                 const PlayerState *player = &game->players[b->owner_id];
-                bool can_age_up = !player->age_up_in_progress &&
-                                  player->age < PLAYER_AGE_4 &&
-                                  player->stockpile.food >= AGE_UP_FOOD_COST &&
-                                  player->stockpile.wood >= AGE_UP_WOOD_COST &&
-                                  player->stockpile.stone >= AGE_UP_STONE_COST &&
-                                  player->stockpile.gold >= AGE_UP_GOLD_COST;
+                ResourceStockpile age_cost = (ResourceStockpile){0};
+                const char *age_reason = "Ready";
+                bool can_age_up = TechnologySystem_QueryAgeUp(game, b->owner_id, &age_cost, &age_reason);
                 char age_text[160];
                 if (player->age_up_in_progress && player->age_up_total_seconds > 0.0f)
                 {
@@ -631,7 +629,16 @@ static void Render_DrawHud(const GameState *game)
                 }
                 else
                 {
-                    snprintf(age_text, sizeof(age_text), "R Age Up (F:%d W:%d): %s", AGE_UP_FOOD_COST, AGE_UP_WOOD_COST, can_age_up ? "Ready" : "Missing resources");
+                    snprintf(
+                        age_text,
+                        sizeof(age_text),
+                        "R Age Up (F:%d W:%d S:%d G:%d): %s",
+                        age_cost.food,
+                        age_cost.wood,
+                        age_cost.stone,
+                        age_cost.gold,
+                        can_age_up ? "Ready" : age_reason
+                    );
                 }
                 DrawText(age_text, info_x, y, 14, can_age_up || player->age_up_in_progress ? (Color){160, 220, 255, 240} : (Color){255, 170, 140, 255});
                 y += 20;

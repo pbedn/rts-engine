@@ -12,9 +12,10 @@
 
 #include "technology_system.h"
 #include "constants.h"
+#include <stddef.h>
 
-static bool Technology_CanAgeUp(const GameState *game, int player_id);
-static ResourceStockpile Technology_AgeUpCost(void);
+static int Technology_CountCompletedBuildings(const GameState *game, int player_id, BuildingType type);
+static ResourceStockpile Technology_AgeUpCostForAge(PlayerAge current_age);
 
 void TechnologySystem_HandleAgeUpRequest(GameState *game)
 {
@@ -24,13 +25,13 @@ void TechnologySystem_HandleAgeUpRequest(GameState *game)
     }
 
     int player_id = game->input.age_up_player_id;
-    if (!Technology_CanAgeUp(game, player_id))
+    ResourceStockpile cost = (ResourceStockpile){0};
+    if (!TechnologySystem_QueryAgeUp(game, player_id, &cost, NULL))
     {
         return;
     }
 
     PlayerState *player = &game->players[player_id];
-    ResourceStockpile cost = Technology_AgeUpCost();
     GameState_SpendResources(game, player_id, &cost);
     player->age_up_in_progress = true;
     player->age_up_progress_seconds = 0.0f;
@@ -68,29 +69,118 @@ void TechnologySystem_Update(GameState *game, float dt)
     }
 }
 
-static bool Technology_CanAgeUp(const GameState *game, int player_id)
+bool TechnologySystem_QueryAgeUp(
+    const GameState *game,
+    int player_id,
+    ResourceStockpile *out_cost,
+    const char **out_reason
+)
 {
+    static const char *REASON_OK = "Ready";
+    static const char *REASON_INVALID = "Invalid player";
+    static const char *REASON_DEFEATED = "Player inactive/defeated";
+    static const char *REASON_IN_PROGRESS = "Age up in progress";
+    static const char *REASON_MAX_AGE = "Max age reached";
+    static const char *REASON_REQ_HOUSE = "Need at least 1 completed House";
+    static const char *REASON_REQ_STORAGE = "Need completed Storage Pit";
+    static const char *REASON_REQ_HOUSES2 = "Need at least 2 completed Houses";
+    static const char *REASON_RESOURCES = "Missing resources";
+
+    if (out_cost)
+    {
+        *out_cost = (ResourceStockpile){0};
+    }
+    if (out_reason)
+    {
+        *out_reason = REASON_OK;
+    }
+
     if (!game || player_id < 0 || player_id >= game->player_count)
     {
+        if (out_reason) *out_reason = REASON_INVALID;
         return false;
     }
 
     const PlayerState *player = &game->players[player_id];
-    if (!player->active || player->defeated || player->age_up_in_progress || player->age >= PLAYER_AGE_4)
+    if (!player->active || player->defeated)
     {
+        if (out_reason) *out_reason = REASON_DEFEATED;
+        return false;
+    }
+    if (player->age_up_in_progress)
+    {
+        if (out_reason) *out_reason = REASON_IN_PROGRESS;
+        return false;
+    }
+    if (player->age >= PLAYER_AGE_4)
+    {
+        if (out_reason) *out_reason = REASON_MAX_AGE;
         return false;
     }
 
-    ResourceStockpile cost = Technology_AgeUpCost();
-    return GameState_CanAfford(game, player_id, &cost);
+    PlayerAge next_age = (PlayerAge)((int)player->age + 1);
+    int completed_houses = Technology_CountCompletedBuildings(game, player_id, BUILDING_TYPE_HOUSE);
+    if (next_age >= PLAYER_AGE_2 && completed_houses < 1)
+    {
+        if (out_reason) *out_reason = REASON_REQ_HOUSE;
+        return false;
+    }
+    if (next_age >= PLAYER_AGE_3 &&
+        !GameState_HasBuildingType(game, player_id, BUILDING_TYPE_STORAGE_PIT, true))
+    {
+        if (out_reason) *out_reason = REASON_REQ_STORAGE;
+        return false;
+    }
+    if (next_age >= PLAYER_AGE_4 && completed_houses < 2)
+    {
+        if (out_reason) *out_reason = REASON_REQ_HOUSES2;
+        return false;
+    }
+
+    ResourceStockpile cost = Technology_AgeUpCostForAge(player->age);
+    if (out_cost)
+    {
+        *out_cost = cost;
+    }
+    if (!GameState_CanAfford(game, player_id, &cost))
+    {
+        if (out_reason) *out_reason = REASON_RESOURCES;
+        return false;
+    }
+
+    return true;
 }
 
-static ResourceStockpile Technology_AgeUpCost(void)
+static int Technology_CountCompletedBuildings(const GameState *game, int player_id, BuildingType type)
 {
-    return (ResourceStockpile){
-        .food = AGE_UP_FOOD_COST,
-        .wood = AGE_UP_WOOD_COST,
-        .stone = AGE_UP_STONE_COST,
-        .gold = AGE_UP_GOLD_COST
-    };
+    int count = 0;
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *building = &game->buildings[i];
+        if (!building->active || building->owner_id != player_id || building->under_construction)
+        {
+            continue;
+        }
+        if (building->type == type)
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
+static ResourceStockpile Technology_AgeUpCostForAge(PlayerAge current_age)
+{
+    switch (current_age)
+    {
+        case PLAYER_AGE_1:
+            return (ResourceStockpile){ .food = AGE2_UP_FOOD_COST, .wood = AGE2_UP_WOOD_COST, .stone = AGE2_UP_STONE_COST, .gold = AGE2_UP_GOLD_COST };
+        case PLAYER_AGE_2:
+            return (ResourceStockpile){ .food = AGE3_UP_FOOD_COST, .wood = AGE3_UP_WOOD_COST, .stone = AGE3_UP_STONE_COST, .gold = AGE3_UP_GOLD_COST };
+        case PLAYER_AGE_3:
+            return (ResourceStockpile){ .food = AGE4_UP_FOOD_COST, .wood = AGE4_UP_WOOD_COST, .stone = AGE4_UP_STONE_COST, .gold = AGE4_UP_GOLD_COST };
+        case PLAYER_AGE_4:
+        default:
+            return (ResourceStockpile){0};
+    }
 }
