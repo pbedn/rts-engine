@@ -8,6 +8,8 @@
 #include "../core/player.h"
 #include "../core/resource.h"
 #include "balance.h"
+#include "scene_manager.h"
+#include "combat_ai.h"
 
 static void Game_ApplySelection(GameState *game);
 static bool Game_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
@@ -22,11 +24,7 @@ static void Game_ApplyUnitSeparation(GameState *game);
 static void Game_UpdateConstruction(GameState *game, float dt);
 static void Game_UpdateTrainingQueues(GameState *game, float dt);
 static void Game_UpdateResourceJobs(GameState *game, float dt);
-static void Game_UpdateAI(GameState *game);
-static void Game_UpdateCombat(GameState *game);
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
-static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range);
-static void Game_HandleUnitDeath(GameState *game, Unit *unit);
 static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static int Game_GatherAmountForType(const GameState *game, ResourceType type);
 static void Game_DepositCarry(GameState *game, Unit *unit);
@@ -42,7 +40,6 @@ static bool Game_FindSpawnTileForBuilding(const GameState *game, const Building 
 static bool Game_BuildingCanTrainType(const Building *building, UnitType type);
 static bool Game_BuildingEnqueueTraining(Building *building, UnitType type);
 static bool Game_BuildingDequeueTraining(Building *building, UnitType *out_type);
-static void Game_ClearPendingInput(PendingInput *input);
 
 /*
     Game module orchestrates subsystems.
@@ -162,7 +159,7 @@ void Game_Init(GameState *game)
     game->command_feedback = (CommandFeedback){0};
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
-    game->active_scene = SCENE_MATCH;
+    SceneManager_Init(game);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
 }
@@ -175,10 +172,8 @@ void Game_ProcessInput(GameState *game)
 
 void Game_Update(GameState *game, float dt)
 {
-    if (game->active_scene != SCENE_MATCH)
+    if (!SceneManager_BeginFrame(game))
     {
-        Game_ClearPendingInput(&game->input);
-        game->selection_box.active = false;
         return;
     }
 
@@ -279,8 +274,8 @@ void Game_Update(GameState *game, float dt)
     Game_UpdateConstruction(game, dt);
     Game_UpdateTrainingQueues(game, dt);
     Game_UpdateResourceJobs(game, dt);
-    Game_UpdateAI(game);
-    Game_UpdateCombat(game);
+    CombatAI_UpdateAI(game);
+    CombatAI_UpdateCombat(game);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
 }
@@ -298,14 +293,7 @@ void Game_Render(GameState *game)
 
 void Game_ToggleScene(GameState *game)
 {
-    if (!game)
-    {
-        return;
-    }
-
-    game->active_scene = (game->active_scene == SCENE_MATCH) ? SCENE_TECH : SCENE_MATCH;
-    game->selection_box.active = false;
-    Game_ClearPendingInput(&game->input);
+    SceneManager_Toggle(game);
 }
 
 static void Game_ApplySelection(GameState *game)
@@ -1022,122 +1010,6 @@ static void Game_UpdateResourceJobs(GameState *game, float dt)
     }
 }
 
-static void Game_UpdateCombat(GameState *game)
-{
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        Unit *attacker = &game->units[i];
-        if (!attacker->active || attacker->task != UNIT_TASK_TO_ATTACK)
-        {
-            continue;
-        }
-
-        int target_id = attacker->target_unit_id;
-        if (target_id < 0 || target_id >= game->unit_count)
-        {
-            attacker->task = UNIT_TASK_IDLE;
-            attacker->target_unit_id = -1;
-            continue;
-        }
-
-        Unit *target = &game->units[target_id];
-        if (!target->active || target->owner_id == attacker->owner_id)
-        {
-            attacker->task = UNIT_TASK_IDLE;
-            attacker->target_unit_id = -1;
-            continue;
-        }
-
-        if (!Game_IsUnitInAttackRange(attacker, target))
-        {
-            if (Game_IsUnitIdleForOrder(attacker))
-            {
-                Game_IssueMoveAdjacentToRect(game, attacker, target->tx, target->ty, 1, 1);
-            }
-            continue;
-        }
-
-        // Drop any stale chase waypoints once engagement range is reached.
-        if (attacker->movement.current_index < attacker->movement.count)
-        {
-            attacker->movement.count = attacker->movement.current_index;
-        }
-
-        if (attacker->attack_cooldown_remaining > 0.0f)
-        {
-            continue;
-        }
-
-        target->health -= attacker->attack_damage;
-        attacker->attack_cooldown_remaining = attacker->attack_cooldown_seconds;
-        if (target->health <= 0)
-        {
-            Game_HandleUnitDeath(game, target);
-            attacker->task = UNIT_TASK_IDLE;
-            attacker->target_unit_id = -1;
-            if (attacker->owner_id != 0)
-            {
-                attacker->ai_state = UNIT_AI_IDLE;
-            }
-        }
-    }
-}
-
-static void Game_UpdateAI(GameState *game)
-{
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        Unit *unit = &game->units[i];
-        if (!unit->active || unit->owner_id == 0)
-        {
-            continue;
-        }
-
-        int target_id = unit->target_unit_id;
-        Unit *target = NULL;
-        if (target_id >= 0 && target_id < game->unit_count)
-        {
-            target = &game->units[target_id];
-            if (!target->active || target->owner_id == unit->owner_id)
-            {
-                target = NULL;
-            }
-        }
-
-        if (!target)
-        {
-            target_id = Game_FindClosestEnemyInRange(game, unit, AI_AGGRO_RANGE_TILES);
-            if (target_id >= 0)
-            {
-                target = &game->units[target_id];
-                unit->target_unit_id = target_id;
-                unit->task = UNIT_TASK_TO_ATTACK;
-            }
-            else
-            {
-                unit->target_unit_id = -1;
-                unit->task = UNIT_TASK_IDLE;
-                unit->ai_state = UNIT_AI_IDLE;
-                continue;
-            }
-        }
-
-        if (Game_IsUnitInAttackRange(unit, target))
-        {
-            unit->ai_state = UNIT_AI_ATTACK;
-            unit->task = UNIT_TASK_TO_ATTACK;
-            continue;
-        }
-
-        unit->ai_state = UNIT_AI_CHASE;
-        unit->task = UNIT_TASK_TO_ATTACK;
-        if (Game_IsUnitIdleForOrder(unit))
-        {
-            Game_IssueMoveAdjacentToRect(game, unit, target->tx, target->ty, 1, 1);
-        }
-    }
-}
-
 static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
 {
     float attacker_cx = attacker->wx + TILE_SIZE * 0.5f;
@@ -1160,53 +1032,6 @@ static bool Game_IsUnitInAttackRange(const Unit *attacker, const Unit *target)
     }
 
     return dist_sq <= range_sq;
-}
-
-static int Game_FindClosestEnemyInRange(const GameState *game, const Unit *seeker, int max_range)
-{
-    int best_index = -1;
-    int best_dist = 1000000;
-
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        const Unit *candidate = &game->units[i];
-        if (!candidate->active || candidate->owner_id == seeker->owner_id)
-        {
-            continue;
-        }
-
-        int dist = abs(seeker->tx - candidate->tx) + abs(seeker->ty - candidate->ty);
-        if (dist <= max_range && dist < best_dist)
-        {
-            best_dist = dist;
-            best_index = i;
-        }
-    }
-
-    return best_index;
-}
-
-static void Game_HandleUnitDeath(GameState *game, Unit *unit)
-{
-    (void)game;
-
-    if (!unit->active)
-    {
-        return;
-    }
-
-    unit->active = false;
-    unit->moving = false;
-    unit->selected = false;
-    unit->task = UNIT_TASK_IDLE;
-    unit->ai_state = UNIT_AI_DEAD;
-    unit->target_unit_id = -1;
-    unit->target_building_id = -1;
-    unit->target_resource_id = -1;
-    unit->carry_resource_type = RESOURCE_TYPE_NONE;
-    unit->carry_amount = 0;
-    unit->movement.count = 0;
-    unit->movement.current_index = 0;
 }
 
 static void Game_ApplyOwnerCombatTuning(Unit *unit)
@@ -1271,15 +1096,6 @@ static bool Game_BuildingDequeueTraining(Building *building, UnitType *out_type)
     return true;
 }
 
-static void Game_ClearPendingInput(PendingInput *input)
-{
-    if (!input)
-    {
-        return;
-    }
-
-    *input = (PendingInput){0};
-}
 
 static void Game_ApplyUnitSeparation(GameState *game)
 {
