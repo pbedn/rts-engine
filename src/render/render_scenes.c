@@ -224,7 +224,7 @@ void Render_DrawEditorScene(const GameState *game)
     UiBlocks_DrawPanel(name_box, (Color){20, 27, 34, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
     DrawText("Map file:", (int)name_box.x + 8, (int)name_box.y + 6, 18, (Color){200, 220, 240, 255});
     DrawText("maps/", (int)name_box.x + 88, (int)name_box.y + 6, 18, (Color){180, 205, 232, 255});
-    const char *stem = game->editor.map_file_stem[0] ? game->editor.map_file_stem : "default_v1";
+    const char *stem = game->editor.map_file_stem;
     int stem_x = (int)name_box.x + 140;
     int stem_y = (int)name_box.y + 6;
     DrawText(stem, stem_x, stem_y, 18, (Color){235, 244, 252, 255});
@@ -240,6 +240,13 @@ void Render_DrawEditorScene(const GameState *game)
         (int)name_box.y + 6,
         18,
         game->editor.dirty ? (Color){252, 210, 130, 255} : (Color){164, 228, 176, 255}
+    );
+    DrawText(
+        game->editor.io_status,
+        (int)name_box.x,
+        (int)name_box.y + 34,
+        16,
+        game->editor.io_status_error ? (Color){255, 170, 170, 255} : (Color){166, 224, 184, 255}
     );
 
     char line0[256];

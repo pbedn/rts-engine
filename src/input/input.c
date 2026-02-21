@@ -25,6 +25,7 @@ static void Input_EditorRemoveResourceSpawnAt(GameState *game, int tx, int ty);
 static void Input_EditorSetPlayerStart(GameState *game, int player_slot, int tx, int ty);
 static void Input_EditorSetResourceSpawn(GameState *game, int tx, int ty, ResourceType type, int amount);
 static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size_t out_size);
+static void Input_EditorSetIoStatus(GameState *game, const char *text, bool is_error);
 
 /*
     Input module interprets user intent.
@@ -492,13 +493,25 @@ static void Input_HandleEditorScene(GameState *game)
         }
         if (IsKeyPressed(KEY_ENTER))
         {
-            char map_path[128];
-            Input_EditorBuildMapPath(game, map_path, sizeof(map_path));
-            if (MapIO_SaveV1(&game->map, map_path))
+            if (game->editor.map_file_stem[0] == '\0')
             {
-                game->editor.dirty = false;
+                Input_EditorSetIoStatus(game, "Map name cannot be empty.", true);
             }
-            game->editor.editing_file_name = false;
+            else
+            {
+                char map_path[128];
+                Input_EditorBuildMapPath(game, map_path, sizeof(map_path));
+                if (MapIO_SaveV1(&game->map, map_path))
+                {
+                    game->editor.dirty = false;
+                    Input_EditorSetIoStatus(game, "Map saved.", false);
+                }
+                else
+                {
+                    Input_EditorSetIoStatus(game, "Save failed.", true);
+                }
+                game->editor.editing_file_name = false;
+            }
         }
         return;
     }
@@ -580,13 +593,23 @@ static void Input_HandleEditorScene(GameState *game)
     if (IsKeyPressed(KEY_F5))
     {
         game->editor.editing_file_name = true;
+        Input_EditorSetIoStatus(game, "Type map name, then Enter to save.", false);
         return;
     }
     if (IsKeyPressed(KEY_F6))
     {
-        if (MapIO_LoadV1(&game->map, map_path))
+        if (game->editor.map_file_stem[0] == '\0')
+        {
+            Input_EditorSetIoStatus(game, "Map name cannot be empty.", true);
+        }
+        else if (MapIO_LoadV1(&game->map, map_path))
         {
             game->editor.dirty = false;
+            Input_EditorSetIoStatus(game, "Map loaded.", false);
+        }
+        else
+        {
+            Input_EditorSetIoStatus(game, "Load failed.", true);
         }
     }
     if (IsKeyPressed(KEY_ENTER))
@@ -667,6 +690,7 @@ static void Input_EditorApplyAtTile(GameState *game, int tx, int ty, bool erase)
         else
             Input_EditorSetResourceSpawn(game, tx, ty, game->editor.resource_type, game->editor.resource_amount);
         game->editor.dirty = true;
+        return;
     }
 }
 
@@ -740,10 +764,18 @@ static void Input_EditorBuildMapPath(const GameState *game, char *out_path, size
     }
 
     const char *stem = game->editor.map_file_stem;
-    if (!stem[0])
-    {
-        stem = "default_v1";
-    }
 
     snprintf(out_path, out_size, "maps/%s.map", stem);
+}
+
+static void Input_EditorSetIoStatus(GameState *game, const char *text, bool is_error)
+{
+    if (!game || !text)
+    {
+        return;
+    }
+
+    strncpy(game->editor.io_status, text, sizeof(game->editor.io_status) - 1);
+    game->editor.io_status[sizeof(game->editor.io_status) - 1] = '\0';
+    game->editor.io_status_error = is_error;
 }

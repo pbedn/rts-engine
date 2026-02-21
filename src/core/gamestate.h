@@ -116,6 +116,8 @@ typedef struct
 	int resource_amount;
 	char map_file_stem[64];
 	bool editing_file_name;
+	char io_status[128];
+	bool io_status_error;
 	bool dirty;
 } EditorState;
 

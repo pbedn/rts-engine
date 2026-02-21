@@ -88,10 +88,13 @@ void Game_Init(GameState *game)
         .resource_type = RESOURCE_TYPE_WOOD,
         .resource_amount = 200,
         .editing_file_name = false,
+        .io_status_error = false,
         .dirty = false
     };
     strncpy(game->editor.map_file_stem, "default_v1", sizeof(game->editor.map_file_stem) - 1);
     game->editor.map_file_stem[sizeof(game->editor.map_file_stem) - 1] = '\0';
+    strncpy(game->editor.io_status, "Ready", sizeof(game->editor.io_status) - 1);
+    game->editor.io_status[sizeof(game->editor.io_status) - 1] = '\0';
     SceneManager_Init(game);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
