@@ -22,7 +22,6 @@ static bool Build_FindSpawnTileForBuilding(const GameState *game, const Building
 static bool Build_BuildingCanTrainType(const Building *building, UnitType type);
 static bool Build_BuildingEnqueueTraining(Building *building, UnitType type);
 static bool Build_BuildingDequeueTraining(Building *building, UnitType *out_type);
-static void Build_ApplyOwnerCombatTuning(Unit *unit);
 
 void BuildSystem_HandleBuildRequest(GameState *game)
 {
@@ -391,7 +390,6 @@ void BuildSystem_UpdateTrainingQueues(GameState *game, float dt)
             unit->id = game->unit_count;
             unit->owner_id = building->owner_id;
             Unit_ApplyTemplate(unit, active_type);
-            Build_ApplyOwnerCombatTuning(unit);
             unit->ai_state = (building->owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
             unit->carry_capacity = game->economy.unit_carry_capacity;
             game->players[building->owner_id].population_used += unit->population_cost;
@@ -658,16 +656,4 @@ static bool Build_BuildingDequeueTraining(Building *building, UnitType *out_type
     }
 
     return true;
-}
-
-static void Build_ApplyOwnerCombatTuning(Unit *unit)
-{
-    if (unit->owner_id != 1)
-    {
-        return;
-    }
-
-    unit->max_health = 30;
-    unit->health = 30;
-    unit->attack_damage = 6;
 }

@@ -97,7 +97,7 @@ static void test_build_assist_reassigns_builder_immediately(void)
     ));
 }
 
-static void test_enemy_units_are_weaker_for_testing(void)
+static void test_enemy_units_use_default_combat_stats(void)
 {
     GameState game = (GameState){0};
     Game_Init(&game);
@@ -113,9 +113,9 @@ static void test_enemy_units_are_weaker_for_testing(void)
         }
 
         found_enemy = true;
-        assert(unit->max_health < UNIT_MAX_HEALTH);
+        assert(unit->max_health == UNIT_MAX_HEALTH);
         assert(unit->health == unit->max_health);
-        assert(unit->attack_damage < UNIT_ATTACK_DAMAGE);
+        assert(unit->attack_damage == UNIT_ATTACK_DAMAGE);
     }
 
     assert(found_enemy);
@@ -590,7 +590,7 @@ static void test_two_attackers_do_not_deadlock_behind_each_other(void)
 void Test_GameIntegration_Run(void)
 {
     test_build_assist_reassigns_builder_immediately();
-    test_enemy_units_are_weaker_for_testing();
+    test_enemy_units_use_default_combat_stats();
     test_training_queue_deterministic_multi_spawn();
     test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_game_init_uses_map_authored_spawns();

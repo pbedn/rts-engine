@@ -37,7 +37,6 @@ static void Game_ResolveLocalCrowdConflicts(GameState *game);
 static bool Game_GetUnitPlannedNextTile(const Unit *unit, int *out_tx, int *out_ty);
 static bool Game_UnitWillLeaveCurrentTileThisTick(const GameState *game, const bool blocked[MAX_UNITS], int unit_index);
 static void Game_UpdateSlotReservations(GameState *game);
-static void Game_ApplyOwnerCombatTuning(Unit *unit);
 static float Game_ClampFloat(float value, float min_value, float max_value);
 
 /*
@@ -292,19 +291,6 @@ void Game_StartMatch(GameState *game)
     SceneManager_OpenMatch(game);
 }
 
-static void Game_ApplyOwnerCombatTuning(Unit *unit)
-{
-    if (unit->owner_id != 1)
-    {
-        return;
-    }
-
-    // Testing aid: keep enemy villagers weaker so early manual testing is easier.
-    unit->max_health = 30;
-    unit->health = 30;
-    unit->attack_damage = 6;
-}
-
 static bool Game_LoadMapStrict(Map *map)
 {
     return MapIO_LoadV1(map, DEFAULT_MAP_PATH);
@@ -362,7 +348,6 @@ static void Game_SpawnUnitForOwner(GameState *game, int owner_id, int tx, int ty
     Unit_Init(unit, &game->map, tx, ty);
     unit->id = game->unit_count;
     unit->owner_id = owner_id;
-    Game_ApplyOwnerCombatTuning(unit);
     unit->ai_state = (owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
     unit->carry_capacity = game->economy.unit_carry_capacity;
     game->players[owner_id].population_used += unit->population_cost;
