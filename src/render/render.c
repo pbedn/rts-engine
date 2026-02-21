@@ -37,8 +37,11 @@ void Render_Draw(GameState *game)
             break;
     }
 
-    int version_y = UiScale_GetVirtualHeight() - 18;
-    DrawText(GAME_VERSION_TEXT, 8, version_y, 14, (Color){170, 182, 198, 210});
+    if (game->active_scene == SCENE_MENU)
+    {
+        int version_y = UiScale_GetVirtualHeight() - 18;
+        DrawText(GAME_VERSION_TEXT, 8, version_y, 14, (Color){170, 182, 198, 210});
+    }
 }
 
 void Render_DrawPathDebug(const GameState *game)

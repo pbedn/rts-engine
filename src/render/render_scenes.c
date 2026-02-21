@@ -331,12 +331,14 @@ void Render_DrawEditorScene(const GameState *game)
     UiBlocks_DrawPanel(bottom_panel, (Color){29, 36, 44, 248}, (Color){110, 136, 164, 230}, (Color){15, 20, 26, 240});
 
     Rectangle stack_root = UiContainer_Pad(bottom_panel, 10.0f);
-    UiContainer stack = UiContainer_MakeVertical(stack_root, 2, 8.0f);
+    UiContainer stack = UiContainer_MakeVertical(stack_root, 3, 8.0f);
     Rectangle file_container = UiContainer_GetSlot(&stack, 0);
     Rectangle tool_container = UiContainer_GetSlot(&stack, 1);
+    Rectangle metadata_container = UiContainer_GetSlot(&stack, 2);
 
     UiBlocks_DrawPanel(file_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
     UiBlocks_DrawPanel(tool_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
+    UiBlocks_DrawPanel(metadata_container, (Color){24, 31, 40, 255}, (Color){96, 132, 164, 220}, (Color){8, 13, 18, 235});
 
     Rectangle file_inner = UiContainer_Pad(file_container, 8.0f);
     Rectangle name_box = file_inner;
@@ -440,7 +442,7 @@ void Render_DrawEditorScene(const GameState *game)
         game->map.header.height,
         (game->map.header.rule_flags & MAP_RULE_NO_RUSH) ? "on" : "off"
     );
-    DrawText(metadata_line, tool_text_x, (int)(tool_container.y + tool_container.height) - 20, 16, (Color){184, 206, 228, 255});
+    DrawText(metadata_line, (int)metadata_container.x + 10, (int)metadata_container.y + 10, 16, (Color){184, 206, 228, 255});
 
 }
 
