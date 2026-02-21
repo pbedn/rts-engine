@@ -18,7 +18,7 @@ void SceneManager_Init(GameState *game)
     }
 
     game->active_scene = SCENE_MENU;
-    game->menu_selected_resolution = 0;
+    game->menu_selected_resolution = 1;
 }
 
 bool SceneManager_BeginFrame(GameState *game)

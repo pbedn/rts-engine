@@ -7,6 +7,7 @@
 #include "../core/coords.h"
 
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
+static void Input_SetWindowSizeCentered(int width, int height);
 
 /*
     Input module interprets user intent.
@@ -44,13 +45,13 @@ void Input_Process(GameState *game)
             Vector2 mouse = GetMousePosition();
             if (Input_PointInRect(mouse.x, mouse.y, monitor_button.x, monitor_button.y, monitor_button.width, monitor_button.height))
             {
-                SetWindowSize(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
+                Input_SetWindowSizeCentered(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
                 game->menu_selected_resolution = 0;
                 return;
             }
             if (Input_PointInRect(mouse.x, mouse.y, laptop_button.x, laptop_button.y, laptop_button.width, laptop_button.height))
             {
-                SetWindowSize(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
+                Input_SetWindowSizeCentered(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
                 game->menu_selected_resolution = 1;
                 return;
             }
@@ -261,4 +262,19 @@ static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, fl
 {
     return x >= rx && x <= (rx + rw) &&
            y >= ry && y <= (ry + rh);
+}
+
+static void Input_SetWindowSizeCentered(int width, int height)
+{
+    SetWindowSize(width, height);
+
+    int monitor = GetCurrentMonitor();
+    int monitor_w = GetMonitorWidth(monitor);
+    int monitor_h = GetMonitorHeight(monitor);
+
+    int pos_x = (monitor_w - width) / 2;
+    int pos_y = (monitor_h - height) / 2;
+    if (pos_x < 0) pos_x = 0;
+    if (pos_y < 0) pos_y = 0;
+    SetWindowPosition(pos_x, pos_y);
 }

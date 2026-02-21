@@ -3,6 +3,8 @@
 #include "raylib.h"
 #include "palette.h"
 
+static void CenterWindowOnCurrentMonitor(void);
+
 /*
     Entry point.
 
@@ -26,6 +28,7 @@ int main(void)
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT);
 
     InitWindow(screenWidth, screenHeight, "RTS Project");
+    CenterWindowOnCurrentMonitor();
     // printf("Window: %d x %d\n", GetScreenWidth(), GetScreenHeight());
     // printf("Render: %d x %d\n", GetRenderWidth(), GetRenderHeight());
     // printf("Monitor: %d x %d\n", GetMonitorWidth(0), GetMonitorHeight(0));
@@ -53,4 +56,20 @@ int main(void)
 
     CloseWindow();
     return 0;
+}
+
+static void CenterWindowOnCurrentMonitor(void)
+{
+    int monitor = GetCurrentMonitor();
+    int monitor_w = GetMonitorWidth(monitor);
+    int monitor_h = GetMonitorHeight(monitor);
+    int window_w = GetScreenWidth();
+    int window_h = GetScreenHeight();
+
+    int pos_x = (monitor_w - window_w) / 2;
+    int pos_y = (monitor_h - window_h) / 2;
+    if (pos_x < 0) pos_x = 0;
+    if (pos_y < 0) pos_y = 0;
+
+    SetWindowPosition(pos_x, pos_y);
 }

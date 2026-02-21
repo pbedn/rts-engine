@@ -661,8 +661,8 @@ static void Render_DrawMenuScene(const GameState *game)
     DrawRectangleRounded(laptop_button, 0.12f, 4, laptop_fill);
     DrawRectangleRoundedLinesEx(laptop_button, 0.12f, 4, 2.0f, (Color){130, 164, 198, 230});
 
-    DrawText("Monitor: 1900 x 900 (19:9)", (int)monitor_button.x + 20, (int)monitor_button.y + 15, 26, (Color){230, 238, 248, 255});
-    DrawText("Laptop: 1280 x 720 (16:9)", (int)laptop_button.x + 20, (int)laptop_button.y + 15, 26, (Color){230, 238, 248, 255});
+    DrawText("Monitor: 1600 x 900 (16:9)", (int)monitor_button.x + 20, (int)monitor_button.y + 15, 26, (Color){230, 238, 248, 255});
+    DrawText("Laptop: 1024 x 576 (16:9)", (int)laptop_button.x + 20, (int)laptop_button.y + 15, 26, (Color){230, 238, 248, 255});
 
     DrawRectangleRounded(start_button, 0.2f, 4, (Color){72, 132, 92, 240});
     DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, 2.0f, (Color){156, 214, 174, 230});
