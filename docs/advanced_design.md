@@ -183,6 +183,17 @@ Deliverables:
 - Stuck detection with incremental repath and symmetry-breaking fallback.
 - Deterministic regression scenarios for crowding near resources, buildings, and melee targets.
 
+### Phase 4.9 - Hybrid Pathing Stabilization
+Goal:
+- Evolve the 4.8 foundation into a more stable hybrid model:
+  global pathfinding + local crowd flow + persistent task-slot reservations.
+Deliverables:
+- Shared interaction-slot reservation layer with short TTL to reduce slot thrashing.
+- Local crowd movement pass that biases velocity/step choice around nearby units (without diagonal commands).
+- Group movement policy (leader route + follower offsets) for multi-unit orders.
+- Deterministic incremental replan policy (budgeted retries, cooldowns, bounded fallback).
+- Stress tests for choke points, resource drop-off crowding, and multi-attacker convergence.
+
 ### Phase A5 - Technology and Age Advancement
 Goal:
 - Add tech tree and age-up progression.
@@ -278,7 +289,7 @@ Deliverables:
 ## 4. Implementation Order Notes
 
 Recommended strict order:
-1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A4.6 -> A4.7 -> 4.8 -> A5` (economy/ownership/locomotion/ux, map foundation, then unit-flow stability)
+1. `A1 -> A2 -> A2.5 -> A2.6 -> A3 -> A3.5 -> A4 -> A4.6 -> A4.7 -> 4.8 -> 4.9 -> A5` (economy/ownership/locomotion/ux, map foundation, then unit-flow stability)
 2. `A6 -> A6.5 -> A7 -> A8 -> A8.5` (combat/control/visibility with readability support)
 3. `A9 -> A10 -> A11` (full game loop + AI)
 4. `A12 -> A12.5 -> A13` (stability/debugability/performance hardening)

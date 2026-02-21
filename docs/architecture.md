@@ -234,6 +234,17 @@ Learning:
 Learning:
 - Decision systems
 
+### Phase 4.9 – Hybrid Unit Flow Stabilization (Advanced)
+
+- Keep grid/global pathfinding as deterministic planner.
+- Add stronger local crowd flow rules (short-horizon movement conflict resolution).
+- Add persistent task-slot reservations for gather/build/attack interactions.
+- Add budgeted incremental replans and anti-thrashing cooldown policies.
+
+Learning:
+- Hybrid architecture: global planner + local resolver + task-level reservations
+- Deterministic crowd handling under high unit density
+
 ## 7. Future Advanced Systems
 
 Not early, but roadmap:
