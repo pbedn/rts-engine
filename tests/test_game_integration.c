@@ -285,6 +285,63 @@ static void test_two_gatherers_both_complete_dropoff_cycles(void)
     assert(deposit_cycles[1] > 0);
 }
 
+static void test_two_builders_joint_construction_completes_faster(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        if (game.units[i].owner_id != 0)
+        {
+            game.units[i].active = false;
+        }
+        game.units[i].selected = false;
+    }
+
+    // Start both builders already on adjacent ring tiles.
+    game.units[0].tx = 7; game.units[0].ty = 5;
+    game.units[0].wx = 7 * TILE_SIZE; game.units[0].wy = 5 * TILE_SIZE;
+    game.units[1].tx = 7; game.units[1].ty = 6;
+    game.units[1].wx = 7 * TILE_SIZE; game.units[1].wy = 6 * TILE_SIZE;
+    game.units[0].selected = true;
+    game.units[1].selected = true;
+
+    game.input.has_build_request = true;
+    game.input.build_tx = 8;
+    game.input.build_ty = 5;
+    game.input.build_type = BUILDING_TYPE_HOUSE;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    assert(game.building_count == 2);
+    assert(game.units[0].target_building_id == 1);
+    assert(game.units[1].target_building_id == 1);
+
+    bool unit0_building = false;
+    bool unit1_building = false;
+    bool finished_early = false;
+    float elapsed = 0.0f;
+    const float dt = 1.0f / 30.0f;
+    while (elapsed < 3.2f)
+    {
+        Game_Update(&game, dt);
+        elapsed += dt;
+
+        unit0_building = unit0_building || (game.units[0].task == UNIT_TASK_BUILDING);
+        unit1_building = unit1_building || (game.units[1].task == UNIT_TASK_BUILDING);
+        if (!game.buildings[1].under_construction)
+        {
+            finished_early = true;
+            break;
+        }
+    }
+
+    assert(unit0_building);
+    assert(unit1_building);
+    assert(finished_early);
+}
+
 void Test_GameIntegration_Run(void)
 {
     test_build_assist_reassigns_builder_immediately();
@@ -294,4 +351,5 @@ void Test_GameIntegration_Run(void)
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();
     test_two_gatherers_both_complete_dropoff_cycles();
+    test_two_builders_joint_construction_completes_faster();
 }
