@@ -3,6 +3,7 @@
 #include "../core/building.h"
 #include "../core/command.h"
 #include "interaction_slots.h"
+#include "technology_system.h"
 
 /*
     Build system handles:
@@ -41,13 +42,7 @@ void BuildSystem_HandleBuildRequest(GameState *game)
         return;
     }
 
-    if ((int)game->players[owner_id].age < blueprint->min_age)
-    {
-        return;
-    }
-
-    if (blueprint->prerequisite_type != BUILDING_PREREQ_NONE &&
-        !GameState_HasBuildingType(game, owner_id, (BuildingType)blueprint->prerequisite_type, true))
+    if (!TechnologySystem_IsBuildingUnlocked(game, owner_id, type, NULL))
     {
         return;
     }
@@ -237,6 +232,10 @@ void BuildSystem_HandleTrainRequest(GameState *game)
 
     UnitType train_type = UNIT_TYPE_VILLAGER;
     if (!Build_BuildingCanTrainType(building, train_type))
+    {
+        return;
+    }
+    if (!TechnologySystem_IsUnitUnlocked(game, building->owner_id, train_type, NULL))
     {
         return;
     }

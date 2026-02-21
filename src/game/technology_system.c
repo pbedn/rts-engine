@@ -51,11 +51,23 @@ static const TechnologyDefinition TECHNOLOGY_DEFINITIONS[] = {
     }
 };
 
+typedef struct
+{
+    UnitType type;
+    PlayerAge min_age;
+    TechnologyType prerequisite;
+} UnitUnlockDefinition;
+
+static const UnitUnlockDefinition UNIT_UNLOCK_DEFINITIONS[] = {
+    { .type = UNIT_TYPE_VILLAGER, .min_age = PLAYER_AGE_1, .prerequisite = TECHNOLOGY_NONE }
+};
+
 static int Technology_CountCompletedBuildings(const GameState *game, int player_id, BuildingType type);
 static ResourceStockpile Technology_AgeUpCostForAge(PlayerAge current_age);
 static const TechnologyDefinition *Technology_FindDefinition(TechnologyType tech);
 static void Technology_ApplyResearchEffect(GameState *game, int player_id, const TechnologyDefinition *definition);
 static void Technology_RefreshAvailability(GameState *game, int player_id);
+static const UnitUnlockDefinition *Technology_FindUnitUnlockDefinition(UnitType type);
 
 void TechnologySystem_HandleAgeUpRequest(GameState *game)
 {
@@ -299,6 +311,98 @@ bool TechnologySystem_QueryResearch(
     return true;
 }
 
+bool TechnologySystem_IsBuildingUnlocked(
+    const GameState *game,
+    int player_id,
+    BuildingType type,
+    const char **out_reason
+)
+{
+    static const char *REASON_OK = "Unlocked";
+    static const char *REASON_INVALID = "Invalid player/building";
+    static const char *REASON_AGE = "Locked by age";
+    static const char *REASON_PREREQ = "Missing prerequisite building";
+
+    if (out_reason)
+    {
+        *out_reason = REASON_OK;
+    }
+
+    if (!game || player_id < 0 || player_id >= game->player_count)
+    {
+        if (out_reason) *out_reason = REASON_INVALID;
+        return false;
+    }
+
+    const BuildingBlueprint *blueprint = Building_GetBlueprint(type);
+    if (!blueprint)
+    {
+        if (out_reason) *out_reason = REASON_INVALID;
+        return false;
+    }
+
+    const PlayerState *player = &game->players[player_id];
+    if ((int)player->age < blueprint->min_age)
+    {
+        if (out_reason) *out_reason = REASON_AGE;
+        return false;
+    }
+
+    if (blueprint->prerequisite_type != BUILDING_PREREQ_NONE &&
+        !GameState_HasBuildingType(game, player_id, (BuildingType)blueprint->prerequisite_type, true))
+    {
+        if (out_reason) *out_reason = REASON_PREREQ;
+        return false;
+    }
+
+    return true;
+}
+
+bool TechnologySystem_IsUnitUnlocked(
+    const GameState *game,
+    int player_id,
+    UnitType type,
+    const char **out_reason
+)
+{
+    static const char *REASON_OK = "Unlocked";
+    static const char *REASON_INVALID = "Invalid player/unit";
+    static const char *REASON_AGE = "Locked by age";
+    static const char *REASON_TECH = "Missing prerequisite tech";
+
+    if (out_reason)
+    {
+        *out_reason = REASON_OK;
+    }
+
+    if (!game || player_id < 0 || player_id >= game->player_count)
+    {
+        if (out_reason) *out_reason = REASON_INVALID;
+        return false;
+    }
+
+    const UnitUnlockDefinition *definition = Technology_FindUnitUnlockDefinition(type);
+    if (!definition)
+    {
+        if (out_reason) *out_reason = REASON_INVALID;
+        return false;
+    }
+
+    const PlayerState *player = &game->players[player_id];
+    if ((int)player->age < (int)definition->min_age)
+    {
+        if (out_reason) *out_reason = REASON_AGE;
+        return false;
+    }
+    if (definition->prerequisite != TECHNOLOGY_NONE && !player->researched[definition->prerequisite])
+    {
+        if (out_reason) *out_reason = REASON_TECH;
+        return false;
+    }
+
+    return true;
+}
+
 void TechnologySystem_HandleResearchRequest(GameState *game)
 {
     if (!game)
@@ -430,4 +534,16 @@ static void Technology_RefreshAvailability(GameState *game, int player_id)
         }
         player->tech_available[tech] = true;
     }
+}
+
+static const UnitUnlockDefinition *Technology_FindUnitUnlockDefinition(UnitType type)
+{
+    for (size_t i = 0; i < sizeof(UNIT_UNLOCK_DEFINITIONS) / sizeof(UNIT_UNLOCK_DEFINITIONS[0]); ++i)
+    {
+        if (UNIT_UNLOCK_DEFINITIONS[i].type == type)
+        {
+            return &UNIT_UNLOCK_DEFINITIONS[i];
+        }
+    }
+    return NULL;
 }

@@ -17,6 +17,18 @@ bool TechnologySystem_QueryResearch(
     ResourceStockpile *out_cost,
     const char **out_reason
 );
+bool TechnologySystem_IsBuildingUnlocked(
+    const GameState *game,
+    int player_id,
+    BuildingType type,
+    const char **out_reason
+);
+bool TechnologySystem_IsUnitUnlocked(
+    const GameState *game,
+    int player_id,
+    UnitType type,
+    const char **out_reason
+);
 void TechnologySystem_HandleAgeUpRequest(GameState *game);
 void TechnologySystem_HandleResearchRequest(GameState *game);
 void TechnologySystem_Update(GameState *game, float dt);
