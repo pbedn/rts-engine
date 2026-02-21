@@ -147,6 +147,7 @@ Long-term goal:
 ## 6. Development Phases
 
 Strict incremental progression.
+Naming convention: use numeric phase IDs only (for example `4.5.15`), without `A` prefix.
 
 ### Phase 1 – Minimal Movement
 

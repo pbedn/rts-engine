@@ -34,7 +34,17 @@ This file defines default working rules for coding agents in this repository.
 - After completing requested work:
   - stage all related changes
   - create a commit
-- Prefer commit message as the stage/phase name plus ome description(for example: `A4.3 - combat engagement stabilization`).
+- Prefer commit message as the stage/phase name plus short description (for example: `4.3 - combat engagement stabilization`).
+
+## Phase Naming Rules
+- Do not use `A` prefix in phase names.
+- Use numeric phase naming only, for example:
+  - `4.5.15 render decomposition`
+  - `2.6 economy balance pass`
+- Apply this naming consistently in:
+  - commit messages
+  - phase summary docs in `docs/codex/`
+  - references in architecture-oriented documentation
 
 ## Test Organization Rules
 - Keep broad flow tests in integration-style files (for example `tests/test_game_integration.c`).
