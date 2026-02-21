@@ -13,6 +13,7 @@ static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
 static bool Input_HandleMatchHudButtons(GameState *game, Vector2 mouse);
 static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id);
+static void Input_ClearFocus(GameState *game);
 
 /*
     Input module interprets user intent.
@@ -26,6 +27,12 @@ static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id);
 
 void Input_Process(GameState *game)
 {
+    if (IsKeyPressed(KEY_ESCAPE))
+    {
+        Input_ClearFocus(game);
+        return;
+    }
+
     if (IsKeyPressed(KEY_F10) && game->active_scene != SCENE_MENU)
     {
         Game_OpenMenu(game);
@@ -413,4 +420,17 @@ static bool Input_HasSelectedOwnedUnit(const GameState *game, int owner_id)
         }
     }
     return false;
+}
+
+static void Input_ClearFocus(GameState *game)
+{
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        game->units[i].selected = false;
+    }
+
+    game->selected_building_id = -1;
+    game->build_mode_enabled = false;
+    game->selection_box.active = false;
+    game->input = (PendingInput){0};
 }
