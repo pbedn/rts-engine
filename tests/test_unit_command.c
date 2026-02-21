@@ -57,7 +57,7 @@ static void test_command_move_unit_queue_population(void)
     make_empty_map(&map);
     Unit_Init(&unit, &map, 0, 0);
 
-    Command_MoveUnit(&unit, &map, 3, 0, &debug_path);
+    Command_MoveUnit(&unit, &map, 3, 0, &debug_path, false);
     assert(unit.movement.count == 3);
     assert(unit.movement.current_index == 0);
     assert(unit.movement.tiles[0][0] == 1 && unit.movement.tiles[0][1] == 0);
@@ -73,11 +73,11 @@ static void test_command_move_unit_failed_path_clears_queue(void)
     make_empty_map(&map);
     Unit_Init(&unit, &map, 0, 0);
 
-    Command_MoveUnit(&unit, &map, 3, 0, &debug_path);
+    Command_MoveUnit(&unit, &map, 3, 0, &debug_path, false);
     assert(unit.movement.count > 0);
 
     map.tiles[0][3].walkable = 0;
-    Command_MoveUnit(&unit, &map, 3, 0, &debug_path);
+    Command_MoveUnit(&unit, &map, 3, 0, &debug_path, false);
     assert(unit.movement.count == 0);
     assert(unit.movement.current_index == 0);
 }
@@ -89,11 +89,11 @@ static void test_command_move_unit_handles_null_debug_buffer(void)
     make_empty_map(&map);
     Unit_Init(&unit, &map, 0, 0);
 
-    Command_MoveUnit(&unit, &map, 2, 0, NULL);
+    Command_MoveUnit(&unit, &map, 2, 0, NULL, false);
     assert(unit.movement.count == 2);
 
     map.tiles[0][2].walkable = 0;
-    Command_MoveUnit(&unit, &map, 2, 0, NULL);
+    Command_MoveUnit(&unit, &map, 2, 0, NULL, false);
     assert(unit.movement.count == 0);
 }
 
@@ -107,7 +107,7 @@ static void test_unit_movement_does_not_touch_map_occupancy(void)
     Unit_Init(&unit, &map, 1, 1);
     assert(!Map_IsOccupied(&map, 1, 1));
 
-    Command_MoveUnit(&unit, &map, 4, 1, &debug_path);
+    Command_MoveUnit(&unit, &map, 4, 1, &debug_path, false);
     for (int i = 0; i < 300; ++i)
     {
         Unit_Update(&unit, &map, 1.0f / 60.0f);

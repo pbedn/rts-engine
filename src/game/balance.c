@@ -19,6 +19,12 @@ void Balance_InitEconomy(GameState *game)
 
 void Balance_ProcessDebugHotkeys(GameState *game)
 {
+    if (!game->debug_draw_pathfinding)
+    {
+        game->debug_show_tuning = false;
+        return;
+    }
+
     if (IsKeyPressed(KEY_F3))
     {
         game->debug_show_tuning = !game->debug_show_tuning;

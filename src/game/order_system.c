@@ -102,7 +102,8 @@ void OrderSystem_HandleMoveOrder(GameState *game)
             &game->map,
             game->input.move_tx,
             game->input.move_ty,
-            &game->debug_last_path
+            &game->debug_last_path,
+            game->debug_draw_pathfinding
         );
     }
     GameState_PushCommandFeedback(
@@ -282,7 +283,7 @@ static bool Order_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
         return false;
     }
 
-    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path);
+    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path, game->debug_draw_pathfinding);
     return true;
 }
 

@@ -9,7 +9,14 @@ static void ClearMovementQueue(Unit *unit)
 	unit->moving = false;
 }
 
-void Command_MoveUnit(Unit *unit, Map *map, int target_tx, int target_ty, Path *debug_out)
+void Command_MoveUnit(
+    Unit *unit,
+    Map *map,
+    int target_tx,
+    int target_ty,
+    Path *debug_out,
+    bool debug_logging_enabled
+)
 {
 	ClearMovementQueue(unit);
 
@@ -36,5 +43,8 @@ void Command_MoveUnit(Unit *unit, Map *map, int target_tx, int target_ty, Path *
     	unit->movement.count++;
     }
 
-    TraceLog(LOG_INFO, "Path length: %d", path.length);
+    if (debug_logging_enabled)
+    {
+        TraceLog(LOG_INFO, "Path length: %d", path.length);
+    }
 }

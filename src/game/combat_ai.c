@@ -245,7 +245,7 @@ static bool Combat_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, 
         return false;
     }
 
-    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path);
+    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path, game->debug_draw_pathfinding);
     return true;
 }
 

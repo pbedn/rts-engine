@@ -154,6 +154,60 @@ static void test_training_queue_deterministic_multi_spawn(void)
     assert(town_center->training_progress_seconds == 0.0f);
 }
 
+static void test_town_center_rally_on_resource_starts_gathering_after_spawn(void)
+{
+    GameState game = (GameState){0};
+    Game_Init(&game);
+    Game_StartMatch(&game);
+
+    for (int i = 0; i < game.unit_count; ++i)
+    {
+        if (game.units[i].owner_id != 0)
+        {
+            game.units[i].active = false;
+        }
+    }
+
+    Building *town_center = &game.buildings[0];
+    assert(town_center->active);
+    assert(town_center->type == BUILDING_TYPE_TOWN_CENTER);
+
+    int resource_id = 0;
+    assert(game.resources[resource_id].active);
+    town_center->has_rally_point = true;
+    town_center->rally_tx = game.resources[resource_id].tx;
+    town_center->rally_ty = game.resources[resource_id].ty;
+
+    game.players[0].stockpile.food = 1000;
+    int before_units = game.unit_count;
+
+    game.input.has_train_request = true;
+    game.input.train_building_id = town_center->id;
+    Game_Update(&game, 1.0f / 60.0f);
+
+    const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
+    assert(villager != NULL);
+    Game_Update(&game, villager->train_time_seconds + 0.1f);
+
+    assert(game.unit_count == before_units + 1);
+    Unit *spawned = &game.units[before_units];
+    assert(spawned->owner_id == 0);
+    assert(spawned->target_resource_id == resource_id);
+    assert(spawned->task == UNIT_TASK_TO_RESOURCE || spawned->task == UNIT_TASK_GATHERING);
+
+    bool gathered_anything = false;
+    for (int step = 0; step < 900; ++step)
+    {
+        Game_Update(&game, 1.0f / 30.0f);
+        if (spawned->carry_amount > 0 || spawned->task == UNIT_TASK_TO_DROPOFF)
+        {
+            gathered_anything = true;
+            break;
+        }
+    }
+    assert(gathered_anything);
+}
+
 static void test_scene_toggle_roundtrip(void)
 {
     GameState game = (GameState){0};
@@ -347,6 +401,7 @@ void Test_GameIntegration_Run(void)
     test_build_assist_reassigns_builder_immediately();
     test_enemy_units_are_weaker_for_testing();
     test_training_queue_deterministic_multi_spawn();
+    test_town_center_rally_on_resource_starts_gathering_after_spawn();
     test_scene_toggle_roundtrip();
     test_tech_scene_blocks_world_orders();
     test_multi_builder_prefers_distinct_approach_tiles();

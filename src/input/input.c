@@ -306,6 +306,10 @@ void Input_Process(GameState *game)
     if (IsKeyPressed(KEY_F1))
     {
         game->debug_draw_pathfinding = !game->debug_draw_pathfinding;
+        if (!game->debug_draw_pathfinding)
+        {
+            game->debug_show_tuning = false;
+        }
     }
 }
 

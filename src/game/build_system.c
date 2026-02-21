@@ -402,13 +402,45 @@ void BuildSystem_UpdateTrainingQueues(GameState *game, float dt)
 
             if (building->has_rally_point)
             {
-                Command_MoveUnit(
-                    unit,
-                    &game->map,
-                    building->rally_tx,
-                    building->rally_ty,
-                    &game->debug_last_path
-                );
+                int rally_resource_id = GameState_FindResourceAt(game, building->rally_tx, building->rally_ty);
+                if (rally_resource_id >= 0 && game->resources[rally_resource_id].active)
+                {
+                    unit->target_resource_id = rally_resource_id;
+                    if (unit->carry_amount > 0 &&
+                        unit->carry_resource_type != game->resources[rally_resource_id].type)
+                    {
+                        unit->task = UNIT_TASK_TO_DROPOFF;
+                    }
+                    else
+                    {
+                        unit->task = UNIT_TASK_TO_RESOURCE;
+                    }
+                    unit->gather_timer = 0.0f;
+                    unit->target_unit_id = -1;
+                    unit->target_building_id = -1;
+                    if (Build_IsUnitIdleForOrder(unit))
+                    {
+                        Build_IssueMoveAdjacentToRect(
+                            game,
+                            unit,
+                            game->resources[rally_resource_id].tx,
+                            game->resources[rally_resource_id].ty,
+                            1,
+                            1
+                        );
+                    }
+                }
+                else
+                {
+                    Command_MoveUnit(
+                        unit,
+                        &game->map,
+                        building->rally_tx,
+                        building->rally_ty,
+                        &game->debug_last_path,
+                        game->debug_draw_pathfinding
+                    );
+                }
             }
 
             Build_BuildingDequeueTraining(building, NULL);
@@ -704,7 +736,7 @@ static bool Build_IssueMoveAdjacentToRect(GameState *game, Unit *unit, int tx, i
         return false;
     }
 
-    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path);
+    Command_MoveUnit(unit, &game->map, best_tx, best_ty, &game->debug_last_path, game->debug_draw_pathfinding);
     return true;
 }
 
