@@ -5,7 +5,7 @@ LDFLAGS = -Llib -lraylib -lm -ldl -lpthread -lGL -lrt -lX11
 SRC = $(wildcard src/**/*.c) src/*.c
 
 TEST_SRC = \
-	tests/test_pathfinding.c
+	tests/test_all.c
 
 GAME_TARGET = build/rts
 TEST_TARGET = test_runner
@@ -23,7 +23,7 @@ run: $(GAME_TARGET)
 
 # --- Test build ---
 $(TEST_TARGET): $(TEST_SRC)
-	$(CC) $(CFLAGS) $(TEST_SRC) -o $(TEST_TARGET)
+	$(CC) $(CFLAGS) $(TEST_SRC) src/core/command.c src/core/gamestate.c src/core/map.c src/core/pathfinding.c src/core/player.c src/core/resource.c src/core/unit.c $(LDFLAGS) -o $(TEST_TARGET)
 
 # --- Run tests ---
 test: $(TEST_TARGET)

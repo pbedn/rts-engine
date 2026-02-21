@@ -8,4 +8,4 @@ build_clang/
 
 # game files
 build/
-
+test_runner

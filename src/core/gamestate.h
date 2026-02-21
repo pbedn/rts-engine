@@ -5,6 +5,7 @@
 #include "map.h"
 #include "unit.h"
 #include "building.h"
+#include "player.h"
 #include "resource.h"
 #include "pathfinding.h"
 
@@ -51,7 +52,8 @@ typedef struct {
 	int building_count;
 	ResourceNode resources[MAX_RESOURCES];
 	int resource_count;
-	ResourceStockpile player_stockpile;
+	PlayerState players[MAX_PLAYERS];
+	int player_count;
 	EconomyTuning economy;
 	float time;
 
@@ -78,5 +80,8 @@ bool GameState_CanPlaceBuilding(
 );
 int GameState_FindResourceAt(const GameState *game, int tx, int ty);
 int GameState_FindUnitAt(const GameState *game, int tx, int ty);
+bool GameState_CanSpawnUnitForPlayer(const GameState *game, int player_id, int population_cost);
+void GameState_RecalculatePlayers(GameState *game);
+void GameState_UpdateDefeatStatus(GameState *game);
 
 #endif

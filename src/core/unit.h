@@ -40,6 +40,7 @@ typedef struct {
 	int id;
 	bool active;
 	int owner_id;
+	int population_cost;
 
 	// Logical position (simulation)
 	int tx;

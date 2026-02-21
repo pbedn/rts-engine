@@ -190,13 +190,20 @@ static void Render_DrawBuildings(const GameState *game)
     for (int i = 0; i < game->building_count; ++i)
     {
         const Building *building = &game->buildings[i];
+        if (!building->active)
+        {
+            continue;
+        }
+
         int world_x = building->tx * TILE_SIZE;
         int world_y = building->ty * TILE_SIZE;
         int width = building->width * TILE_SIZE;
         int height = building->height * TILE_SIZE;
+        Color fill = (building->owner_id == 0) ? (Color){150, 105, 65, 255} : (Color){145, 80, 80, 255};
+        Color border = (building->owner_id == 0) ? (Color){95, 65, 38, 255} : (Color){95, 40, 40, 255};
 
-        DrawRectangle(world_x, world_y, width, height, (Color){150, 105, 65, 255});
-        DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, (Color){95, 65, 38, 255});
+        DrawRectangle(world_x, world_y, width, height, fill);
+        DrawRectangleLinesEx((Rectangle){world_x, world_y, width, height}, 2.0f, border);
     }
 }
 
@@ -256,11 +263,13 @@ static void Render_DrawHud(const GameState *game)
     snprintf(
         stockpile_text,
         sizeof(stockpile_text),
-        "Stockpile F:%d W:%d S:%d G:%d",
-        game->player_stockpile.food,
-        game->player_stockpile.wood,
-        game->player_stockpile.stone,
-        game->player_stockpile.gold
+        "P0 F:%d W:%d S:%d G:%d Pop:%d/%d",
+        game->players[0].stockpile.food,
+        game->players[0].stockpile.wood,
+        game->players[0].stockpile.stone,
+        game->players[0].stockpile.gold,
+        game->players[0].population_used,
+        game->players[0].population_cap
     );
     DrawText(stockpile_text, 8, 8, 18, (Color){230, 230, 230, 255});
 

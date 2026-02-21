@@ -4,6 +4,7 @@
 #include "../render/render.h"
 #include "../core/command.h"
 #include "../core/building.h"
+#include "../core/player.h"
 #include "../core/resource.h"
 #include "balance.h"
 
@@ -68,24 +69,42 @@ void Game_Init(GameState *game)
 
     Balance_InitEconomy(game);
 
-    game->unit_count = (int)(sizeof(initial_positions) / sizeof(initial_positions[0]));
-    for (int i = 0; i < game->unit_count; ++i)
+    game->player_count = MAX_PLAYERS;
+    for (int i = 0; i < game->player_count; ++i)
     {
-        Unit_Init(&game->units[i], &game->map, initial_positions[i][0], initial_positions[i][1]);
-        game->units[i].id = i;
-        game->units[i].owner_id = (i < 4) ? 0 : 1;
-        game->units[i].ai_state = (game->units[i].owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
-        game->units[i].carry_capacity = game->economy.unit_carry_capacity;
+        Player_Init(&game->players[i], i, STARTING_POP_CAP);
+    }
+
+    game->unit_count = 0;
+    int initial_unit_count = (int)(sizeof(initial_positions) / sizeof(initial_positions[0]));
+    for (int i = 0; i < initial_unit_count; ++i)
+    {
+        int owner_id = (i < 4) ? 0 : 1;
+        if (!GameState_CanSpawnUnitForPlayer(game, owner_id, 1))
+        {
+            continue;
+        }
+
+        Unit *unit = &game->units[game->unit_count];
+        Unit_Init(unit, &game->map, initial_positions[i][0], initial_positions[i][1]);
+        unit->id = game->unit_count;
+        unit->owner_id = owner_id;
+        unit->ai_state = (owner_id == 0) ? UNIT_AI_NONE : UNIT_AI_IDLE;
+        unit->carry_capacity = game->economy.unit_carry_capacity;
+        game->players[owner_id].population_used += unit->population_cost;
+        game->unit_count++;
     }
 
     game->building_count = 0;
     Building_Init(
         &game->buildings[game->building_count],
         game->building_count,
+        0,
         1,
         1,
         BUILDING_FOOTPRINT_W,
-        BUILDING_FOOTPRINT_H
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS
     );
     for (int y = 1; y < 1 + BUILDING_FOOTPRINT_H; ++y)
     {
@@ -95,6 +114,7 @@ void Game_Init(GameState *game)
         }
     }
     game->building_count++;
+    game->players[0].population_cap += BUILDING_POP_CAP_BONUS;
 
     game->resource_count = (int)(sizeof(initial_resources) / sizeof(initial_resources[0]));
     for (int i = 0; i < game->resource_count; ++i)
@@ -112,12 +132,15 @@ void Game_Init(GameState *game)
 
     game->time = 0.0f;
 
-    game->player_stockpile = (ResourceStockpile){0};
+    game->players[0].stockpile = (ResourceStockpile){0};
+    game->players[1].stockpile = (ResourceStockpile){0};
     game->debug_draw_pathfinding = false;
     game->debug_last_path = (Path){0};
     game->build_mode_enabled = false;
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
+    GameState_RecalculatePlayers(game);
+    GameState_UpdateDefeatStatus(game);
 }
 
 void Game_ProcessInput(GameState *game)
@@ -190,6 +213,8 @@ void Game_Update(GameState *game, float dt)
     Game_UpdateResourceJobs(game, dt);
     Game_UpdateAI(game);
     Game_UpdateCombat(game);
+    GameState_RecalculatePlayers(game);
+    GameState_UpdateDefeatStatus(game);
 }
 
 void Game_Render(GameState *game)
@@ -273,10 +298,12 @@ static void Game_HandleBuildRequest(GameState *game)
     Building_Init(
         building,
         game->building_count,
+        0,
         tx,
         ty,
         BUILDING_FOOTPRINT_W,
-        BUILDING_FOOTPRINT_H
+        BUILDING_FOOTPRINT_H,
+        BUILDING_POP_CAP_BONUS
     );
     game->building_count++;
 
@@ -854,19 +881,26 @@ static void Game_DepositCarry(GameState *game, Unit *unit)
         return;
     }
 
+    if (unit->owner_id < 0 || unit->owner_id >= game->player_count)
+    {
+        unit->carry_amount = 0;
+        unit->carry_resource_type = RESOURCE_TYPE_NONE;
+        return;
+    }
+
     switch (unit->carry_resource_type)
     {
         case RESOURCE_TYPE_FOOD:
-            game->player_stockpile.food += unit->carry_amount;
+            game->players[unit->owner_id].stockpile.food += unit->carry_amount;
             break;
         case RESOURCE_TYPE_WOOD:
-            game->player_stockpile.wood += unit->carry_amount;
+            game->players[unit->owner_id].stockpile.wood += unit->carry_amount;
             break;
         case RESOURCE_TYPE_STONE:
-            game->player_stockpile.stone += unit->carry_amount;
+            game->players[unit->owner_id].stockpile.stone += unit->carry_amount;
             break;
         case RESOURCE_TYPE_GOLD:
-            game->player_stockpile.gold += unit->carry_amount;
+            game->players[unit->owner_id].stockpile.gold += unit->carry_amount;
             break;
         case RESOURCE_TYPE_NONE:
         default:

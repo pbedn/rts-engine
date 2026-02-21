@@ -20,6 +20,7 @@ void Unit_Init(Unit *unit, Map *map, int tx, int ty)
 {
     unit->active = true;
     unit->owner_id = 0;
+    unit->population_cost = 1;
     unit->tx = tx;
     unit->ty = ty;
 

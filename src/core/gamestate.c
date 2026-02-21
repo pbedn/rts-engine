@@ -94,3 +94,96 @@ int GameState_FindUnitAt(const GameState *game, int tx, int ty)
 
     return -1;
 }
+
+bool GameState_CanSpawnUnitForPlayer(const GameState *game, int player_id, int population_cost)
+{
+    if (player_id < 0 || player_id >= game->player_count)
+    {
+        return false;
+    }
+
+    if (population_cost <= 0)
+    {
+        return false;
+    }
+
+    const PlayerState *player = &game->players[player_id];
+    if (!player->active || player->defeated)
+    {
+        return false;
+    }
+
+    return (player->population_used + population_cost) <= player->population_cap;
+}
+
+void GameState_RecalculatePlayers(GameState *game)
+{
+    for (int i = 0; i < game->player_count; ++i)
+    {
+        game->players[i].population_used = 0;
+        game->players[i].population_cap = STARTING_POP_CAP;
+    }
+
+    for (int i = 0; i < game->building_count; ++i)
+    {
+        const Building *building = &game->buildings[i];
+        if (!building->active)
+        {
+            continue;
+        }
+
+        if (building->owner_id < 0 || building->owner_id >= game->player_count)
+        {
+            continue;
+        }
+
+        game->players[building->owner_id].population_cap += building->pop_cap_bonus;
+    }
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (!unit->active)
+        {
+            continue;
+        }
+
+        if (unit->owner_id < 0 || unit->owner_id >= game->player_count)
+        {
+            continue;
+        }
+
+        game->players[unit->owner_id].population_used += unit->population_cost;
+    }
+}
+
+void GameState_UpdateDefeatStatus(GameState *game)
+{
+    for (int p = 0; p < game->player_count; ++p)
+    {
+        bool has_any_unit = false;
+        bool has_any_building = false;
+
+        for (int i = 0; i < game->unit_count; ++i)
+        {
+            const Unit *unit = &game->units[i];
+            if (unit->active && unit->owner_id == p)
+            {
+                has_any_unit = true;
+                break;
+            }
+        }
+
+        for (int i = 0; i < game->building_count; ++i)
+        {
+            const Building *building = &game->buildings[i];
+            if (building->active && building->owner_id == p)
+            {
+                has_any_building = true;
+                break;
+            }
+        }
+
+        game->players[p].defeated = !(has_any_unit || has_any_building);
+    }
+}

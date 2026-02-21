@@ -4,6 +4,7 @@
 #define MAX_UNITS 16
 #define MAX_BUILDINGS 32
 #define MAX_RESOURCES 32
+#define MAX_PLAYERS 2
 
 // Map properties
 #define MAP_WIDTH 20
@@ -13,6 +14,8 @@
 // Phase 5
 #define BUILDING_FOOTPRINT_W 2
 #define BUILDING_FOOTPRINT_H 2
+#define BUILDING_POP_CAP_BONUS 5
+#define STARTING_POP_CAP 10
 
 // Phase 6
 #define UNIT_CARRY_CAPACITY 30
