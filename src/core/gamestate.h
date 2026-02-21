@@ -78,7 +78,8 @@ typedef struct {
 } CommandFeedback;
 
 typedef enum {
-	SCENE_MATCH = 0,
+	SCENE_MENU = 0,
+	SCENE_MATCH,
 	SCENE_TECH
 } SceneType;
 
@@ -108,6 +109,7 @@ typedef struct {
 	SelectionBox selection_box;
 	PendingInput input;
 	SceneType active_scene;
+	int menu_selected_resolution;
 } GameState;
 
 // Command-policy check owned by game state.

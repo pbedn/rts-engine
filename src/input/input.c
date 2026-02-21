@@ -6,6 +6,7 @@
 #include "../core/gamestate.h"
 #include "../core/coords.h"
 
+static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 
 /*
     Input module interprets user intent.
@@ -19,6 +20,54 @@
 
 void Input_Process(GameState *game)
 {
+    if (IsKeyPressed(KEY_F10) && game->active_scene != SCENE_MENU)
+    {
+        Game_OpenMenu(game);
+        return;
+    }
+
+    if (game->active_scene == SCENE_MENU)
+    {
+        int screen_w = GetScreenWidth();
+        int screen_h = GetScreenHeight();
+        float panel_w = 760.0f;
+        float panel_h = 360.0f;
+        float panel_x = (screen_w - panel_w) * 0.5f;
+        float panel_y = (screen_h - panel_h) * 0.5f;
+
+        Rectangle monitor_button = {panel_x + 40.0f, panel_y + 110.0f, panel_w - 80.0f, 56.0f};
+        Rectangle laptop_button = {panel_x + 40.0f, panel_y + 190.0f, panel_w - 80.0f, 56.0f};
+        Rectangle start_button = {panel_x + panel_w - 210.0f, panel_y + panel_h - 70.0f, 170.0f, 42.0f};
+
+        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+        {
+            Vector2 mouse = GetMousePosition();
+            if (Input_PointInRect(mouse.x, mouse.y, monitor_button.x, monitor_button.y, monitor_button.width, monitor_button.height))
+            {
+                SetWindowSize(MENU_RES_MONITOR_W, MENU_RES_MONITOR_H);
+                game->menu_selected_resolution = 0;
+                return;
+            }
+            if (Input_PointInRect(mouse.x, mouse.y, laptop_button.x, laptop_button.y, laptop_button.width, laptop_button.height))
+            {
+                SetWindowSize(MENU_RES_LAPTOP_W, MENU_RES_LAPTOP_H);
+                game->menu_selected_resolution = 1;
+                return;
+            }
+            if (Input_PointInRect(mouse.x, mouse.y, start_button.x, start_button.y, start_button.width, start_button.height))
+            {
+                Game_StartMatch(game);
+                return;
+            }
+        }
+
+        if (IsKeyPressed(KEY_ENTER))
+        {
+            Game_StartMatch(game);
+        }
+        return;
+    }
+
     if (IsKeyPressed(KEY_T))
     {
         Game_ToggleScene(game);
@@ -206,4 +255,10 @@ void Input_Process(GameState *game)
     {
         game->debug_draw_pathfinding = !game->debug_draw_pathfinding;
     }
+}
+
+static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh)
+{
+    return x >= rx && x <= (rx + rw) &&
+           y >= ry && y <= (ry + rh);
 }

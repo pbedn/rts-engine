@@ -17,7 +17,8 @@ void SceneManager_Init(GameState *game)
         return;
     }
 
-    game->active_scene = SCENE_MATCH;
+    game->active_scene = SCENE_MENU;
+    game->menu_selected_resolution = 0;
 }
 
 bool SceneManager_BeginFrame(GameState *game)
@@ -44,7 +45,36 @@ void SceneManager_Toggle(GameState *game)
         return;
     }
 
+    if (game->active_scene == SCENE_MENU)
+    {
+        return;
+    }
+
     game->active_scene = (game->active_scene == SCENE_MATCH) ? SCENE_TECH : SCENE_MATCH;
+    game->selection_box.active = false;
+    SceneManager_ClearPendingInput(&game->input);
+}
+
+void SceneManager_OpenMenu(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    game->active_scene = SCENE_MENU;
+    game->selection_box.active = false;
+    SceneManager_ClearPendingInput(&game->input);
+}
+
+void SceneManager_OpenMatch(GameState *game)
+{
+    if (!game)
+    {
+        return;
+    }
+
+    game->active_scene = SCENE_MATCH;
     game->selection_box.active = false;
     SceneManager_ClearPendingInput(&game->input);
 }

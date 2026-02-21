@@ -20,6 +20,7 @@ static void Render_DrawBuildPreview(const GameState *game);
 static void Render_DrawResources(const GameState *game);
 static void Render_DrawHud(const GameState *game);
 static void Render_DrawSceneSwitchButton(const GameState *game);
+static void Render_DrawMenuScene(const GameState *game);
 static void Render_DrawTechScene(const GameState *game);
 static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
@@ -29,6 +30,12 @@ static void Render_DrawMinimap(const GameState *game);
 
 void Render_Draw(GameState *game)
 {
+    if (game->active_scene == SCENE_MENU)
+    {
+        Render_DrawMenuScene(game);
+        return;
+    }
+
     if (game->active_scene == SCENE_TECH)
     {
         Render_DrawTechScene(game);
@@ -621,6 +628,47 @@ static void Render_DrawTechScene(const GameState *game)
     DrawText(stockpile_text, 20, screen_height - HUD_BOTTOM_PANEL_HEIGHT + 44, 20, (Color){195, 210, 225, 255});
 
     Render_DrawSceneSwitchButton(game);
+}
+
+static void Render_DrawMenuScene(const GameState *game)
+{
+    int screen_w = GetScreenWidth();
+    int screen_h = GetScreenHeight();
+
+    DrawRectangleGradientV(0, 0, screen_w, screen_h, (Color){23, 27, 36, 255}, (Color){16, 20, 28, 255});
+    DrawText("RTS Prototype", 28, 24, 46, (Color){228, 234, 244, 255});
+    DrawText("Main Menu", 30, 76, 24, (Color){166, 190, 220, 255});
+
+    float panel_w = 760.0f;
+    float panel_h = 360.0f;
+    float panel_x = (screen_w - panel_w) * 0.5f;
+    float panel_y = (screen_h - panel_h) * 0.5f;
+    Rectangle panel = {panel_x, panel_y, panel_w, panel_h};
+    DrawRectangleRounded(panel, 0.03f, 6, (Color){28, 34, 45, 238});
+    DrawRectangleRoundedLinesEx(panel, 0.03f, 6, 2.0f, (Color){86, 118, 154, 230});
+
+    DrawText("Resolution Presets", (int)panel_x + 32, (int)panel_y + 28, 30, (Color){214, 226, 240, 255});
+    DrawText("Choose one preset (applies immediately):", (int)panel_x + 34, (int)panel_y + 68, 20, (Color){170, 192, 218, 255});
+
+    Rectangle monitor_button = {panel_x + 40.0f, panel_y + 110.0f, panel_w - 80.0f, 56.0f};
+    Rectangle laptop_button = {panel_x + 40.0f, panel_y + 190.0f, panel_w - 80.0f, 56.0f};
+    Rectangle start_button = {panel_x + panel_w - 210.0f, panel_y + panel_h - 70.0f, 170.0f, 42.0f};
+
+    Color monitor_fill = (game->menu_selected_resolution == 0) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
+    Color laptop_fill = (game->menu_selected_resolution == 1) ? (Color){62, 104, 148, 235} : (Color){48, 64, 86, 220};
+    DrawRectangleRounded(monitor_button, 0.12f, 4, monitor_fill);
+    DrawRectangleRoundedLinesEx(monitor_button, 0.12f, 4, 2.0f, (Color){130, 164, 198, 230});
+    DrawRectangleRounded(laptop_button, 0.12f, 4, laptop_fill);
+    DrawRectangleRoundedLinesEx(laptop_button, 0.12f, 4, 2.0f, (Color){130, 164, 198, 230});
+
+    DrawText("Monitor: 1900 x 900 (19:9)", (int)monitor_button.x + 20, (int)monitor_button.y + 15, 26, (Color){230, 238, 248, 255});
+    DrawText("Laptop: 1280 x 720 (16:9)", (int)laptop_button.x + 20, (int)laptop_button.y + 15, 26, (Color){230, 238, 248, 255});
+
+    DrawRectangleRounded(start_button, 0.2f, 4, (Color){72, 132, 92, 240});
+    DrawRectangleRoundedLinesEx(start_button, 0.2f, 4, 2.0f, (Color){156, 214, 174, 230});
+    DrawText("Start Match", (int)start_button.x + 18, (int)start_button.y + 10, 20, (Color){236, 248, 240, 255});
+
+    DrawText("F10 returns to this menu from in-game scenes.", (int)panel_x + 40, (int)panel_y + (int)panel_h - 42, 18, (Color){160, 184, 210, 255});
 }
 
 static Color Render_ColorForResourceType(ResourceType type)

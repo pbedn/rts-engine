@@ -244,6 +244,16 @@ void Game_ToggleScene(GameState *game)
     SceneManager_Toggle(game);
 }
 
+void Game_OpenMenu(GameState *game)
+{
+    SceneManager_OpenMenu(game);
+}
+
+void Game_StartMatch(GameState *game)
+{
+    SceneManager_OpenMatch(game);
+}
+
 static void Game_ApplyOwnerCombatTuning(Unit *unit)
 {
     if (unit->owner_id != 1)

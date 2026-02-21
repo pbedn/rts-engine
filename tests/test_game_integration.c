@@ -34,6 +34,7 @@ static void test_build_assist_reassigns_builder_immediately(void)
 {
     GameState game = (GameState){0};
     Game_Init(&game);
+    Game_StartMatch(&game);
 
     for (int i = 0; i < game.unit_count; ++i)
     {
@@ -99,6 +100,7 @@ static void test_enemy_units_are_weaker_for_testing(void)
 {
     GameState game = (GameState){0};
     Game_Init(&game);
+    Game_StartMatch(&game);
 
     bool found_enemy = false;
     for (int i = 0; i < game.unit_count; ++i)
@@ -122,6 +124,7 @@ static void test_training_queue_deterministic_multi_spawn(void)
 {
     GameState game = (GameState){0};
     Game_Init(&game);
+    Game_StartMatch(&game);
 
     const UnitTemplate *villager = Unit_GetTemplate(UNIT_TYPE_VILLAGER);
     assert(villager != NULL);
@@ -156,6 +159,8 @@ static void test_scene_toggle_roundtrip(void)
     GameState game = (GameState){0};
     Game_Init(&game);
 
+    assert(game.active_scene == SCENE_MENU);
+    Game_StartMatch(&game);
     assert(game.active_scene == SCENE_MATCH);
     Game_ToggleScene(&game);
     assert(game.active_scene == SCENE_TECH);
@@ -173,7 +178,8 @@ static void test_tech_scene_blocks_world_orders(void)
     game.input.move_tx = 11;
     game.input.move_ty = 5;
 
-    Game_ToggleScene(&game);
+    Game_StartMatch(&game);
+    Game_ToggleScene(&game);  // to tech scene
     assert(game.active_scene == SCENE_TECH);
 
     Game_Update(&game, 1.0f / 60.0f);
