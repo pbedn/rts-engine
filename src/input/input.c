@@ -37,6 +37,9 @@ static void Input_EditorSetIoStatus(GameState *game, const char *text, bool is_e
 static void Input_EditorSetMapStem(GameState *game, const char *stem);
 static const char *Input_EditorFileActionName(EditorFileAction action);
 
+static const char *INPUT_MAP_STEM_ORTHO_PREVIEW = "default_v1";
+static const char *INPUT_MAP_STEM_ISO_PREVIEW = "isometric_square";
+
 /*
     Input module interprets user intent.
 
@@ -478,6 +481,13 @@ static bool Input_MenuStartSelectedMap(GameState *game)
     }
 
     const char *stem = game->menu_map_stems[game->menu_map_selected_index];
+    const char *preferred = game->render_preview_isometric ? INPUT_MAP_STEM_ISO_PREVIEW : INPUT_MAP_STEM_ORTHO_PREVIEW;
+    int preferred_index = Input_MenuFindMapIndex(game, preferred);
+    if (preferred_index >= 0 && preferred_index < game->menu_map_count)
+    {
+        game->menu_map_selected_index = preferred_index;
+        stem = game->menu_map_stems[preferred_index];
+    }
     if (!Game_StartMatchWithMapStem(game, stem))
     {
         snprintf(game->menu_status, sizeof(game->menu_status), "Failed to load map '%s'.", stem);
