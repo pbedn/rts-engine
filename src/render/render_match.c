@@ -37,6 +37,8 @@ static MapProjectionMode Render_WorldProjection(void);
 static Vector2 Render_TileOrigin(int tx, int ty);
 static Vector2 Render_TileCenter(int tx, int ty);
 static RenderSpriteId Render_ResourceSpriteId(ResourceType type);
+static RenderSpriteId Render_UnitSpriteId(const Unit *unit);
+static RenderSpriteId Render_BuildingSpriteId(const Building *building);
 
 typedef enum
 {
@@ -85,6 +87,32 @@ static RenderSpriteId Render_ResourceSpriteId(ResourceType type)
         case RESOURCE_TYPE_NONE:
         default:
             return RENDER_SPRITE_RESOURCE_FOOD;
+    }
+}
+
+static RenderSpriteId Render_UnitSpriteId(const Unit *unit)
+{
+    (void)unit;
+    return RENDER_SPRITE_UNIT_VILLAGER;
+}
+
+static RenderSpriteId Render_BuildingSpriteId(const Building *building)
+{
+    if (!building)
+    {
+        return RENDER_SPRITE_NONE;
+    }
+
+    switch (building->type)
+    {
+        case BUILDING_TYPE_TOWN_CENTER:
+            return RENDER_SPRITE_BUILDING_TOWN_CENTER;
+        case BUILDING_TYPE_HOUSE:
+            return RENDER_SPRITE_BUILDING_HOUSE;
+        case BUILDING_TYPE_STORAGE_PIT:
+            return RENDER_SPRITE_BUILDING_STORAGE_PIT;
+        default:
+            return RENDER_SPRITE_BUILDING_HOUSE;
     }
 }
 
@@ -335,8 +363,12 @@ static void Render_DrawBuildingShape(const GameState *game, int building_index)
             border = (Color){220, 180, 70, 255};
         }
 
-        DrawRectangle(world_x, world_y, width, height, fill);
-        DrawRectangleLinesEx((Rectangle){(float)world_x, (float)world_y, (float)width, (float)height}, 2.0f, border);
+        RenderAssets_DrawSpritePlaceholderRect(
+            Render_BuildingSpriteId(building),
+            (Rectangle){(float)world_x, (float)world_y, (float)width, (float)height},
+            fill,
+            border
+        );
 
         if (building->type == BUILDING_TYPE_TOWN_CENTER)
         {
@@ -493,12 +525,22 @@ static void Render_DrawUnitShape(const GameState *game, int unit_index)
     Color base_color = (u->owner_id == 0) ? PALETTE_UNIT : (Color){195, 70, 70, 255};
     Color unit_color = (u->selected && u->owner_id == 0) ? (Color){255, 210, 90, 255} : base_color;
 
-    DrawCircle(
-        WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
-        WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
-        TILE_SIZE / 3,
-        unit_color
-    );
+    {
+        float cx = WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2;
+        float cy = WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2;
+        Rectangle unit_rect = {
+            cx - (TILE_SIZE / 3),
+            cy - (TILE_SIZE / 3),
+            (float)(2 * (TILE_SIZE / 3)),
+            (float)(2 * (TILE_SIZE / 3))
+        };
+        RenderAssets_DrawSpritePlaceholderRect(
+            Render_UnitSpriteId(u),
+            unit_rect,
+            unit_color,
+            (Color){28, 24, 24, 180}
+        );
+    }
 
     if (u->selected && u->owner_id == 0)
     {
