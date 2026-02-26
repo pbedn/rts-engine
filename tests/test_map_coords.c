@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <math.h>
 
 #include "raylib.h"
 #include "test_common.h"
@@ -48,9 +49,41 @@ static void test_coords_apply_world_origin_offset(void)
     assert((int)hud.y < 0);
 }
 
+static void test_isometric_projection_round_trip_centers(void)
+{
+    Vector2 iso = Map_TileToWorldProjected(4, 7, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+
+    assert((int)iso.x == WORLD_ORIGIN_X + (4 - 7) * (TILE_SIZE / 2));
+    assert((int)iso.y == WORLD_ORIGIN_Y + (4 + 7) * (TILE_SIZE / 4));
+
+    /* Sample near tile center to avoid edge ambiguity of diamond picks. */
+    Vector2 tile = Map_WorldToTileProjected(
+        iso.x,
+        iso.y + (float)(TILE_SIZE / 4) + 0.5f,
+        MAP_PROJECTION_ISOMETRIC_DIAMOND
+    );
+    assert((int)tile.x == 4);
+    assert((int)tile.y == 7);
+}
+
+static void test_orthographic_projected_api_matches_legacy(void)
+{
+    Vector2 legacy_world = Map_TileToWorld(3, 2);
+    Vector2 projected_world = Map_TileToWorldProjected(3, 2, MAP_PROJECTION_ORTHOGRAPHIC);
+    assert(fabsf(legacy_world.x - projected_world.x) < 0.001f);
+    assert(fabsf(legacy_world.y - projected_world.y) < 0.001f);
+
+    Vector2 legacy_tile = Map_WorldToTile(123.0f, 222.0f);
+    Vector2 projected_tile = Map_WorldToTileProjected(123.0f, 222.0f, MAP_PROJECTION_ORTHOGRAPHIC);
+    assert((int)legacy_tile.x == (int)projected_tile.x);
+    assert((int)legacy_tile.y == (int)projected_tile.y);
+}
+
 void Test_MapAndCoords_Run(void)
 {
     test_map_inside_walkable_and_occupied_edges();
     test_map_set_occupied_bounds_guard();
     test_coords_apply_world_origin_offset();
+    test_isometric_projection_round_trip_centers();
+    test_orthographic_projected_api_matches_legacy();
 }
