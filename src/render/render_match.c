@@ -32,6 +32,7 @@ static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
 static Color Render_ColorForTerrainType(unsigned char terrain_type);
 static void Render_DrawTerrainCell(const GameState *game, int tx, int ty, Color fill, Color line);
+static bool Render_IsPlayablePreviewTile(const GameState *game, int tx, int ty);
 static void Render_DrawCommandFeedback(const GameState *game);
 static void Render_DrawMinimap(const GameState *game);
 static MapProjectionMode Render_WorldProjection(const GameState *game);
@@ -186,6 +187,12 @@ void Render_DrawMatchScene(GameState *game)
     {
         for (int x = 0; x < MAP_WIDTH; x++)
         {
+            if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND &&
+                !Render_IsPlayablePreviewTile(game, x, y))
+            {
+                continue;
+            }
+
             Vector2 tile_pos = Render_TileOrigin(game, x, y);
             int world_x = (int)tile_pos.x;
             int world_y = (int)tile_pos.y;
@@ -289,6 +296,20 @@ static void Render_DrawTerrainCell(const GameState *game, int tx, int ty, Color 
 
     DrawRectangle((int)tile_pos.x, (int)tile_pos.y, TILE_SIZE, TILE_SIZE, fill);
     DrawRectangleLines((int)tile_pos.x, (int)tile_pos.y, TILE_SIZE, TILE_SIZE, line);
+}
+
+static bool Render_IsPlayablePreviewTile(const GameState *game, int tx, int ty)
+{
+    if (!game)
+    {
+        return false;
+    }
+    if (!Map_IsInside(&game->map, tx, ty))
+    {
+        return false;
+    }
+    return Map_IsWalkableStatic(&game->map, tx, ty) &&
+           Map_IsBuildableStatic(&game->map, tx, ty);
 }
 
 static void Render_DrawWorldEntitiesSorted(const GameState *game)

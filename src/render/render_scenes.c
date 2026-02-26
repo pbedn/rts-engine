@@ -61,6 +61,20 @@ static Vector2 Render_EditorTileCenter(const GameState *game, int tx, int ty)
     return pos;
 }
 
+static bool Render_EditorPlayablePreviewTile(const GameState *game, int tx, int ty)
+{
+    if (!game)
+    {
+        return false;
+    }
+    if (!Map_IsInside(&game->map, tx, ty))
+    {
+        return false;
+    }
+    return Map_IsWalkableStatic(&game->map, tx, ty) &&
+           Map_IsBuildableStatic(&game->map, tx, ty);
+}
+
 static void Render_EditorDrawTerrainCell(const GameState *game, int tx, int ty, Color fill, Color line)
 {
     Vector2 tile_pos = Render_EditorTileOrigin(game, tx, ty);
@@ -274,6 +288,12 @@ void Render_DrawEditorScene(const GameState *game)
     {
         for (int tx = 0; tx < MAP_WIDTH; ++tx)
         {
+            if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND &&
+                !Render_EditorPlayablePreviewTile(game, tx, ty))
+            {
+                continue;
+            }
+
             Vector2 tile_pos = Render_EditorTileOrigin(game, tx, ty);
             int x = (int)tile_pos.x;
             int y = (int)tile_pos.y;
