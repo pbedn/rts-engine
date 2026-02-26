@@ -27,6 +27,24 @@ static const char *Render_EditorToolName(EditorTool tool)
     }
 }
 
+static MapProjectionMode Render_EditorProjection(void)
+{
+    return MAP_PROJECTION_ORTHOGRAPHIC;
+}
+
+static Vector2 Render_EditorTileOrigin(int tx, int ty)
+{
+    return Map_TileToWorldProjected(tx, ty, Render_EditorProjection());
+}
+
+static Vector2 Render_EditorTileCenter(int tx, int ty)
+{
+    Vector2 pos = Render_EditorTileOrigin(tx, ty);
+    pos.x += TILE_SIZE * 0.5f;
+    pos.y += TILE_SIZE * 0.5f;
+    return pos;
+}
+
 void Render_DrawSceneSwitchButton(const GameState *game)
 {
     Rectangle button = UiLayout_GetSceneSwitchButton();
@@ -199,9 +217,6 @@ void Render_DrawEditorScene(const GameState *game)
 {
     int screen_w = UiScale_GetVirtualWidth();
     int screen_h = UiScale_GetVirtualHeight();
-    int world_x = WORLD_ORIGIN_X;
-    int world_y = WORLD_ORIGIN_Y;
-
     DrawRectangle(0, 0, screen_w, screen_h, (Color){20, 24, 30, 255});
     DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
     DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
@@ -212,8 +227,9 @@ void Render_DrawEditorScene(const GameState *game)
     {
         for (int tx = 0; tx < MAP_WIDTH; ++tx)
         {
-            int x = world_x + tx * TILE_SIZE;
-            int y = world_y + ty * TILE_SIZE;
+            Vector2 tile_pos = Render_EditorTileOrigin(tx, ty);
+            int x = (int)tile_pos.x;
+            int y = (int)tile_pos.y;
 
             Color base = (Color){70, 88, 70, 255};
             unsigned char terrain = game->map.terrain_type[ty][tx];
@@ -253,8 +269,9 @@ void Render_DrawEditorScene(const GameState *game)
         if (spawn->type == RESOURCE_TYPE_WOOD) c = (Color){130, 96, 58, 230};
         if (spawn->type == RESOURCE_TYPE_STONE) c = (Color){170, 170, 170, 230};
         if (spawn->type == RESOURCE_TYPE_GOLD) c = (Color){212, 182, 72, 230};
-        int center_x = world_x + spawn->tx * TILE_SIZE + TILE_SIZE / 2;
-        int center_y = world_y + spawn->ty * TILE_SIZE + TILE_SIZE / 2;
+        Vector2 center = Render_EditorTileCenter(spawn->tx, spawn->ty);
+        int center_x = (int)center.x;
+        int center_y = (int)center.y;
         DrawCircle(center_x, center_y, 8.0f, c);
 
         char amount_text[16];
@@ -271,16 +288,18 @@ void Render_DrawEditorScene(const GameState *game)
     {
         const MapPlayerStart *start = &game->map.player_starts[i];
         Color c = (start->player_slot == 0) ? (Color){90, 170, 255, 230} : (Color){230, 90, 90, 230};
-        int x = world_x + start->tx * TILE_SIZE;
-        int y = world_y + start->ty * TILE_SIZE;
+        Vector2 tile_pos = Render_EditorTileOrigin(start->tx, start->ty);
+        int x = (int)tile_pos.x;
+        int y = (int)tile_pos.y;
         DrawRectangleLinesEx((Rectangle){(float)x + 3, (float)y + 3, TILE_SIZE - 6.0f, TILE_SIZE - 6.0f}, 2.0f, c);
     }
 
     for (int i = 0; i < game->map.script_object_count; ++i)
     {
         const MapScriptObject *obj = &game->map.script_objects[i];
-        int cx = world_x + obj->tx * TILE_SIZE + TILE_SIZE / 2;
-        int cy = world_y + obj->ty * TILE_SIZE + TILE_SIZE / 2;
+        Vector2 center = Render_EditorTileCenter(obj->tx, obj->ty);
+        int cx = (int)center.x;
+        int cy = (int)center.y;
         Color c = (Color){160, 200, 255, 235};
         const char *label = "W";
         if (obj->type == MAP_SCRIPT_OBJECT_TRIGGER_ZONE)
@@ -308,13 +327,14 @@ void Render_DrawEditorScene(const GameState *game)
         Vector2 mouse = UiScale_ScreenToVirtual(raw_mouse);
         if (!UiLayout_IsPointOverHud(mouse))
         {
-            Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+            Vector2 tile = Map_WorldToTileProjected(mouse.x, mouse.y, Render_EditorProjection());
             int tx = (int)tile.x;
             int ty = (int)tile.y;
             if (Map_IsInside(&game->map, tx, ty))
             {
-                int x = world_x + tx * TILE_SIZE;
-                int y = world_y + ty * TILE_SIZE;
+                Vector2 tile_pos = Render_EditorTileOrigin(tx, ty);
+                int x = (int)tile_pos.x;
+                int y = (int)tile_pos.y;
                 Color hover = (Color){160, 220, 255, 230};
                 if (game->editor.tool == EDITOR_TOOL_PLAYER_START)
                 {

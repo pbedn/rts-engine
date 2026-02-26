@@ -30,6 +30,27 @@ static Color Render_ColorForUnitState(const Unit *unit);
 static Color Render_ColorForTerrainType(unsigned char terrain_type);
 static void Render_DrawCommandFeedback(const GameState *game);
 static void Render_DrawMinimap(const GameState *game);
+static MapProjectionMode Render_WorldProjection(void);
+static Vector2 Render_TileOrigin(int tx, int ty);
+static Vector2 Render_TileCenter(int tx, int ty);
+
+static MapProjectionMode Render_WorldProjection(void)
+{
+    return MAP_PROJECTION_ORTHOGRAPHIC;
+}
+
+static Vector2 Render_TileOrigin(int tx, int ty)
+{
+    return Map_TileToWorldProjected(tx, ty, Render_WorldProjection());
+}
+
+static Vector2 Render_TileCenter(int tx, int ty)
+{
+    Vector2 pos = Render_TileOrigin(tx, ty);
+    pos.x += TILE_SIZE * 0.5f;
+    pos.y += TILE_SIZE * 0.5f;
+    return pos;
+}
 
 void Render_DrawMatchScene(GameState *game)
 {
@@ -61,9 +82,9 @@ void Render_DrawMatchScene(GameState *game)
     {
         for (int x = 0; x < MAP_WIDTH; x++)
         {
-            int world_x = x * TILE_SIZE;
-            int world_y = WORLD_ORIGIN_Y + y * TILE_SIZE;
-            world_x += WORLD_ORIGIN_X;
+            Vector2 tile_pos = Render_TileOrigin(x, y);
+            int world_x = (int)tile_pos.x;
+            int world_y = (int)tile_pos.y;
 
             unsigned char terrain = game->map.terrain_type[y][x];
             DrawRectangle(world_x, world_y, TILE_SIZE, TILE_SIZE, Render_ColorForTerrainType(terrain));
@@ -204,8 +225,9 @@ static void Render_DrawBuildings(const GameState *game)
             continue;
         }
 
-        int world_x = WORLD_ORIGIN_X + building->tx * TILE_SIZE;
-        int world_y = WORLD_ORIGIN_Y + building->ty * TILE_SIZE;
+        Vector2 tile_pos = Render_TileOrigin(building->tx, building->ty);
+        int world_x = (int)tile_pos.x;
+        int world_y = (int)tile_pos.y;
         int width = building->width * TILE_SIZE;
         int height = building->height * TILE_SIZE;
         Color fill = (building->owner_id == 0) ? (Color){150, 105, 65, 255} : (Color){145, 80, 80, 255};
@@ -306,8 +328,9 @@ static void Render_DrawBuildings(const GameState *game)
         {
             int sx = world_x + width / 2;
             int sy = world_y + height / 2;
-            int rx = WORLD_ORIGIN_X + building->rally_tx * TILE_SIZE + TILE_SIZE / 2;
-            int ry = WORLD_ORIGIN_Y + building->rally_ty * TILE_SIZE + TILE_SIZE / 2;
+            Vector2 rally_pos = Render_TileCenter(building->rally_tx, building->rally_ty);
+            int rx = (int)rally_pos.x;
+            int ry = (int)rally_pos.y;
             DrawLine(sx, sy, rx, ry, (Color){120, 210, 255, 180});
             DrawCircleLines(rx, ry, 6.0f, (Color){120, 210, 255, 220});
         }
@@ -324,8 +347,9 @@ static void Render_DrawResources(const GameState *game)
             continue;
         }
 
-        int world_x = WORLD_ORIGIN_X + resource->tx * TILE_SIZE;
-        int world_y = WORLD_ORIGIN_Y + resource->ty * TILE_SIZE;
+        Vector2 tile_pos = Render_TileOrigin(resource->tx, resource->ty);
+        int world_x = (int)tile_pos.x;
+        int world_y = (int)tile_pos.y;
         DrawRectangle(
             world_x + 4,
             world_y + 4,
@@ -361,15 +385,16 @@ static void Render_DrawBuildPreview(const GameState *game)
     }
 
     Vector2 mouse = UiScale_ScreenToVirtual(screen_mouse);
-    Vector2 tile = Map_WorldToTile(mouse.x, mouse.y);
+    Vector2 tile = Map_WorldToTileProjected(mouse.x, mouse.y, Render_WorldProjection());
     int tx = (int)tile.x;
     int ty = (int)tile.y;
     if (!Map_IsInside(&game->map, tx, ty))
     {
         return;
     }
-    int world_x = WORLD_ORIGIN_X + tx * TILE_SIZE;
-    int world_y = WORLD_ORIGIN_Y + ty * TILE_SIZE;
+    Vector2 tile_pos = Render_TileOrigin(tx, ty);
+    int world_x = (int)tile_pos.x;
+    int world_y = (int)tile_pos.y;
     int width = blueprint->width * TILE_SIZE;
     int height = blueprint->height * TILE_SIZE;
     bool valid = GameState_CanPlaceBuilding(game, tx, ty, blueprint->width, blueprint->height) &&
@@ -968,8 +993,9 @@ static void Render_DrawCommandFeedback(const GameState *game)
         return;
     }
 
-    float cx = WORLD_ORIGIN_X + game->command_feedback.tx * TILE_SIZE + TILE_SIZE * 0.5f;
-    float cy = WORLD_ORIGIN_Y + game->command_feedback.ty * TILE_SIZE + TILE_SIZE * 0.5f;
+    Vector2 feedback_pos = Render_TileCenter(game->command_feedback.tx, game->command_feedback.ty);
+    float cx = feedback_pos.x;
+    float cy = feedback_pos.y;
 
     if (game->command_feedback.type == COMMAND_FEEDBACK_ATTACK &&
         game->command_feedback.target_unit_id >= 0 &&
