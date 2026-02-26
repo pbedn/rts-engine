@@ -79,6 +79,30 @@ static void test_orthographic_projected_api_matches_legacy(void)
     assert((int)legacy_tile.y == (int)projected_tile.y);
 }
 
+static void test_projection_screen_base_points_and_depth_keys(void)
+{
+    Vector2 ortho_base = Map_TileToScreenBaseProjected(2, 3, MAP_PROJECTION_ORTHOGRAPHIC);
+    assert((int)ortho_base.x == WORLD_ORIGIN_X + 2 * TILE_SIZE + (TILE_SIZE / 2));
+    assert((int)ortho_base.y == WORLD_ORIGIN_Y + 3 * TILE_SIZE + TILE_SIZE);
+
+    Vector2 iso_origin = Map_TileToWorldProjected(2, 3, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+    Vector2 iso_base = Map_TileToScreenBaseProjected(2, 3, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+    assert((int)iso_base.x == (int)iso_origin.x);
+    assert((int)iso_base.y == (int)iso_origin.y + (TILE_SIZE / 2));
+
+    int d00 = Map_TileDepthKeyProjected(0, 0, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+    int d10 = Map_TileDepthKeyProjected(1, 0, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+    int d01 = Map_TileDepthKeyProjected(0, 1, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+    int d11 = Map_TileDepthKeyProjected(1, 1, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+
+    /* Same diagonal sum can tie on y, but next diagonal must be deeper. */
+    assert(d10 != d01);
+    assert(d11 > d10);
+    assert(d11 > d01);
+    assert(d10 > d00);
+    assert(d01 > d00);
+}
+
 void Test_MapAndCoords_Run(void)
 {
     test_map_inside_walkable_and_occupied_edges();
@@ -86,4 +110,5 @@ void Test_MapAndCoords_Run(void)
     test_coords_apply_world_origin_offset();
     test_isometric_projection_round_trip_centers();
     test_orthographic_projected_api_matches_legacy();
+    test_projection_screen_base_points_and_depth_keys();
 }

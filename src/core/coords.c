@@ -58,6 +58,34 @@ Vector2 Map_WorldToTileProjected(float wx, float wy, MapProjectionMode projectio
     return tile;
 }
 
+Vector2 Map_TileToScreenBaseProjected(int tx, int ty, MapProjectionMode projection)
+{
+    Vector2 base = Map_TileToWorldProjected(tx, ty, projection);
+
+    if (projection == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        base.y += (float)Map_IsoTileHeight();
+        return base;
+    }
+
+    base.x += TILE_SIZE * 0.5f;
+    base.y += TILE_SIZE;
+    return base;
+}
+
+int Map_TileDepthKeyProjected(int tx, int ty, MapProjectionMode projection)
+{
+    Vector2 base = Map_TileToScreenBaseProjected(tx, ty, projection);
+
+    /*
+        Encode screen-space depth (y) with a small deterministic tie-breaker (x).
+        This is sufficient for stable painter-order sorting of debug sprites.
+    */
+    int y_key = (int)floorf(base.y);
+    int x_key = (int)floorf(base.x);
+    return y_key * 4096 + (x_key & 4095);
+}
+
 /*
     Converts discrete tile coordinate to pixel space.
     This is required to separate logic from rendering.
