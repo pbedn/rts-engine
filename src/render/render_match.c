@@ -45,6 +45,18 @@ static RenderSpriteId Render_BuildingSpriteId(const Building *building);
 static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u);
 static Vector2 Render_WorldToTileForPreview(const GameState *game, Vector2 world);
 static Vector2 Render_MarkerCenterForIsoBias(const GameState *game, Vector2 center);
+static Vector2 Render_MinimapProjectPoint(
+    float world_x,
+    float world_y,
+    bool isometric,
+    float map_w_px,
+    float map_h_px,
+    float min_u,
+    float min_v,
+    float scale,
+    float pad_x,
+    float pad_y
+);
 
 static MapProjectionMode g_render_projection_mode = MAP_PROJECTION_ORTHOGRAPHIC;
 static Vector2 g_render_projection_offset = {0};
@@ -1545,15 +1557,76 @@ static void Render_DrawCommandFeedback(const GameState *game)
 static void Render_DrawMinimap(const GameState *game)
 {
     const Rectangle minimap = UiLayout_GetMinimapRect();
-    const int mini_x = (int)minimap.x;
-    const int mini_y = (int)minimap.y;
-    const int mini_w = (int)minimap.width;
-    const int mini_h = (int)minimap.height;
-    const float sx = (float)mini_w / (float)(MAP_WIDTH * TILE_SIZE);
-    const float sy = (float)mini_h / (float)(MAP_HEIGHT * TILE_SIZE);
+    const float mini_x = minimap.x;
+    const float mini_y = minimap.y;
+    const float mini_w = minimap.width;
+    const float mini_h = minimap.height;
+    const bool iso_minimap = game->render_preview_isometric;
+    const float map_w_px = (float)(MAP_WIDTH * TILE_SIZE);
+    const float map_h_px = (float)(MAP_HEIGHT * TILE_SIZE);
 
-    DrawRectangle(mini_x, mini_y, mini_w, mini_h, (Color){18, 24, 30, 210});
-    DrawRectangleLines(mini_x, mini_y, mini_w, mini_h, (Color){140, 150, 160, 220});
+    float min_u = 0.0f;
+    float max_u = map_w_px;
+    float min_v = 0.0f;
+    float max_v = map_h_px;
+    if (iso_minimap)
+    {
+        const float corners[4][2] = {
+            {0.0f, 0.0f},
+            {map_w_px, 0.0f},
+            {map_w_px, map_h_px},
+            {0.0f, map_h_px}
+        };
+        min_u = 1e9f;
+        min_v = 1e9f;
+        max_u = -1e9f;
+        max_v = -1e9f;
+        for (int i = 0; i < 4; ++i)
+        {
+            float u = corners[i][0] - corners[i][1];
+            float v = (corners[i][0] + corners[i][1]) * 0.5f;
+            if (u < min_u) min_u = u;
+            if (u > max_u) max_u = u;
+            if (v < min_v) min_v = v;
+            if (v > max_v) max_v = v;
+        }
+    }
+
+    float span_u = max_u - min_u;
+    float span_v = max_v - min_v;
+    if (span_u < 1.0f)
+    {
+        span_u = 1.0f;
+    }
+    if (span_v < 1.0f)
+    {
+        span_v = 1.0f;
+    }
+
+    float scale_x = mini_w / span_u;
+    float scale_y = mini_h / span_v;
+    float scale = (scale_x < scale_y) ? scale_x : scale_y;
+    float draw_w = span_u * scale;
+    float draw_h = span_v * scale;
+    float pad_x = mini_x + (mini_w - draw_w) * 0.5f;
+    float pad_y = mini_y + (mini_h - draw_h) * 0.5f;
+
+    DrawRectangle((int)mini_x, (int)mini_y, (int)mini_w, (int)mini_h, (Color){18, 24, 30, 210});
+    DrawRectangleLines((int)mini_x, (int)mini_y, (int)mini_w, (int)mini_h, (Color){140, 150, 160, 220});
+
+    if (iso_minimap)
+    {
+        Vector2 top = Render_MinimapProjectPoint(0.0f, 0.0f, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 right = Render_MinimapProjectPoint(map_w_px, 0.0f, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 bottom = Render_MinimapProjectPoint(map_w_px, map_h_px, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 left = Render_MinimapProjectPoint(0.0f, map_h_px, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
+        DrawTriangle(top, right, left, (Color){28, 40, 48, 210});
+        DrawTriangle(bottom, right, left, (Color){28, 40, 48, 210});
+        DrawLineV(top, right, (Color){140, 150, 160, 220});
+        DrawLineV(right, bottom, (Color){140, 150, 160, 220});
+        DrawLineV(bottom, left, (Color){140, 150, 160, 220});
+        DrawLineV(left, top, (Color){140, 150, 160, 220});
+    }
 
     for (int i = 0; i < game->building_count; ++i)
     {
@@ -1564,19 +1637,22 @@ static void Render_DrawMinimap(const GameState *game)
         }
 
         Color c = (b->owner_id == 0) ? (Color){170, 130, 90, 255} : (Color){170, 80, 80, 255};
-        int x = mini_x + (int)(b->tx * TILE_SIZE * sx);
-        int y = mini_y + (int)(b->ty * TILE_SIZE * sy);
-        int w = (int)(b->width * TILE_SIZE * sx);
-        int h = (int)(b->height * TILE_SIZE * sy);
-        if (w < 2)
-        {
-            w = 2;
-        }
-        if (h < 2)
-        {
-            h = 2;
-        }
-        DrawRectangle(x, y, w, h, c);
+        float bx = (b->tx + b->width * 0.5f) * TILE_SIZE;
+        float by = (b->ty + b->height * 0.5f) * TILE_SIZE;
+        Vector2 p = Render_MinimapProjectPoint(
+            bx,
+            by,
+            iso_minimap,
+            map_w_px,
+            map_h_px,
+            min_u,
+            min_v,
+            scale,
+            pad_x,
+            pad_y
+        );
+        int size = iso_minimap ? 3 : 4;
+        DrawRectangle((int)(p.x - size * 0.5f), (int)(p.y - size * 0.5f), size, size, c);
     }
 
     for (int i = 0; i < game->resource_count; ++i)
@@ -1587,9 +1663,21 @@ static void Render_DrawMinimap(const GameState *game)
             continue;
         }
 
-        int x = mini_x + (int)(r->tx * TILE_SIZE * sx);
-        int y = mini_y + (int)(r->ty * TILE_SIZE * sy);
-        DrawRectangle(x, y, 2, 2, Render_ColorForResourceType(r->type));
+        float rx = (r->tx + 0.5f) * TILE_SIZE;
+        float ry = (r->ty + 0.5f) * TILE_SIZE;
+        Vector2 p = Render_MinimapProjectPoint(
+            rx,
+            ry,
+            iso_minimap,
+            map_w_px,
+            map_h_px,
+            min_u,
+            min_v,
+            scale,
+            pad_x,
+            pad_y
+        );
+        DrawRectangle((int)p.x, (int)p.y, 2, 2, Render_ColorForResourceType(r->type));
     }
 
     for (int i = 0; i < game->unit_count; ++i)
@@ -1601,8 +1689,67 @@ static void Render_DrawMinimap(const GameState *game)
         }
 
         Color c = (u->owner_id == 0) ? (Color){90, 180, 255, 255} : (Color){230, 95, 95, 255};
-        int x = mini_x + (int)(u->wx * sx);
-        int y = mini_y + (int)(u->wy * sy);
-        DrawRectangle(x, y, 2, 2, c);
+        Vector2 p = Render_MinimapProjectPoint(
+            u->wx + TILE_SIZE * 0.5f,
+            u->wy + TILE_SIZE * 0.5f,
+            iso_minimap,
+            map_w_px,
+            map_h_px,
+            min_u,
+            min_v,
+            scale,
+            pad_x,
+            pad_y
+        );
+        DrawRectangle((int)p.x, (int)p.y, 2, 2, c);
     }
+
+    const float view_world_x = 0.0f;
+    const float view_world_y = 0.0f;
+    const float view_world_w = (float)UiScale_GetVirtualWidth();
+    const float view_world_h = (float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT);
+    float clamped_view_w = view_world_w;
+    float clamped_view_h = view_world_h;
+    if (clamped_view_w > map_w_px)
+    {
+        clamped_view_w = map_w_px;
+    }
+    if (clamped_view_h > map_h_px)
+    {
+        clamped_view_h = map_h_px;
+    }
+
+    float vx = pad_x + (view_world_x / map_w_px) * draw_w;
+    float vy = pad_y + (view_world_y / map_h_px) * draw_h;
+    float vw = (clamped_view_w / map_w_px) * draw_w;
+    float vh = (clamped_view_h / map_h_px) * draw_h;
+    DrawRectangleLinesEx((Rectangle){vx, vy, vw, vh}, 1.5f, (Color){245, 245, 200, 235});
+}
+
+static Vector2 Render_MinimapProjectPoint(
+    float world_x,
+    float world_y,
+    bool isometric,
+    float map_w_px,
+    float map_h_px,
+    float min_u,
+    float min_v,
+    float scale,
+    float pad_x,
+    float pad_y
+)
+{
+    (void)map_w_px;
+    (void)map_h_px;
+    float u = world_x;
+    float v = world_y;
+    if (isometric)
+    {
+        u = world_x - world_y;
+        v = (world_x + world_y) * 0.5f;
+    }
+    return (Vector2){
+        pad_x + (u - min_u) * scale,
+        pad_y + (v - min_v) * scale
+    };
 }

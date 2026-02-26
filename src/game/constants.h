@@ -8,8 +8,8 @@
 #define MAX_PLAYERS 2
 
 // Map properties
-#define MAP_WIDTH 50
-#define MAP_HEIGHT 19
+#define MAP_WIDTH 64
+#define MAP_HEIGHT 32
 #define TILE_SIZE 32
 #define LOGICAL_SCREEN_WIDTH 1600
 #define LOGICAL_SCREEN_HEIGHT 900
@@ -29,7 +29,7 @@
 #define MENU_RES_MONITOR_H 900
 #define MENU_RES_LAPTOP_W 1024
 #define MENU_RES_LAPTOP_H 576
-#define GAME_VERSION_TEXT "v0.5.10.16-dev"
+#define GAME_VERSION_TEXT "v0.5.10.17-dev"
 
 // Fixed-step simulation timing foundation (Phase 4.10).
 #define SIM_FIXED_DT_SECONDS (1.0f / 30.0f)
