@@ -6,12 +6,12 @@
 
 static int Map_IsoTileWidth(void)
 {
-    return TILE_SIZE;
+    return TILE_SIZE * 2;
 }
 
 static int Map_IsoTileHeight(void)
 {
-    int h = TILE_SIZE / 2;
+    int h = TILE_SIZE;
     if (h < 1)
     {
         h = 1;

@@ -41,7 +41,7 @@ static Vector2 Render_EditorTileOrigin(const GameState *game, int tx, int ty)
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_EditorProjection(game));
     if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
-        pos.x += (float)(MAP_HEIGHT * (TILE_SIZE / 2));
+        pos.x += (float)(MAP_HEIGHT * TILE_SIZE);
     }
     return pos;
 }
@@ -49,8 +49,15 @@ static Vector2 Render_EditorTileOrigin(const GameState *game, int tx, int ty)
 static Vector2 Render_EditorTileCenter(const GameState *game, int tx, int ty)
 {
     Vector2 pos = Render_EditorTileOrigin(game, tx, ty);
-    pos.x += TILE_SIZE * 0.5f;
-    pos.y += TILE_SIZE * 0.5f;
+    if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        pos.y += TILE_SIZE * 0.5f;
+    }
+    else
+    {
+        pos.x += TILE_SIZE * 0.5f;
+        pos.y += TILE_SIZE * 0.5f;
+    }
     return pos;
 }
 
@@ -59,8 +66,8 @@ static void Render_EditorDrawTerrainCell(const GameState *game, int tx, int ty, 
     Vector2 tile_pos = Render_EditorTileOrigin(game, tx, ty);
     if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
-        float half_w = TILE_SIZE * 0.5f;
-        float half_h = TILE_SIZE * 0.25f;
+        float half_w = (float)TILE_SIZE;
+        float half_h = TILE_SIZE * 0.5f;
         Vector2 top = tile_pos;
         Vector2 right = (Vector2){tile_pos.x + half_w, tile_pos.y + half_h};
         Vector2 bottom = (Vector2){tile_pos.x, tile_pos.y + half_h * 2.0f};

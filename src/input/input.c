@@ -411,7 +411,7 @@ static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world)
     if (game && game->render_preview_isometric)
     {
         projection = MAP_PROJECTION_ISOMETRIC_DIAMOND;
-        world.x -= (float)(MAP_HEIGHT * (TILE_SIZE / 2));
+        world.x -= (float)(MAP_HEIGHT * TILE_SIZE);
     }
     return Map_WorldToTileProjected(world.x, world.y, projection);
 }

@@ -53,13 +53,13 @@ static void test_isometric_projection_round_trip_centers(void)
 {
     Vector2 iso = Map_TileToWorldProjected(4, 7, MAP_PROJECTION_ISOMETRIC_DIAMOND);
 
-    assert((int)iso.x == WORLD_ORIGIN_X + (4 - 7) * (TILE_SIZE / 2));
-    assert((int)iso.y == WORLD_ORIGIN_Y + (4 + 7) * (TILE_SIZE / 4));
+    assert((int)iso.x == WORLD_ORIGIN_X + (4 - 7) * TILE_SIZE);
+    assert((int)iso.y == WORLD_ORIGIN_Y + (4 + 7) * (TILE_SIZE / 2));
 
     /* Sample near tile center to avoid edge ambiguity of diamond picks. */
     Vector2 tile = Map_WorldToTileProjected(
         iso.x,
-        iso.y + (float)(TILE_SIZE / 4) + 0.5f,
+        iso.y + (float)(TILE_SIZE / 2) + 0.5f,
         MAP_PROJECTION_ISOMETRIC_DIAMOND
     );
     assert((int)tile.x == 4);
@@ -88,7 +88,7 @@ static void test_projection_screen_base_points_and_depth_keys(void)
     Vector2 iso_origin = Map_TileToWorldProjected(2, 3, MAP_PROJECTION_ISOMETRIC_DIAMOND);
     Vector2 iso_base = Map_TileToScreenBaseProjected(2, 3, MAP_PROJECTION_ISOMETRIC_DIAMOND);
     assert((int)iso_base.x == (int)iso_origin.x);
-    assert((int)iso_base.y == (int)iso_origin.y + (TILE_SIZE / 2));
+    assert((int)iso_base.y == (int)iso_origin.y + TILE_SIZE);
 
     int d00 = Map_TileDepthKeyProjected(0, 0, MAP_PROJECTION_ISOMETRIC_DIAMOND);
     int d10 = Map_TileDepthKeyProjected(1, 0, MAP_PROJECTION_ISOMETRIC_DIAMOND);

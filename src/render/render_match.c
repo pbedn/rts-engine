@@ -40,6 +40,7 @@ static Vector2 Render_TileCenter(const GameState *game, int tx, int ty);
 static RenderSpriteId Render_ResourceSpriteId(ResourceType type);
 static RenderSpriteId Render_UnitSpriteId(const Unit *unit);
 static RenderSpriteId Render_BuildingSpriteId(const Building *building);
+static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u);
 
 typedef enum
 {
@@ -69,7 +70,7 @@ static Vector2 Render_TileOrigin(const GameState *game, int tx, int ty)
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_WorldProjection(game));
     if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
-        pos.x += (float)(MAP_HEIGHT * (TILE_SIZE / 2));
+        pos.x += (float)(MAP_HEIGHT * TILE_SIZE);
     }
     return pos;
 }
@@ -77,8 +78,15 @@ static Vector2 Render_TileOrigin(const GameState *game, int tx, int ty)
 static Vector2 Render_TileCenter(const GameState *game, int tx, int ty)
 {
     Vector2 pos = Render_TileOrigin(game, tx, ty);
-    pos.x += TILE_SIZE * 0.5f;
-    pos.y += TILE_SIZE * 0.5f;
+    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        pos.y += TILE_SIZE * 0.5f;
+    }
+    else
+    {
+        pos.x += TILE_SIZE * 0.5f;
+        pos.y += TILE_SIZE * 0.5f;
+    }
     return pos;
 }
 
@@ -124,6 +132,28 @@ static RenderSpriteId Render_BuildingSpriteId(const Building *building)
         default:
             return RENDER_SPRITE_BUILDING_HOUSE;
     }
+}
+
+static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u)
+{
+    Vector2 p = {0};
+    if (!u)
+    {
+        return p;
+    }
+
+    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        float gx = (u->wx + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
+        float gy = (u->wy + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
+        p.x = (float)WORLD_ORIGIN_X + (float)(MAP_HEIGHT * TILE_SIZE) + (gx - gy) * (float)TILE_SIZE;
+        p.y = (float)WORLD_ORIGIN_Y + (gx + gy) * (TILE_SIZE * 0.5f);
+        return p;
+    }
+
+    p.x = WORLD_ORIGIN_X + u->wx + TILE_SIZE * 0.5f;
+    p.y = WORLD_ORIGIN_Y + u->wy + TILE_SIZE * 0.5f;
+    return p;
 }
 
 void Render_DrawMatchScene(GameState *game)
@@ -242,8 +272,8 @@ static void Render_DrawTerrainCell(const GameState *game, int tx, int ty, Color 
     Vector2 tile_pos = Render_TileOrigin(game, tx, ty);
     if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
-        float half_w = TILE_SIZE * 0.5f;
-        float half_h = TILE_SIZE * 0.25f;
+        float half_w = (float)TILE_SIZE;
+        float half_h = TILE_SIZE * 0.5f;
         Vector2 top = tile_pos;
         Vector2 right = (Vector2){tile_pos.x + half_w, tile_pos.y + half_h};
         Vector2 bottom = (Vector2){tile_pos.x, tile_pos.y + half_h * 2.0f};
@@ -559,13 +589,25 @@ static void Render_DrawUnitShape(const GameState *game, int unit_index)
     Color unit_color = (u->selected && u->owner_id == 0) ? (Color){255, 210, 90, 255} : base_color;
 
     {
-        float cx = WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2;
-        float cy = WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2;
+        Vector2 projected = Render_ProjectUnitCenter(game, u);
+        float cx = projected.x;
+        float cy = projected.y;
+        float box_w = (float)(2 * (TILE_SIZE / 3));
+        float box_h = (float)(2 * (TILE_SIZE / 3));
+        float box_x = cx - (TILE_SIZE / 3);
+        float box_y = cy - (TILE_SIZE / 3);
+        if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+        {
+            box_w = TILE_SIZE * 0.50f;
+            box_h = TILE_SIZE * 0.72f;
+            box_x = cx - box_w * 0.5f;
+            box_y = cy - box_h;
+        }
         Rectangle unit_rect = {
-            cx - (TILE_SIZE / 3),
-            cy - (TILE_SIZE / 3),
-            (float)(2 * (TILE_SIZE / 3)),
-            (float)(2 * (TILE_SIZE / 3))
+            box_x,
+            box_y,
+            box_w,
+            box_h
         };
         RenderAssets_DrawSpritePlaceholderRect(
             Render_UnitSpriteId(u),
@@ -577,17 +619,24 @@ static void Render_DrawUnitShape(const GameState *game, int unit_index)
 
     if (u->selected && u->owner_id == 0)
     {
+        Vector2 projected = Render_ProjectUnitCenter(game, u);
+        float ring_radius = TILE_SIZE / 3 + 3;
+        if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+        {
+            ring_radius = TILE_SIZE * 0.30f;
+        }
         DrawCircleLines(
-            WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
-            WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
-            TILE_SIZE / 3 + 3,
+            projected.x,
+            projected.y,
+            ring_radius,
             (Color){255, 245, 180, 255}
         );
     }
 
+    Vector2 projected = Render_ProjectUnitCenter(game, u);
     int hp_bar_width = TILE_SIZE - 8;
-    int hp_x = WORLD_ORIGIN_X + (int)u->wx + 4;
-    int hp_y = WORLD_ORIGIN_Y + (int)u->wy - 6;
+    int hp_x = (int)(projected.x - hp_bar_width * 0.5f);
+    int hp_y = (int)(projected.y - (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND ? TILE_SIZE * 0.9f : TILE_SIZE * 0.7f));
     float hp_ratio = (u->max_health > 0) ? ((float)u->health / (float)u->max_health) : 0.0f;
     if (hp_ratio < 0.0f)
     {
@@ -600,8 +649,8 @@ static void Render_DrawUnitShape(const GameState *game, int unit_index)
     DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
     DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
     DrawCircle(
-        WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2 + TILE_SIZE / 4,
-        WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2 - TILE_SIZE / 4,
+        projected.x + (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND ? TILE_SIZE * 0.22f : TILE_SIZE / 4),
+        projected.y - (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND ? TILE_SIZE * 0.45f : TILE_SIZE / 4),
         3,
         Render_ColorForUnitState(u)
     );
