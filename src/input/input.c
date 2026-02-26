@@ -64,7 +64,9 @@ void Input_Process(GameState *game)
         return;
     }
 
-    if ((game->active_scene == SCENE_MATCH || game->active_scene == SCENE_EDITOR) &&
+    if ((game->active_scene == SCENE_MENU ||
+         game->active_scene == SCENE_MATCH ||
+         game->active_scene == SCENE_EDITOR) &&
         IsKeyPressed(KEY_F8))
     {
         game->render_preview_isometric = !game->render_preview_isometric;

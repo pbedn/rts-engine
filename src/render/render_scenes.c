@@ -194,6 +194,13 @@ void Render_DrawMenuScene(const GameState *game)
 
     DrawText("Status:", (int)status_row.x + 4, (int)status_row.y + 2, 16, (Color){160, 184, 210, 255});
     DrawText(
+        game->render_preview_isometric ? "Preview: Isometric [F8]" : "Preview: Normal [F8]",
+        (int)status_row.x + 160,
+        (int)status_row.y + 2,
+        16,
+        (Color){176, 200, 224, 255}
+    );
+    DrawText(
         game->menu_status,
         (int)status_row.x + 4,
         (int)status_row.y + 20,

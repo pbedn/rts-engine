@@ -19,6 +19,7 @@ static bool Order_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
 static MapProjectionMode Order_GetSelectionProjection(const GameState *game);
 static Vector2 Order_ScreenToTileForSelection(const GameState *game, int sx, int sy);
 static Vector2 Order_UnitCenterForSelection(const GameState *game, const Unit *unit);
+static int Order_FindOwnUnitByScreenClick(const GameState *game, int sx, int sy);
 static void Order_CancelUnitResourceJob(Unit *unit);
 static bool Order_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Order_CollectSelectedOwnUnitsSorted(const GameState *game, int out_unit_indices[MAX_UNITS]);
@@ -48,6 +49,7 @@ void OrderSystem_ApplySelection(GameState *game)
     // Tiny drag is treated as a single-click selection.
     if (rw <= 4 && rh <= 4)
     {
+        int click_unit_id = Order_FindOwnUnitByScreenClick(game, x1, y1);
         Vector2 click_tile = Order_ScreenToTileForSelection(game, x1, y1);
         int click_tx = (int)click_tile.x;
         int click_ty = (int)click_tile.y;
@@ -57,9 +59,9 @@ void OrderSystem_ApplySelection(GameState *game)
         for (int i = 0; i < game->unit_count; ++i)
         {
             Unit *unit = &game->units[i];
-            unit->selected = unit->active &&
-                             unit->owner_id == 0 &&
-                             (unit->tx == click_tx && unit->ty == click_ty);
+            unit->selected = unit->active && unit->owner_id == 0 &&
+                             ((click_unit_id >= 0 && unit->id == click_unit_id) ||
+                              (click_unit_id < 0 && unit->tx == click_tx && unit->ty == click_ty));
             any_selected = any_selected || unit->selected;
         }
 
@@ -133,6 +135,44 @@ static Vector2 Order_UnitCenterForSelection(const GameState *game, const Unit *u
     center.x = WORLD_ORIGIN_X + unit->wx + TILE_SIZE * 0.5f;
     center.y = WORLD_ORIGIN_Y + unit->wy + TILE_SIZE * 0.5f;
     return center;
+}
+
+static int Order_FindOwnUnitByScreenClick(const GameState *game, int sx, int sy)
+{
+    if (!game)
+    {
+        return -1;
+    }
+    if (Order_GetSelectionProjection(game) != MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        return -1;
+    }
+
+    const float radius = TILE_SIZE * 0.55f;
+    const float radius_sq = radius * radius;
+    int best_unit_id = -1;
+    float best_dist_sq = radius_sq;
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (!unit->active || unit->owner_id != 0)
+        {
+            continue;
+        }
+
+        Vector2 center = Order_UnitCenterForSelection(game, unit);
+        float dx = center.x - (float)sx;
+        float dy = center.y - (float)sy;
+        float dist_sq = dx * dx + dy * dy;
+        if (dist_sq <= best_dist_sq)
+        {
+            best_dist_sq = dist_sq;
+            best_unit_id = unit->id;
+        }
+    }
+
+    return best_unit_id;
 }
 
 void OrderSystem_HandleMoveOrder(GameState *game)
