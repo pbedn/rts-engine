@@ -165,6 +165,7 @@ typedef struct {
 	int selected_building_id;
 	bool debug_show_tuning;
 	ResourceType debug_tuning_resource_type;
+	bool render_preview_isometric;
 	CommandFeedback command_feedback;
 
 	SelectionBox selection_box;

@@ -15,7 +15,7 @@
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
-static Vector2 Input_WorldToMapTile(Vector2 world);
+static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world);
 static void Input_HandleMenuScene(GameState *game);
 static bool Input_MenuStartSelectedMap(GameState *game);
 static void Input_MenuRefreshMapList(GameState *game);
@@ -59,6 +59,12 @@ void Input_Process(GameState *game)
     {
         Game_OpenMenu(game);
         return;
+    }
+
+    if ((game->active_scene == SCENE_MATCH || game->active_scene == SCENE_EDITOR) &&
+        IsKeyPressed(KEY_F8))
+    {
+        game->render_preview_isometric = !game->render_preview_isometric;
     }
 
     if (game->active_scene == SCENE_MENU)
@@ -207,7 +213,7 @@ void Input_Process(GameState *game)
         bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
         if (!mouse_over_hud)
         {
-            Vector2 tile = Input_WorldToMapTile(mouse);
+            Vector2 tile = Input_WorldToMapTile(game, mouse);
             int tx = (int)tile.x;
             int ty = (int)tile.y;
             int building_id = GameState_FindBuildingAt(game, tx, ty, 0, true);
@@ -231,7 +237,7 @@ void Input_Process(GameState *game)
         bool mouse_over_hud = UiLayout_IsPointOverHud(mouse);
         if (!mouse_over_hud)
         {
-            Vector2 tile = Input_WorldToMapTile(mouse);
+            Vector2 tile = Input_WorldToMapTile(game, mouse);
             game->input.has_build_request = true;
             game->input.build_tx = (int)tile.x;
             game->input.build_ty = (int)tile.y;
@@ -299,7 +305,7 @@ void Input_Process(GameState *game)
         {
             return;
         }
-        Vector2 tile = Input_WorldToMapTile(mouse);
+        Vector2 tile = Input_WorldToMapTile(game, mouse);
         int tx = (int)tile.x;
         int ty = (int)tile.y;
 
@@ -399,9 +405,15 @@ static Vector2 Input_GetVirtualMouse(void)
     return UiScale_ScreenToVirtual(GetMousePosition());
 }
 
-static Vector2 Input_WorldToMapTile(Vector2 world)
+static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world)
 {
-    return Map_WorldToTileProjected(world.x, world.y, MAP_PROJECTION_ORTHOGRAPHIC);
+    MapProjectionMode projection = MAP_PROJECTION_ORTHOGRAPHIC;
+    if (game && game->render_preview_isometric)
+    {
+        projection = MAP_PROJECTION_ISOMETRIC_DIAMOND;
+        world.x -= (float)(MAP_HEIGHT * (TILE_SIZE / 2));
+    }
+    return Map_WorldToTileProjected(world.x, world.y, projection);
 }
 
 static int Input_MenuFindMapIndex(const GameState *game, const char *stem)
@@ -1033,7 +1045,7 @@ static void Input_HandleEditorScene(GameState *game)
         return;
     }
 
-    Vector2 tile = Input_WorldToMapTile(mouse);
+    Vector2 tile = Input_WorldToMapTile(game, mouse);
     int tx = (int)tile.x;
     int ty = (int)tile.y;
     if (!Map_IsInside(&game->map, tx, ty))

@@ -102,6 +102,7 @@ void Game_Init(GameState *game)
     strncpy(game->menu_status, "Ready", sizeof(game->menu_status) - 1);
     game->menu_status[sizeof(game->menu_status) - 1] = '\0';
     game->menu_status_error = false;
+    game->render_preview_isometric = false;
     SceneManager_Init(game);
     Game_ResetMatchState(game);
 }
