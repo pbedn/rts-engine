@@ -3,7 +3,9 @@
 
 #include "../core/gamestate.h"
 
-// Stateless drawing entry points. Never mutate simulation state here.
+// Renderer lifecycle + drawing entry points. Never mutate simulation state here.
+void Render_Init(void);
+void Render_Shutdown(void);
 void Render_Draw(GameState *game);
 void Render_DrawPathDebug(const GameState *game);
 

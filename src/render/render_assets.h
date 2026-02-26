@@ -50,8 +50,13 @@ typedef struct
 
 const RenderTextureDef *RenderAssets_GetTextureDef(RenderTextureId id);
 const RenderSpriteDef *RenderAssets_GetSpriteDef(RenderSpriteId id);
+void RenderAssets_Init(void);
+void RenderAssets_Shutdown(void);
 
-/* Placeholder draw helper used until actual textures are loaded and rendered. */
+/*
+    Draws texture-backed sprite when available; otherwise draws a placeholder
+    rectangle. Current callers can migrate to sprite ids before art exists.
+*/
 void RenderAssets_DrawSpritePlaceholderRect(RenderSpriteId sprite_id, Rectangle dest_rect, Color fill, Color border);
 
 #endif

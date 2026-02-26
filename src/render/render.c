@@ -7,10 +7,21 @@
 
 #include "raylib.h"
 #include "render.h"
+#include "render_assets.h"
 #include "render_internal.h"
 #include "../game/constants.h"
 #include "../game/ui_scale.h"
 #include "../core/coords.h"
+
+void Render_Init(void)
+{
+    RenderAssets_Init();
+}
+
+void Render_Shutdown(void)
+{
+    RenderAssets_Shutdown();
+}
 
 void Render_Draw(GameState *game)
 {

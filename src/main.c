@@ -2,6 +2,7 @@
 #include "game/game.h"
 #include "game/ui_scale.h"
 #include "data/data_runtime.h"
+#include "render/render.h"
 #include "raylib.h"
 #include "palette.h"
 
@@ -48,6 +49,7 @@ int main(void)
     // Entire simulation state lives here.
     GameState game;
     Game_Init(&game);
+    Render_Init();
 
     SetTargetFPS(60);
 
@@ -70,6 +72,7 @@ int main(void)
         EndDrawing();
     }
 
+    Render_Shutdown();
     CloseWindow();
     return 0;
 }
