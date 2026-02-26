@@ -43,6 +43,8 @@ static RenderSpriteId Render_ResourceSpriteId(ResourceType type);
 static RenderSpriteId Render_UnitSpriteId(const Unit *unit);
 static RenderSpriteId Render_BuildingSpriteId(const Building *building);
 static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u);
+static Vector2 Render_WorldToTileForPreview(const GameState *game, Vector2 world);
+static Vector2 Render_MarkerCenterForIsoBias(const GameState *game, Vector2 center);
 
 static MapProjectionMode g_render_projection_mode = MAP_PROJECTION_ORTHOGRAPHIC;
 static Vector2 g_render_projection_offset = {0};
@@ -157,6 +159,25 @@ static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u)
     p.x = WORLD_ORIGIN_X + u->wx + TILE_SIZE * 0.5f;
     p.y = WORLD_ORIGIN_Y + u->wy + TILE_SIZE * 0.5f;
     return p;
+}
+
+static Vector2 Render_WorldToTileForPreview(const GameState *game, Vector2 world)
+{
+    if (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        world.x -= g_render_projection_offset.x;
+        world.y -= g_render_projection_offset.y;
+    }
+    return Map_WorldToTileProjected(world.x, world.y, Render_WorldProjection(game));
+}
+
+static Vector2 Render_MarkerCenterForIsoBias(const GameState *game, Vector2 center)
+{
+    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        center.y -= TILE_SIZE * 0.20f;
+    }
+    return center;
 }
 
 void Render_DrawMatchScene(GameState *game)
@@ -453,6 +474,112 @@ static void Render_DrawBuildingShape(const GameState *game, int building_index)
             border = (Color){220, 180, 70, 255};
         }
 
+        if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+        {
+            float half_w = (float)TILE_SIZE;
+            float half_h = TILE_SIZE * 0.5f;
+            for (int oy = 0; oy < building->height; ++oy)
+            {
+                for (int ox = 0; ox < building->width; ++ox)
+                {
+                    int tx = building->tx + ox;
+                    int ty = building->ty + oy;
+                    Vector2 o = Render_TileOrigin(game, tx, ty);
+                    Vector2 top = o;
+                    Vector2 right = (Vector2){o.x + half_w, o.y + half_h};
+                    Vector2 bottom = (Vector2){o.x, o.y + half_h * 2.0f};
+                    Vector2 left = (Vector2){o.x - half_w, o.y + half_h};
+                    DrawTriangle(top, right, left, fill);
+                    DrawTriangle(bottom, right, left, fill);
+                    DrawLineV(top, right, border);
+                    DrawLineV(right, bottom, border);
+                    DrawLineV(bottom, left, border);
+                    DrawLineV(left, top, border);
+                    if (game->selected_building_id == building_index)
+                    {
+                        DrawLineEx(top, right, 2.0f, (Color){120, 210, 255, 255});
+                        DrawLineEx(right, bottom, 2.0f, (Color){120, 210, 255, 255});
+                        DrawLineEx(bottom, left, 2.0f, (Color){120, 210, 255, 255});
+                        DrawLineEx(left, top, 2.0f, (Color){120, 210, 255, 255});
+                    }
+                }
+            }
+
+            Vector2 front_tile = Render_TileCenter(game, building->tx, building->ty);
+            Vector2 back_tile = Render_TileCenter(
+                game,
+                building->tx + building->width - 1,
+                building->ty + building->height - 1
+            );
+            Vector2 center = {
+                (front_tile.x + back_tile.x) * 0.5f,
+                (front_tile.y + back_tile.y) * 0.5f
+            };
+            float body_w = TILE_SIZE * (0.60f + building->width * 0.45f);
+            float body_h = TILE_SIZE * (0.55f + building->height * 0.35f);
+            Rectangle body_rect = {
+                center.x - body_w * 0.5f,
+                center.y - body_h,
+                body_w,
+                body_h
+            };
+            RenderAssets_DrawSpritePlaceholderRect(
+                Render_BuildingSpriteId(building),
+                body_rect,
+                fill,
+                border
+            );
+
+            const char *label = "";
+            if (building->type == BUILDING_TYPE_TOWN_CENTER)
+            {
+                label = "TC";
+            }
+            if (building->type == BUILDING_TYPE_HOUSE)
+            {
+                label = "H";
+            }
+            if (building->type == BUILDING_TYPE_STORAGE_PIT)
+            {
+                label = "SP";
+            }
+            int label_size = 12;
+            int label_w = MeasureText(label, label_size);
+            DrawRectangle((int)body_rect.x + 2, (int)body_rect.y + 2, label_w + 6, label_size + 2, (Color){24, 20, 16, 200});
+            DrawText(label, (int)body_rect.x + 5, (int)body_rect.y + 3, label_size, (Color){241, 221, 183, 255});
+
+            if (building->under_construction && building->build_time_seconds > 0.0f)
+            {
+                float ratio = building->build_progress_seconds / building->build_time_seconds;
+                if (ratio < 0.0f)
+                {
+                    ratio = 0.0f;
+                }
+                if (ratio > 1.0f)
+                {
+                    ratio = 1.0f;
+                }
+                int bar_w = (int)body_rect.width - 8;
+                int bar_x = (int)body_rect.x + 4;
+                int bar_y = (int)(body_rect.y + body_rect.height * 0.55f);
+                DrawRectangle(bar_x, bar_y, bar_w, 4, (Color){60, 45, 35, 200});
+                DrawRectangle(bar_x, bar_y, (int)(bar_w * ratio), 4, (Color){230, 200, 90, 235});
+            }
+
+            if (building->has_rally_point && !building->under_construction)
+            {
+                int sx = (int)center.x;
+                int sy = (int)(center.y - TILE_SIZE * 0.25f);
+                Vector2 rally_pos = Render_TileCenter(game, building->rally_tx, building->rally_ty);
+                Vector2 rally_marker = Render_MarkerCenterForIsoBias(game, rally_pos);
+                int rx = (int)rally_marker.x;
+                int ry = (int)rally_marker.y;
+                DrawLine(sx, sy, rx, ry, (Color){120, 210, 255, 180});
+                DrawCircleLines(rx, ry, 6.0f, (Color){120, 210, 255, 220});
+            }
+            return;
+        }
+
         RenderAssets_DrawSpritePlaceholderRect(
             Render_BuildingSpriteId(building),
             (Rectangle){(float)world_x, (float)world_y, (float)width, (float)height},
@@ -664,6 +791,7 @@ static void Render_DrawUnitShape(const GameState *game, int unit_index)
     if (u->selected && u->owner_id == 0)
     {
         Vector2 projected = Render_ProjectUnitCenter(game, u);
+        projected = Render_MarkerCenterForIsoBias(game, projected);
         float ring_radius = TILE_SIZE / 3 + 3;
         if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
         {
@@ -692,6 +820,7 @@ static void Render_DrawUnitShape(const GameState *game, int unit_index)
     }
     DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
     DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
+    projected = Render_MarkerCenterForIsoBias(game, projected);
     DrawCircle(
         projected.x + (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND ? TILE_SIZE * 0.22f : TILE_SIZE / 4),
         projected.y - (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND ? TILE_SIZE * 0.45f : TILE_SIZE / 4),
@@ -715,24 +844,54 @@ static void Render_DrawBuildPreview(const GameState *game)
     }
 
     Vector2 mouse = UiScale_ScreenToVirtual(screen_mouse);
-    Vector2 tile = Map_WorldToTileProjected(mouse.x, mouse.y, Render_WorldProjection(game));
+    Vector2 tile = Render_WorldToTileForPreview(game, mouse);
     int tx = (int)tile.x;
     int ty = (int)tile.y;
     if (!Map_IsInside(&game->map, tx, ty))
     {
         return;
     }
-    Vector2 tile_pos = Render_TileOrigin(game, tx, ty);
-    int world_x = (int)tile_pos.x;
-    int world_y = (int)tile_pos.y;
-    int width = blueprint->width * TILE_SIZE;
-    int height = blueprint->height * TILE_SIZE;
     bool valid = GameState_CanPlaceBuilding(game, tx, ty, blueprint->width, blueprint->height) &&
                  GameState_CanAfford(game, 0, &blueprint->cost) &&
                  TechnologySystem_IsBuildingUnlocked(game, 0, blueprint->type, NULL);
     Color fill = valid ? (Color){40, 210, 110, 75} : (Color){220, 60, 60, 75};
     Color border = valid ? (Color){55, 230, 130, 220} : (Color){230, 75, 75, 220};
 
+    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        float half_w = (float)TILE_SIZE;
+        float half_h = TILE_SIZE * 0.5f;
+        for (int oy = 0; oy < blueprint->height; ++oy)
+        {
+            for (int ox = 0; ox < blueprint->width; ++ox)
+            {
+                int px = tx + ox;
+                int py = ty + oy;
+                if (!Map_IsInside(&game->map, px, py))
+                {
+                    continue;
+                }
+                Vector2 o = Render_TileOrigin(game, px, py);
+                Vector2 top = o;
+                Vector2 right = (Vector2){o.x + half_w, o.y + half_h};
+                Vector2 bottom = (Vector2){o.x, o.y + half_h * 2.0f};
+                Vector2 left = (Vector2){o.x - half_w, o.y + half_h};
+                DrawTriangle(top, right, left, fill);
+                DrawTriangle(bottom, right, left, fill);
+                DrawLineV(top, right, border);
+                DrawLineV(right, bottom, border);
+                DrawLineV(bottom, left, border);
+                DrawLineV(left, top, border);
+            }
+        }
+        return;
+    }
+
+    Vector2 tile_pos = Render_TileOrigin(game, tx, ty);
+    int world_x = (int)tile_pos.x;
+    int world_y = (int)tile_pos.y;
+    int width = blueprint->width * TILE_SIZE;
+    int height = blueprint->height * TILE_SIZE;
     DrawRectangle(world_x, world_y, width, height, fill);
     DrawRectangleLinesEx((Rectangle){(float)world_x, (float)world_y, (float)width, (float)height}, 2.0f, border);
 }
@@ -1333,8 +1492,9 @@ static void Render_DrawCommandFeedback(const GameState *game)
     }
 
     Vector2 feedback_pos = Render_TileCenter(game, game->command_feedback.tx, game->command_feedback.ty);
-    float cx = feedback_pos.x;
-    float cy = feedback_pos.y;
+    Vector2 marker = Render_MarkerCenterForIsoBias(game, feedback_pos);
+    float cx = marker.x;
+    float cy = marker.y;
 
     if (game->command_feedback.type == COMMAND_FEEDBACK_ATTACK &&
         game->command_feedback.target_unit_id >= 0 &&
@@ -1344,8 +1504,9 @@ static void Render_DrawCommandFeedback(const GameState *game)
         if (target->active)
         {
             Vector2 projected = Render_ProjectUnitCenter(game, target);
-            cx = projected.x;
-            cy = projected.y;
+            Vector2 projected_marker = Render_MarkerCenterForIsoBias(game, projected);
+            cx = projected_marker.x;
+            cy = projected_marker.y;
         }
     }
 

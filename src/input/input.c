@@ -71,6 +71,13 @@ void Input_Process(GameState *game)
         IsKeyPressed(KEY_F8))
     {
         game->render_preview_isometric = !game->render_preview_isometric;
+        if (game->active_scene == SCENE_MENU)
+        {
+            const char *preferred = game->render_preview_isometric ? INPUT_MAP_STEM_ISO_PREVIEW : INPUT_MAP_STEM_ORTHO_PREVIEW;
+            strncpy(game->menu_selected_map_stem, preferred, sizeof(game->menu_selected_map_stem) - 1);
+            game->menu_selected_map_stem[sizeof(game->menu_selected_map_stem) - 1] = '\0';
+            Input_MenuRefreshMapList(game);
+        }
     }
 
     if (game->active_scene == SCENE_MENU)
