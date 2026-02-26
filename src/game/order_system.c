@@ -108,6 +108,11 @@ static MapProjectionMode Order_GetSelectionProjection(const GameState *game)
 static Vector2 Order_ScreenToTileForSelection(const GameState *game, int sx, int sy)
 {
     Vector2 world = {(float)sx, (float)sy};
+    if (game)
+    {
+        world = WorldCamera_VirtualToWorld(&game->world_camera, world);
+    }
+
     MapProjectionMode projection = Order_GetSelectionProjection(game);
     if (projection == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
@@ -133,12 +138,12 @@ static Vector2 Order_UnitCenterForSelection(const GameState *game, const Unit *u
         Vector2 off = PreviewProjection_GetIsoOffset(&game->map);
         center.x = (float)WORLD_ORIGIN_X + off.x + (gx - gy) * (float)TILE_SIZE;
         center.y = (float)WORLD_ORIGIN_Y + off.y + (gx + gy) * (TILE_SIZE * 0.5f);
-        return center;
+        return WorldCamera_WorldToVirtual(&game->world_camera, center);
     }
 
     center.x = WORLD_ORIGIN_X + unit->wx + TILE_SIZE * 0.5f;
     center.y = WORLD_ORIGIN_Y + unit->wy + TILE_SIZE * 0.5f;
-    return center;
+    return WorldCamera_WorldToVirtual(&game->world_camera, center);
 }
 
 static int Order_FindOwnUnitByScreenClick(const GameState *game, int sx, int sy)

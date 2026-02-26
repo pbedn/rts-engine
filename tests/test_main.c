@@ -12,6 +12,7 @@ int main(void)
     printf("Running core test suite...\n");
 
     Test_Pathfinding_Run();
+    Test_WorldCamera_Run();
     Test_MapAndCoords_Run();
     Test_MapLayers_Run();
     Test_MapIO_Run();

@@ -12,6 +12,7 @@
 #include "map_io.h"
 #include "slot_reservations.h"
 #include "sim_rng.h"
+#include "../game/world_camera.h"
 
 /*
     GameState is the single in-memory snapshot of the whole match.
@@ -185,6 +186,7 @@ typedef struct {
 	bool menu_status_error;
 	int next_order_group_id;
 	SlotReservationGrid slot_reservations;
+	WorldCamera world_camera;
 } GameState;
 
 // Command-policy check owned by game state.

@@ -18,6 +18,8 @@
 #include "economy_system.h"
 #include "interaction_slots.h"
 #include "technology_system.h"
+#include "ui_scale.h"
+#include "world_camera.h"
 #include "../data/data_runtime.h"
 
 #define DEFAULT_MAP_PATH "maps/default_v1.map"
@@ -103,6 +105,8 @@ void Game_Init(GameState *game)
     game->menu_status[sizeof(game->menu_status) - 1] = '\0';
     game->menu_status_error = false;
     game->render_preview_isometric = false;
+    WorldCamera_Init(&game->world_camera);
+    WorldCamera_SetViewport(&game->world_camera, UiScale_GetVirtualWidth(), UiScale_GetVirtualHeight());
     SceneManager_Init(game);
     Game_ResetMatchState(game);
 }
@@ -166,12 +170,14 @@ static void Game_ResetMatchState(GameState *game)
     game->selection_box = (SelectionBox){0};
     game->input = (PendingInput){0};
     SlotReservations_Clear(&game->slot_reservations);
+    WorldCamera_SetWorldPosition(&game->world_camera, 0.0f, 0.0f);
     GameState_RecalculatePlayers(game);
     GameState_UpdateDefeatStatus(game);
 }
 
 void Game_ProcessInput(GameState *game)
 {
+    WorldCamera_SetViewport(&game->world_camera, UiScale_GetVirtualWidth(), UiScale_GetVirtualHeight());
     // Input modifies simulation state via commands
     Input_Process(game);
 }

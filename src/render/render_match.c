@@ -16,6 +16,7 @@
 #include "../game/ui_containers.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
+#include "../game/world_camera.h"
 #include "../game/technology_system.h"
 #include "../data/data_runtime.h"
 #include "../core/coords.h"
@@ -1704,23 +1705,34 @@ static void Render_DrawMinimap(const GameState *game)
         DrawRectangle((int)p.x, (int)p.y, 2, 2, c);
     }
 
-    const float view_world_x = 0.0f;
-    const float view_world_y = 0.0f;
-    const float view_world_w = (float)UiScale_GetVirtualWidth();
-    const float view_world_h = (float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT);
-    float clamped_view_w = view_world_w;
-    float clamped_view_h = view_world_h;
-    if (clamped_view_w > map_w_px)
+    Rectangle camera_view = WorldCamera_GetViewRect(&game->world_camera);
+    Rectangle world_area = {
+        (float)WORLD_ORIGIN_X,
+        (float)WORLD_ORIGIN_Y,
+        map_w_px,
+        map_h_px
+    };
+    float view_x0 = camera_view.x > world_area.x ? camera_view.x : world_area.x;
+    float view_y0 = camera_view.y > world_area.y ? camera_view.y : world_area.y;
+    float view_x1 = (camera_view.x + camera_view.width) < (world_area.x + world_area.width)
+                        ? (camera_view.x + camera_view.width)
+                        : (world_area.x + world_area.width);
+    float view_y1 = (camera_view.y + camera_view.height) < (world_area.y + world_area.height)
+                        ? (camera_view.y + camera_view.height)
+                        : (world_area.y + world_area.height);
+    float clamped_view_w = view_x1 - view_x0;
+    float clamped_view_h = view_y1 - view_y0;
+    if (clamped_view_w < 1.0f)
     {
-        clamped_view_w = map_w_px;
+        clamped_view_w = 1.0f;
     }
-    if (clamped_view_h > map_h_px)
+    if (clamped_view_h < 1.0f)
     {
-        clamped_view_h = map_h_px;
+        clamped_view_h = 1.0f;
     }
 
-    float vx = pad_x + (view_world_x / map_w_px) * draw_w;
-    float vy = pad_y + (view_world_y / map_h_px) * draw_h;
+    float vx = pad_x + ((view_x0 - world_area.x) / map_w_px) * draw_w;
+    float vy = pad_y + ((view_y0 - world_area.y) / map_h_px) * draw_h;
     float vw = (clamped_view_w / map_w_px) * draw_w;
     float vh = (clamped_view_h / map_h_px) * draw_h;
     DrawRectangleLinesEx((Rectangle){vx, vy, vw, vh}, 1.5f, (Color){245, 245, 200, 235});

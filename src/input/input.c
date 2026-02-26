@@ -420,6 +420,11 @@ static Vector2 Input_GetVirtualMouse(void)
 
 static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world)
 {
+    if (game)
+    {
+        world = WorldCamera_VirtualToWorld(&game->world_camera, world);
+    }
+
     MapProjectionMode projection = MAP_PROJECTION_ORTHOGRAPHIC;
     if (game && game->render_preview_isometric)
     {

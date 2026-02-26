@@ -2,6 +2,7 @@
 #define TEST_SUITES_H
 
 void Test_Pathfinding_Run(void);
+void Test_WorldCamera_Run(void);
 void Test_MapAndCoords_Run(void);
 void Test_MapLayers_Run(void);
 void Test_MapIO_Run(void);
