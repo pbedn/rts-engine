@@ -2,6 +2,7 @@
 #include <math.h>
 #include "order_system.h"
 #include "../core/command.h"
+#include "../core/coords.h"
 #include "constants.h"
 #include "interaction_slots.h"
 
@@ -15,6 +16,9 @@
 */
 
 static bool Order_PointInsideRect(int x, int y, int rx, int ry, int rw, int rh);
+static MapProjectionMode Order_GetSelectionProjection(const GameState *game);
+static Vector2 Order_ScreenToTileForSelection(const GameState *game, int sx, int sy);
+static Vector2 Order_UnitCenterForSelection(const GameState *game, const Unit *unit);
 static void Order_CancelUnitResourceJob(Unit *unit);
 static bool Order_IsUnitInAttackRange(const Unit *attacker, const Unit *target);
 static int Order_CollectSelectedOwnUnitsSorted(const GameState *game, int out_unit_indices[MAX_UNITS]);
@@ -44,8 +48,9 @@ void OrderSystem_ApplySelection(GameState *game)
     // Tiny drag is treated as a single-click selection.
     if (rw <= 4 && rh <= 4)
     {
-        int click_tx = (x1 - WORLD_ORIGIN_X) / TILE_SIZE;
-        int click_ty = (y1 - WORLD_ORIGIN_Y) / TILE_SIZE;
+        Vector2 click_tile = Order_ScreenToTileForSelection(game, x1, y1);
+        int click_tx = (int)click_tile.x;
+        int click_ty = (int)click_tile.y;
         bool any_selected = false;
         game->selected_building_id = -1;
 
@@ -78,13 +83,56 @@ void OrderSystem_ApplySelection(GameState *game)
     for (int i = 0; i < game->unit_count; ++i)
     {
         Unit *unit = &game->units[i];
-        int center_x = (int)(WORLD_ORIGIN_X + unit->wx + TILE_SIZE / 2);
-        int center_y = (int)(WORLD_ORIGIN_Y + unit->wy + TILE_SIZE / 2);
+        Vector2 center = Order_UnitCenterForSelection(game, unit);
+        int center_x = (int)center.x;
+        int center_y = (int)center.y;
         unit->selected = unit->active &&
                          unit->owner_id == 0 &&
                          Order_PointInsideRect(center_x, center_y, rx, ry, rw, rh);
     }
     game->selected_building_id = -1;
+}
+
+static MapProjectionMode Order_GetSelectionProjection(const GameState *game)
+{
+    if (game && game->render_preview_isometric)
+    {
+        return MAP_PROJECTION_ISOMETRIC_DIAMOND;
+    }
+    return MAP_PROJECTION_ORTHOGRAPHIC;
+}
+
+static Vector2 Order_ScreenToTileForSelection(const GameState *game, int sx, int sy)
+{
+    Vector2 world = {(float)sx, (float)sy};
+    MapProjectionMode projection = Order_GetSelectionProjection(game);
+    if (projection == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        world.x -= (float)(MAP_HEIGHT * TILE_SIZE);
+    }
+    return Map_WorldToTileProjected(world.x, world.y, projection);
+}
+
+static Vector2 Order_UnitCenterForSelection(const GameState *game, const Unit *unit)
+{
+    Vector2 center = {0};
+    if (!unit)
+    {
+        return center;
+    }
+
+    if (Order_GetSelectionProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+    {
+        float gx = (unit->wx + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
+        float gy = (unit->wy + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
+        center.x = (float)WORLD_ORIGIN_X + (float)(MAP_HEIGHT * TILE_SIZE) + (gx - gy) * (float)TILE_SIZE;
+        center.y = (float)WORLD_ORIGIN_Y + (gx + gy) * (TILE_SIZE * 0.5f);
+        return center;
+    }
+
+    center.x = WORLD_ORIGIN_X + unit->wx + TILE_SIZE * 0.5f;
+    center.y = WORLD_ORIGIN_Y + unit->wy + TILE_SIZE * 0.5f;
+    return center;
 }
 
 void OrderSystem_HandleMoveOrder(GameState *game)
