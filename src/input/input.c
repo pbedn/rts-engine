@@ -11,6 +11,7 @@
 #include "../core/gamestate.h"
 #include "../core/coords.h"
 #include "../core/map_io.h"
+#include "../core/preview_projection.h"
 
 static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, float rh);
 static void Input_SetWindowSizeCentered(int width, int height);
@@ -416,7 +417,9 @@ static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world)
     if (game && game->render_preview_isometric)
     {
         projection = MAP_PROJECTION_ISOMETRIC_DIAMOND;
-        world.x -= (float)(MAP_HEIGHT * TILE_SIZE);
+        Vector2 off = PreviewProjection_GetIsoOffset(&game->map);
+        world.x -= off.x;
+        world.y -= off.y;
     }
     return Map_WorldToTileProjected(world.x, world.y, projection);
 }

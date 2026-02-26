@@ -19,6 +19,7 @@
 #include "../game/technology_system.h"
 #include "../data/data_runtime.h"
 #include "../core/coords.h"
+#include "../core/preview_projection.h"
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size);
 static void Render_DrawSelectionBox(const SelectionBox *selection);
@@ -42,6 +43,7 @@ static RenderSpriteId Render_ResourceSpriteId(ResourceType type);
 static RenderSpriteId Render_UnitSpriteId(const Unit *unit);
 static RenderSpriteId Render_BuildingSpriteId(const Building *building);
 static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u);
+static Vector2 Render_ProjectionOffset(const GameState *game);
 
 typedef enum
 {
@@ -69,10 +71,9 @@ static MapProjectionMode Render_WorldProjection(const GameState *game)
 static Vector2 Render_TileOrigin(const GameState *game, int tx, int ty)
 {
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_WorldProjection(game));
-    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
-    {
-        pos.x += (float)(MAP_HEIGHT * TILE_SIZE);
-    }
+    Vector2 off = Render_ProjectionOffset(game);
+    pos.x += off.x;
+    pos.y += off.y;
     return pos;
 }
 
@@ -147,14 +148,24 @@ static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u)
     {
         float gx = (u->wx + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
         float gy = (u->wy + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
-        p.x = (float)WORLD_ORIGIN_X + (float)(MAP_HEIGHT * TILE_SIZE) + (gx - gy) * (float)TILE_SIZE;
-        p.y = (float)WORLD_ORIGIN_Y + (gx + gy) * (TILE_SIZE * 0.5f);
+        Vector2 off = Render_ProjectionOffset(game);
+        p.x = (float)WORLD_ORIGIN_X + off.x + (gx - gy) * (float)TILE_SIZE;
+        p.y = (float)WORLD_ORIGIN_Y + off.y + (gx + gy) * (TILE_SIZE * 0.5f);
         return p;
     }
 
     p.x = WORLD_ORIGIN_X + u->wx + TILE_SIZE * 0.5f;
     p.y = WORLD_ORIGIN_Y + u->wy + TILE_SIZE * 0.5f;
     return p;
+}
+
+static Vector2 Render_ProjectionOffset(const GameState *game)
+{
+    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND && game)
+    {
+        return PreviewProjection_GetIsoOffset(&game->map);
+    }
+    return (Vector2){0};
 }
 
 void Render_DrawMatchScene(GameState *game)
@@ -1320,9 +1331,9 @@ static void Render_DrawCommandFeedback(const GameState *game)
         const Unit *target = &game->units[game->command_feedback.target_unit_id];
         if (target->active)
         {
-            cx = target->wx + TILE_SIZE * 0.5f;
-            cx += WORLD_ORIGIN_X;
-            cy = WORLD_ORIGIN_Y + target->wy + TILE_SIZE * 0.5f;
+            Vector2 projected = Render_ProjectUnitCenter(game, target);
+            cx = projected.x;
+            cy = projected.y;
         }
     }
 

@@ -11,6 +11,7 @@
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
 #include "../core/coords.h"
+#include "../core/preview_projection.h"
 
 static const char *Render_EditorToolName(EditorTool tool)
 {
@@ -41,7 +42,9 @@ static Vector2 Render_EditorTileOrigin(const GameState *game, int tx, int ty)
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_EditorProjection(game));
     if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
-        pos.x += (float)(MAP_HEIGHT * TILE_SIZE);
+        Vector2 off = PreviewProjection_GetIsoOffset(&game->map);
+        pos.x += off.x;
+        pos.y += off.y;
     }
     return pos;
 }

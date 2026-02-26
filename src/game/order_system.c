@@ -3,6 +3,7 @@
 #include "order_system.h"
 #include "../core/command.h"
 #include "../core/coords.h"
+#include "../core/preview_projection.h"
 #include "constants.h"
 #include "interaction_slots.h"
 
@@ -110,7 +111,9 @@ static Vector2 Order_ScreenToTileForSelection(const GameState *game, int sx, int
     MapProjectionMode projection = Order_GetSelectionProjection(game);
     if (projection == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
-        world.x -= (float)(MAP_HEIGHT * TILE_SIZE);
+        Vector2 off = PreviewProjection_GetIsoOffset(&game->map);
+        world.x -= off.x;
+        world.y -= off.y;
     }
     return Map_WorldToTileProjected(world.x, world.y, projection);
 }
@@ -127,8 +130,9 @@ static Vector2 Order_UnitCenterForSelection(const GameState *game, const Unit *u
     {
         float gx = (unit->wx + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
         float gy = (unit->wy + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
-        center.x = (float)WORLD_ORIGIN_X + (float)(MAP_HEIGHT * TILE_SIZE) + (gx - gy) * (float)TILE_SIZE;
-        center.y = (float)WORLD_ORIGIN_Y + (gx + gy) * (TILE_SIZE * 0.5f);
+        Vector2 off = PreviewProjection_GetIsoOffset(&game->map);
+        center.x = (float)WORLD_ORIGIN_X + off.x + (gx - gy) * (float)TILE_SIZE;
+        center.y = (float)WORLD_ORIGIN_Y + off.y + (gx + gy) * (TILE_SIZE * 0.5f);
         return center;
     }
 
