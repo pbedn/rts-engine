@@ -21,9 +21,11 @@
 
 static void RenderTileCoordinates(int tx, int ty, int wx, int wy, int tile_size);
 static void Render_DrawSelectionBox(const SelectionBox *selection);
-static void Render_DrawBuildings(const GameState *game);
+static void Render_DrawWorldEntitiesSorted(const GameState *game);
+static void Render_DrawBuildingShape(const GameState *game, int building_index);
 static void Render_DrawBuildPreview(const GameState *game);
-static void Render_DrawResources(const GameState *game);
+static void Render_DrawResourceShape(const GameState *game, int resource_index);
+static void Render_DrawUnitShape(const GameState *game, int unit_index);
 static void Render_DrawHud(const GameState *game);
 static Color Render_ColorForResourceType(ResourceType type);
 static Color Render_ColorForUnitState(const Unit *unit);
@@ -33,6 +35,20 @@ static void Render_DrawMinimap(const GameState *game);
 static MapProjectionMode Render_WorldProjection(void);
 static Vector2 Render_TileOrigin(int tx, int ty);
 static Vector2 Render_TileCenter(int tx, int ty);
+
+typedef enum
+{
+    RENDER_WORLD_ENTITY_BUILDING = 0,
+    RENDER_WORLD_ENTITY_RESOURCE,
+    RENDER_WORLD_ENTITY_UNIT
+} RenderWorldEntityType;
+
+typedef struct
+{
+    RenderWorldEntityType type;
+    int index;
+    int depth_key;
+} RenderWorldEntity;
 
 static MapProjectionMode Render_WorldProjection(void)
 {
@@ -96,58 +112,7 @@ void Render_DrawMatchScene(GameState *game)
         }
     }
 
-    Render_DrawResources(game);
-    Render_DrawBuildings(game);
-
-    for (int i = 0; i < game->unit_count; ++i)
-    {
-        Unit *u = &game->units[i];
-        if (!u->active)
-        {
-            continue;
-        }
-
-        Color base_color = (u->owner_id == 0) ? PALETTE_UNIT : (Color){195, 70, 70, 255};
-        Color unit_color = (u->selected && u->owner_id == 0) ? (Color){255, 210, 90, 255} : base_color;
-
-        DrawCircle(
-            WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
-            WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
-            TILE_SIZE / 3,
-            unit_color
-        );
-
-        if (u->selected && u->owner_id == 0)
-        {
-            DrawCircleLines(
-                WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
-                WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
-                TILE_SIZE / 3 + 3,
-                (Color){255, 245, 180, 255}
-            );
-        }
-
-        int hp_bar_width = TILE_SIZE - 8;
-        int hp_x = WORLD_ORIGIN_X + (int)u->wx + 4;
-        int hp_y = WORLD_ORIGIN_Y + (int)u->wy - 6;
-        float hp_ratio = (u->max_health > 0) ? ((float)u->health / (float)u->max_health) : 0.0f;
-        if (hp_ratio < 0.0f)
-        {
-            hp_ratio = 0.0f;
-        }
-        if (hp_ratio > 1.0f)
-        {
-            hp_ratio = 1.0f;
-        }
-        DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
-        DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
-        DrawCircle(
-            WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2 + TILE_SIZE / 4,
-            WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2 - TILE_SIZE / 4,
-            3,
-            Render_ColorForUnitState(u)
-        );
-    }
+    Render_DrawWorldEntitiesSorted(game);
 
     if (game->selection_box.active)
     {
@@ -215,14 +180,125 @@ static Color Render_ColorForTerrainType(unsigned char terrain_type)
     return (Color){70, 88, 70, 255};
 }
 
-static void Render_DrawBuildings(const GameState *game)
+static void Render_DrawWorldEntitiesSorted(const GameState *game)
 {
+    RenderWorldEntity entities[MAX_BUILDINGS + MAX_RESOURCES + MAX_UNITS];
+    int entity_count = 0;
+    const MapProjectionMode projection = Render_WorldProjection();
+
     for (int i = 0; i < game->building_count; ++i)
     {
         const Building *building = &game->buildings[i];
         if (!building->active)
         {
             continue;
+        }
+        if (entity_count >= (int)(sizeof(entities) / sizeof(entities[0])))
+        {
+            break;
+        }
+        entities[entity_count++] = (RenderWorldEntity){
+            .type = RENDER_WORLD_ENTITY_BUILDING,
+            .index = i,
+            .depth_key = Map_TileDepthKeyProjected(building->tx, building->ty, projection)
+        };
+    }
+
+    for (int i = 0; i < game->resource_count; ++i)
+    {
+        const ResourceNode *resource = &game->resources[i];
+        if (!resource->active)
+        {
+            continue;
+        }
+        if (entity_count >= (int)(sizeof(entities) / sizeof(entities[0])))
+        {
+            break;
+        }
+        entities[entity_count++] = (RenderWorldEntity){
+            .type = RENDER_WORLD_ENTITY_RESOURCE,
+            .index = i,
+            .depth_key = Map_TileDepthKeyProjected(resource->tx, resource->ty, projection)
+        };
+    }
+
+    for (int i = 0; i < game->unit_count; ++i)
+    {
+        const Unit *unit = &game->units[i];
+        if (!unit->active)
+        {
+            continue;
+        }
+
+        Vector2 tile = Map_WorldToTileProjected(
+            (float)WORLD_ORIGIN_X + unit->wx + TILE_SIZE * 0.5f,
+            (float)WORLD_ORIGIN_Y + unit->wy + TILE_SIZE * 0.5f,
+            projection
+        );
+        if (entity_count >= (int)(sizeof(entities) / sizeof(entities[0])))
+        {
+            break;
+        }
+        entities[entity_count++] = (RenderWorldEntity){
+            .type = RENDER_WORLD_ENTITY_UNIT,
+            .index = i,
+            .depth_key = Map_TileDepthKeyProjected((int)tile.x, (int)tile.y, projection)
+        };
+    }
+
+    for (int i = 1; i < entity_count; ++i)
+    {
+        RenderWorldEntity key = entities[i];
+        int j = i - 1;
+        while (j >= 0)
+        {
+            bool depth_after = entities[j].depth_key > key.depth_key;
+            bool same_depth_type_after = entities[j].depth_key == key.depth_key &&
+                                         entities[j].type > key.type;
+            bool same_depth_type_index_after = entities[j].depth_key == key.depth_key &&
+                                               entities[j].type == key.type &&
+                                               entities[j].index > key.index;
+            if (!depth_after && !same_depth_type_after && !same_depth_type_index_after)
+            {
+                break;
+            }
+            entities[j + 1] = entities[j];
+            --j;
+        }
+        entities[j + 1] = key;
+    }
+
+    for (int i = 0; i < entity_count; ++i)
+    {
+        switch (entities[i].type)
+        {
+            case RENDER_WORLD_ENTITY_BUILDING:
+                Render_DrawBuildingShape(game, entities[i].index);
+                break;
+            case RENDER_WORLD_ENTITY_RESOURCE:
+                Render_DrawResourceShape(game, entities[i].index);
+                break;
+            case RENDER_WORLD_ENTITY_UNIT:
+                Render_DrawUnitShape(game, entities[i].index);
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+static void Render_DrawBuildingShape(const GameState *game, int building_index)
+{
+    if (building_index < 0 || building_index >= game->building_count)
+    {
+        return;
+    }
+
+    {
+        const Building *building = &game->buildings[building_index];
+        if (!building->active)
+        {
+            return;
         }
 
         Vector2 tile_pos = Render_TileOrigin(building->tx, building->ty);
@@ -297,7 +373,7 @@ static void Render_DrawBuildings(const GameState *game)
         DrawRectangle(world_x + 2, world_y + 2, label_w + 6, label_size + 2, (Color){24, 20, 16, 200});
         DrawText(label, world_x + 5, world_y + 3, label_size, (Color){241, 221, 183, 255});
 
-        if (game->selected_building_id == i)
+        if (game->selected_building_id == building_index)
         {
             DrawRectangleLinesEx(
                 (Rectangle){(float)world_x - 2, (float)world_y - 2, (float)width + 4, (float)height + 4},
@@ -337,14 +413,18 @@ static void Render_DrawBuildings(const GameState *game)
     }
 }
 
-static void Render_DrawResources(const GameState *game)
+static void Render_DrawResourceShape(const GameState *game, int resource_index)
 {
-    for (int i = 0; i < game->resource_count; ++i)
+    if (resource_index < 0 || resource_index >= game->resource_count)
     {
-        const ResourceNode *resource = &game->resources[i];
+        return;
+    }
+
+    {
+        const ResourceNode *resource = &game->resources[resource_index];
         if (!resource->active)
         {
-            continue;
+            return;
         }
 
         Vector2 tile_pos = Render_TileOrigin(resource->tx, resource->ty);
@@ -368,6 +448,61 @@ static void Render_DrawResources(const GameState *game)
         );
         DrawText(amount_text, world_x + 4, world_y + 6, 10, (Color){220, 255, 220, 255});
     }
+}
+
+static void Render_DrawUnitShape(const GameState *game, int unit_index)
+{
+    if (unit_index < 0 || unit_index >= game->unit_count)
+    {
+        return;
+    }
+
+    const Unit *u = &game->units[unit_index];
+    if (!u->active)
+    {
+        return;
+    }
+
+    Color base_color = (u->owner_id == 0) ? PALETTE_UNIT : (Color){195, 70, 70, 255};
+    Color unit_color = (u->selected && u->owner_id == 0) ? (Color){255, 210, 90, 255} : base_color;
+
+    DrawCircle(
+        WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
+        WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
+        TILE_SIZE / 3,
+        unit_color
+    );
+
+    if (u->selected && u->owner_id == 0)
+    {
+        DrawCircleLines(
+            WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2,
+            WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2,
+            TILE_SIZE / 3 + 3,
+            (Color){255, 245, 180, 255}
+        );
+    }
+
+    int hp_bar_width = TILE_SIZE - 8;
+    int hp_x = WORLD_ORIGIN_X + (int)u->wx + 4;
+    int hp_y = WORLD_ORIGIN_Y + (int)u->wy - 6;
+    float hp_ratio = (u->max_health > 0) ? ((float)u->health / (float)u->max_health) : 0.0f;
+    if (hp_ratio < 0.0f)
+    {
+        hp_ratio = 0.0f;
+    }
+    if (hp_ratio > 1.0f)
+    {
+        hp_ratio = 1.0f;
+    }
+    DrawRectangle(hp_x, hp_y, hp_bar_width, 4, (Color){55, 25, 25, 220});
+    DrawRectangle(hp_x, hp_y, (int)(hp_bar_width * hp_ratio), 4, (Color){75, 220, 90, 220});
+    DrawCircle(
+        WORLD_ORIGIN_X + u->wx + TILE_SIZE / 2 + TILE_SIZE / 4,
+        WORLD_ORIGIN_Y + u->wy + TILE_SIZE / 2 - TILE_SIZE / 4,
+        3,
+        Render_ColorForUnitState(u)
+    );
 }
 
 static void Render_DrawBuildPreview(const GameState *game)
