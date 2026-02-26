@@ -43,7 +43,9 @@ static RenderSpriteId Render_ResourceSpriteId(ResourceType type);
 static RenderSpriteId Render_UnitSpriteId(const Unit *unit);
 static RenderSpriteId Render_BuildingSpriteId(const Building *building);
 static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u);
-static Vector2 Render_ProjectionOffset(const GameState *game);
+
+static MapProjectionMode g_render_projection_mode = MAP_PROJECTION_ORTHOGRAPHIC;
+static Vector2 g_render_projection_offset = {0};
 
 typedef enum
 {
@@ -71,9 +73,8 @@ static MapProjectionMode Render_WorldProjection(const GameState *game)
 static Vector2 Render_TileOrigin(const GameState *game, int tx, int ty)
 {
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_WorldProjection(game));
-    Vector2 off = Render_ProjectionOffset(game);
-    pos.x += off.x;
-    pos.y += off.y;
+    pos.x += g_render_projection_offset.x;
+    pos.y += g_render_projection_offset.y;
     return pos;
 }
 
@@ -148,24 +149,14 @@ static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u)
     {
         float gx = (u->wx + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
         float gy = (u->wy + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
-        Vector2 off = Render_ProjectionOffset(game);
-        p.x = (float)WORLD_ORIGIN_X + off.x + (gx - gy) * (float)TILE_SIZE;
-        p.y = (float)WORLD_ORIGIN_Y + off.y + (gx + gy) * (TILE_SIZE * 0.5f);
+        p.x = (float)WORLD_ORIGIN_X + g_render_projection_offset.x + (gx - gy) * (float)TILE_SIZE;
+        p.y = (float)WORLD_ORIGIN_Y + g_render_projection_offset.y + (gx + gy) * (TILE_SIZE * 0.5f);
         return p;
     }
 
     p.x = WORLD_ORIGIN_X + u->wx + TILE_SIZE * 0.5f;
     p.y = WORLD_ORIGIN_Y + u->wy + TILE_SIZE * 0.5f;
     return p;
-}
-
-static Vector2 Render_ProjectionOffset(const GameState *game)
-{
-    if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND && game)
-    {
-        return PreviewProjection_GetIsoOffset(&game->map);
-    }
-    return (Vector2){0};
 }
 
 void Render_DrawMatchScene(GameState *game)
@@ -175,6 +166,10 @@ void Render_DrawMatchScene(GameState *game)
     int map_pixel_height = MAP_HEIGHT * TILE_SIZE;
     int screen_width = UiScale_GetVirtualWidth();
     int screen_height = UiScale_GetVirtualHeight();
+    g_render_projection_mode = Render_WorldProjection(game);
+    g_render_projection_offset = (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+        ? PreviewProjection_GetIsoOffset(&game->map)
+        : (Vector2){0};
 
     DrawRectangle(WORLD_ORIGIN_X, WORLD_ORIGIN_Y, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
     DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
@@ -198,7 +193,7 @@ void Render_DrawMatchScene(GameState *game)
     {
         for (int x = 0; x < MAP_WIDTH; x++)
         {
-            if (Render_WorldProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND &&
+            if (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND &&
                 !Render_IsPlayablePreviewTile(game, x, y))
             {
                 continue;
@@ -575,14 +570,28 @@ static void Render_DrawResourceShape(const GameState *game, int resource_index)
         }
 
         Vector2 tile_pos = Render_TileOrigin(game, resource->tx, resource->ty);
+        Vector2 center = Render_TileCenter(game, resource->tx, resource->ty);
         int world_x = (int)tile_pos.x;
         int world_y = (int)tile_pos.y;
-        Rectangle rect = (Rectangle){
-            (float)world_x + 4.0f,
-            (float)world_y + 4.0f,
-            (float)TILE_SIZE - 8.0f,
-            (float)TILE_SIZE - 8.0f
-        };
+        Rectangle rect = {0};
+        if (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+        {
+            rect = (Rectangle){
+                center.x - TILE_SIZE * 0.35f,
+                center.y - TILE_SIZE * 0.55f,
+                TILE_SIZE * 0.70f,
+                TILE_SIZE * 0.70f
+            };
+        }
+        else
+        {
+            rect = (Rectangle){
+                (float)world_x + 4.0f,
+                (float)world_y + 4.0f,
+                (float)TILE_SIZE - 8.0f,
+                (float)TILE_SIZE - 8.0f
+            };
+        }
         Color fill = Render_ColorForResourceType(resource->type);
         Color border = (Color){24, 28, 24, 180};
         RenderAssets_DrawSpritePlaceholderRect(
@@ -600,7 +609,10 @@ static void Render_DrawResourceShape(const GameState *game, int resource_index)
             Resource_TypeShortName(resource->type),
             resource->amount
         );
-        DrawText(amount_text, world_x + 4, world_y + 6, 10, (Color){220, 255, 220, 255});
+        int text_w = MeasureText(amount_text, 10);
+        int text_x = (int)center.x - text_w / 2;
+        int text_y = (int)(rect.y + rect.height + 2.0f);
+        DrawText(amount_text, text_x, text_y, 10, (Color){220, 255, 220, 255});
     }
 }
 

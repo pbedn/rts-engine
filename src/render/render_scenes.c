@@ -37,15 +37,14 @@ static MapProjectionMode Render_EditorProjection(const GameState *game)
     return MAP_PROJECTION_ORTHOGRAPHIC;
 }
 
+static MapProjectionMode g_editor_projection_mode = MAP_PROJECTION_ORTHOGRAPHIC;
+static Vector2 g_editor_projection_offset = {0};
+
 static Vector2 Render_EditorTileOrigin(const GameState *game, int tx, int ty)
 {
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_EditorProjection(game));
-    if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND)
-    {
-        Vector2 off = PreviewProjection_GetIsoOffset(&game->map);
-        pos.x += off.x;
-        pos.y += off.y;
-    }
+    pos.x += g_editor_projection_offset.x;
+    pos.y += g_editor_projection_offset.y;
     return pos;
 }
 
@@ -281,6 +280,10 @@ void Render_DrawEditorScene(const GameState *game)
 {
     int screen_w = UiScale_GetVirtualWidth();
     int screen_h = UiScale_GetVirtualHeight();
+    g_editor_projection_mode = Render_EditorProjection(game);
+    g_editor_projection_offset = (g_editor_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
+        ? PreviewProjection_GetIsoOffset(&game->map)
+        : (Vector2){0};
     DrawRectangle(0, 0, screen_w, screen_h, (Color){20, 24, 30, 255});
     DrawRectangle(0, 0, screen_w, HUD_TOP_PANEL_HEIGHT, (Color){17, 23, 29, 235});
     DrawRectangle(0, screen_h - HUD_BOTTOM_PANEL_HEIGHT, screen_w, HUD_BOTTOM_PANEL_HEIGHT, (Color){15, 20, 25, 240});
@@ -291,7 +294,7 @@ void Render_DrawEditorScene(const GameState *game)
     {
         for (int tx = 0; tx < MAP_WIDTH; ++tx)
         {
-            if (Render_EditorProjection(game) == MAP_PROJECTION_ISOMETRIC_DIAMOND &&
+            if (g_editor_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND &&
                 !Render_EditorPlayablePreviewTile(game, tx, ty))
             {
                 continue;
