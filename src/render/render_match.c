@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include "raylib.h"
 #include "palette.h"
+#include "render_assets.h"
 #include "render_internal.h"
 #include "../game/constants.h"
 #include "../game/ui_blocks.h"
@@ -35,6 +36,7 @@ static void Render_DrawMinimap(const GameState *game);
 static MapProjectionMode Render_WorldProjection(void);
 static Vector2 Render_TileOrigin(int tx, int ty);
 static Vector2 Render_TileCenter(int tx, int ty);
+static RenderSpriteId Render_ResourceSpriteId(ResourceType type);
 
 typedef enum
 {
@@ -66,6 +68,24 @@ static Vector2 Render_TileCenter(int tx, int ty)
     pos.x += TILE_SIZE * 0.5f;
     pos.y += TILE_SIZE * 0.5f;
     return pos;
+}
+
+static RenderSpriteId Render_ResourceSpriteId(ResourceType type)
+{
+    switch (type)
+    {
+        case RESOURCE_TYPE_FOOD:
+            return RENDER_SPRITE_RESOURCE_FOOD;
+        case RESOURCE_TYPE_WOOD:
+            return RENDER_SPRITE_RESOURCE_WOOD;
+        case RESOURCE_TYPE_STONE:
+            return RENDER_SPRITE_RESOURCE_STONE;
+        case RESOURCE_TYPE_GOLD:
+            return RENDER_SPRITE_RESOURCE_GOLD;
+        case RESOURCE_TYPE_NONE:
+        default:
+            return RENDER_SPRITE_RESOURCE_FOOD;
+    }
 }
 
 void Render_DrawMatchScene(GameState *game)
@@ -430,12 +450,19 @@ static void Render_DrawResourceShape(const GameState *game, int resource_index)
         Vector2 tile_pos = Render_TileOrigin(resource->tx, resource->ty);
         int world_x = (int)tile_pos.x;
         int world_y = (int)tile_pos.y;
-        DrawRectangle(
-            world_x + 4,
-            world_y + 4,
-            TILE_SIZE - 8,
-            TILE_SIZE - 8,
-            Render_ColorForResourceType(resource->type)
+        Rectangle rect = (Rectangle){
+            (float)world_x + 4.0f,
+            (float)world_y + 4.0f,
+            (float)TILE_SIZE - 8.0f,
+            (float)TILE_SIZE - 8.0f
+        };
+        Color fill = Render_ColorForResourceType(resource->type);
+        Color border = (Color){24, 28, 24, 180};
+        RenderAssets_DrawSpritePlaceholderRect(
+            Render_ResourceSpriteId(resource->type),
+            rect,
+            fill,
+            border
         );
 
         char amount_text[20];
