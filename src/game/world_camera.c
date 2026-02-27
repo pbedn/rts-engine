@@ -1,6 +1,10 @@
-#include "world_camera.h"
+/*
+    World camera math and coordinate conversion utilities.
 
-#include "constants.h"
+    This module owns camera-space transforms only and stays independent from
+    scene/HUD layout decisions.
+*/
+#include "world_camera.h"
 
 /*
     Camera defaults to identity world->virtual mapping.
@@ -18,8 +22,10 @@ void WorldCamera_Init(WorldCamera *camera)
     camera->world_x = 0.0f;
     camera->world_y = 0.0f;
     camera->zoom = 1.0f;
-    camera->viewport_w = LOGICAL_SCREEN_WIDTH;
-    camera->viewport_h = LOGICAL_SCREEN_HEIGHT;
+    camera->virtual_origin_x = 0.0f;
+    camera->virtual_origin_y = 0.0f;
+    camera->viewport_w = 1;
+    camera->viewport_h = 1;
 }
 
 void WorldCamera_SetViewport(WorldCamera *camera, int width, int height)
@@ -40,6 +46,16 @@ void WorldCamera_SetZoom(WorldCamera *camera, float zoom)
         return;
     }
     camera->zoom = (zoom > 0.001f) ? zoom : 1.0f;
+}
+
+void WorldCamera_SetVirtualOrigin(WorldCamera *camera, float x, float y)
+{
+    if (!camera)
+    {
+        return;
+    }
+    camera->virtual_origin_x = x;
+    camera->virtual_origin_y = y;
 }
 
 void WorldCamera_SetWorldPosition(WorldCamera *camera, float world_x, float world_y)
@@ -121,8 +137,8 @@ Vector2 WorldCamera_VirtualToWorld(const WorldCamera *camera, Vector2 virtual_po
 
     float zoom = (camera->zoom > 0.001f) ? camera->zoom : 1.0f;
     return (Vector2){
-        camera->world_x + virtual_point.x / zoom,
-        camera->world_y + (float)HUD_TOP_PANEL_HEIGHT + (virtual_point.y - (float)HUD_TOP_PANEL_HEIGHT) / zoom
+        camera->world_x + (virtual_point.x - camera->virtual_origin_x) / zoom,
+        camera->world_y + (virtual_point.y - camera->virtual_origin_y) / zoom
     };
 }
 
@@ -135,7 +151,7 @@ Vector2 WorldCamera_WorldToVirtual(const WorldCamera *camera, Vector2 world_poin
 
     float zoom = (camera->zoom > 0.001f) ? camera->zoom : 1.0f;
     return (Vector2){
-        (world_point.x - camera->world_x) * zoom,
-        (float)HUD_TOP_PANEL_HEIGHT + (world_point.y - camera->world_y - (float)HUD_TOP_PANEL_HEIGHT) * zoom
+        camera->virtual_origin_x + (world_point.x - camera->world_x) * zoom,
+        camera->virtual_origin_y + (world_point.y - camera->world_y) * zoom
     };
 }

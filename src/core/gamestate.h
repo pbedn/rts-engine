@@ -167,7 +167,6 @@ typedef struct {
 	bool debug_show_tuning;
 	ResourceType debug_tuning_resource_type;
 	bool render_preview_isometric;
-	float camera_zoom;
 	CommandFeedback command_feedback;
 
 	SelectionBox selection_box;

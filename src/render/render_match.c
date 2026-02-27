@@ -208,11 +208,14 @@ void Render_DrawMatchScene(GameState *game)
         ? PreviewProjection_GetIsoOffset(&game->map)
         : (Vector2){0};
     g_render_camera_world = game ? (Vector2){game->world_camera.world_x, game->world_camera.world_y} : (Vector2){0};
-    float zoom = (game && game->camera_zoom > 0.001f) ? game->camera_zoom : 1.0f;
+    float zoom = (game && game->world_camera.zoom > 0.001f) ? game->world_camera.zoom : 1.0f;
 
     Camera2D zoom_camera = {0};
     zoom_camera.target = (Vector2){0.0f, 0.0f};
-    zoom_camera.offset = (Vector2){0.0f, (float)HUD_TOP_PANEL_HEIGHT * (1.0f - zoom)};
+    zoom_camera.offset = (Vector2){
+        game->world_camera.virtual_origin_x * (1.0f - zoom),
+        game->world_camera.virtual_origin_y * (1.0f - zoom)
+    };
     zoom_camera.rotation = 0.0f;
     zoom_camera.zoom = zoom;
     BeginMode2D(zoom_camera);
@@ -1019,7 +1022,7 @@ static void Render_DrawHud(const GameState *game)
     int y = (int)info_panel.y + 10;
 
     char zoom_text[96];
-    snprintf(zoom_text, sizeof(zoom_text), "Camera Zoom: %.2fx (wheel / +/-)", game->camera_zoom);
+    snprintf(zoom_text, sizeof(zoom_text), "Camera Zoom: %.2fx (wheel / +/-)", game->world_camera.zoom);
     DrawText(zoom_text, info_x, y, 14, (Color){202, 220, 184, 240});
     y += 18;
 

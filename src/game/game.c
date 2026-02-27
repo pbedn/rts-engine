@@ -1,8 +1,12 @@
-#include <stdlib.h>
+/*
+    Game orchestration entry points and fixed-step simulation driver.
+*/
+#include "game.h"
+
 #include <math.h>
-#include <string.h>
 #include <stdio.h>
-#include "../core/gamestate.h"
+#include <stdlib.h>
+#include <string.h>
 #include "../input/input.h"
 #include "../render/render.h"
 #include "../core/command.h"
@@ -105,13 +109,13 @@ void Game_Init(GameState *game)
     game->menu_status[sizeof(game->menu_status) - 1] = '\0';
     game->menu_status_error = false;
     game->render_preview_isometric = false;
-    game->camera_zoom = 1.0f;
     WorldCamera_Init(&game->world_camera);
-    WorldCamera_SetZoom(&game->world_camera, game->camera_zoom);
+    WorldCamera_SetZoom(&game->world_camera, 1.0f);
+    WorldCamera_SetVirtualOrigin(&game->world_camera, 0.0f, (float)HUD_TOP_PANEL_HEIGHT);
     WorldCamera_SetViewport(
         &game->world_camera,
-        (int)((float)UiScale_GetVirtualWidth() / game->camera_zoom),
-        (int)((float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT) / game->camera_zoom)
+        (int)((float)UiScale_GetVirtualWidth() / game->world_camera.zoom),
+        (int)((float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT) / game->world_camera.zoom)
     );
     SceneManager_Init(game);
     Game_ResetMatchState(game);
@@ -183,9 +187,9 @@ static void Game_ResetMatchState(GameState *game)
 
 void Game_ProcessInput(GameState *game)
 {
-    float zoom = Game_ClampFloat(game->camera_zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-    game->camera_zoom = zoom;
+    float zoom = Game_ClampFloat(game->world_camera.zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
     WorldCamera_SetZoom(&game->world_camera, zoom);
+    WorldCamera_SetVirtualOrigin(&game->world_camera, 0.0f, (float)HUD_TOP_PANEL_HEIGHT);
     WorldCamera_SetViewport(
         &game->world_camera,
         (int)((float)UiScale_GetVirtualWidth() / zoom),

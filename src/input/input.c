@@ -1,15 +1,18 @@
-#include "raylib.h"
+/*
+    Input processing for menu, editor, and match scenes.
+*/
+#include "input.h"
+
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "input.h"
+#include "raylib.h"
 #include "../game/game.h"
 #include "../game/balance.h"
 #include "../game/constants.h"
 #include "../game/ui_layout.h"
 #include "../game/ui_scale.h"
-#include "../core/gamestate.h"
 #include "../core/coords.h"
 #include "../core/map_io.h"
 #include "../core/preview_projection.h"
@@ -613,7 +616,7 @@ static void Input_HandleMatchCameraZoom(GameState *game)
         return;
     }
 
-    float old_zoom = game->camera_zoom;
+    float old_zoom = game->world_camera.zoom;
     if (old_zoom < CAMERA_ZOOM_MIN || old_zoom > CAMERA_ZOOM_MAX)
     {
         old_zoom = 1.0f;
@@ -630,7 +633,6 @@ static void Input_HandleMatchCameraZoom(GameState *game)
     Rectangle old_view = WorldCamera_GetViewRect(&game->world_camera);
     float center_x = old_view.x + old_view.width * 0.5f;
     float center_y = old_view.y + old_view.height * 0.5f;
-    game->camera_zoom = new_zoom;
     WorldCamera_SetZoom(&game->world_camera, new_zoom);
 
     int zoomed_w = (int)((float)UiScale_GetVirtualWidth() / new_zoom);
