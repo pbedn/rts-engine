@@ -4,6 +4,8 @@
 #include "raylib.h"
 #include "test_common.h"
 #include "../src/core/coords.h"
+#include "../src/core/preview_projection.h"
+#include "../src/game/world_camera.h"
 
 static void test_map_inside_walkable_and_occupied_edges(void)
 {
@@ -103,6 +105,56 @@ static void test_projection_screen_base_points_and_depth_keys(void)
     assert(d01 > d00);
 }
 
+static void test_click_parity_orthographic_with_camera_zoom_and_pan(void)
+{
+    WorldCamera camera;
+    WorldCamera_Init(&camera);
+    WorldCamera_SetVirtualOrigin(&camera, 0.0f, 0.0f);
+    WorldCamera_SetZoom(&camera, 1.75f);
+    WorldCamera_SetWorldPosition(&camera, 320.0f, 240.0f);
+
+    int tx = 9;
+    int ty = 6;
+    Vector2 world = Map_TileToWorldProjected(tx, ty, MAP_PROJECTION_ORTHOGRAPHIC);
+    world.x += TILE_SIZE * 0.5f;
+    world.y += TILE_SIZE * 0.5f;
+
+    Vector2 screen = WorldCamera_WorldToVirtual(&camera, world);
+    Vector2 world_back = WorldCamera_VirtualToWorld(&camera, screen);
+    Vector2 tile = Map_WorldToTileProjected(world_back.x, world_back.y, MAP_PROJECTION_ORTHOGRAPHIC);
+
+    assert((int)tile.x == tx);
+    assert((int)tile.y == ty);
+}
+
+static void test_click_parity_isometric_with_camera_zoom_pan_and_offset(void)
+{
+    Map map;
+    make_empty_map(&map);
+
+    WorldCamera camera;
+    WorldCamera_Init(&camera);
+    WorldCamera_SetVirtualOrigin(&camera, 0.0f, 0.0f);
+    WorldCamera_SetZoom(&camera, 1.40f);
+    WorldCamera_SetWorldPosition(&camera, 280.0f, 180.0f);
+
+    int tx = 11;
+    int ty = 7;
+    Vector2 off = PreviewProjection_GetIsoOffset(&map);
+    Vector2 world = Map_TileToWorldProjected(tx, ty, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+    world.x += off.x;
+    world.y += off.y + TILE_SIZE * 0.5f;
+
+    Vector2 screen = WorldCamera_WorldToVirtual(&camera, world);
+    Vector2 world_back = WorldCamera_VirtualToWorld(&camera, screen);
+    world_back.x -= off.x;
+    world_back.y -= off.y;
+    Vector2 tile = Map_WorldToTileProjected(world_back.x, world_back.y, MAP_PROJECTION_ISOMETRIC_DIAMOND);
+
+    assert((int)tile.x == tx);
+    assert((int)tile.y == ty);
+}
+
 void Test_MapAndCoords_Run(void)
 {
     test_map_inside_walkable_and_occupied_edges();
@@ -111,4 +163,6 @@ void Test_MapAndCoords_Run(void)
     test_isometric_projection_round_trip_centers();
     test_orthographic_projected_api_matches_legacy();
     test_projection_screen_base_points_and_depth_keys();
+    test_click_parity_orthographic_with_camera_zoom_and_pan();
+    test_click_parity_isometric_with_camera_zoom_pan_and_offset();
 }

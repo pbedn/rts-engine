@@ -3,6 +3,7 @@
 */
 #include "game.h"
 
+#include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,7 +112,7 @@ void Game_Init(GameState *game)
     game->render_preview_isometric = false;
     WorldCamera_Init(&game->world_camera);
     WorldCamera_SetZoom(&game->world_camera, 1.0f);
-    WorldCamera_SetVirtualOrigin(&game->world_camera, 0.0f, (float)HUD_TOP_PANEL_HEIGHT);
+    WorldCamera_SetVirtualOrigin(&game->world_camera, 0.0f, 0.0f);
     WorldCamera_SetViewport(
         &game->world_camera,
         (int)((float)UiScale_GetVirtualWidth() / game->world_camera.zoom),
@@ -189,7 +190,8 @@ void Game_ProcessInput(GameState *game)
 {
     float zoom = Game_ClampFloat(game->world_camera.zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
     WorldCamera_SetZoom(&game->world_camera, zoom);
-    WorldCamera_SetVirtualOrigin(&game->world_camera, 0.0f, (float)HUD_TOP_PANEL_HEIGHT);
+    assert(game->world_camera.zoom >= CAMERA_ZOOM_MIN && game->world_camera.zoom <= CAMERA_ZOOM_MAX);
+    WorldCamera_SetVirtualOrigin(&game->world_camera, 0.0f, 0.0f);
     WorldCamera_SetViewport(
         &game->world_camera,
         (int)((float)UiScale_GetVirtualWidth() / zoom),

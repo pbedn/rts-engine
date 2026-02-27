@@ -70,12 +70,28 @@ This file defines default working rules for coding agents in this repository.
   - at least one happy path
   - at least one failure or edge path
 - If behavior changes intentionally, update existing tests in the same change.
+- If camera/screen/world transforms are touched:
+  - add/update round-trip conversion tests (`screen -> world -> screen`, and/or tile parity checks)
+  - verify orthographic + isometric paths
+  - verify at least two zoom levels and non-zero camera pan.
 
 ## Architecture Discipline Rules
 - Prefer `simulation > rendering` when deciding system ownership and responsibilities.
 - Keep module boundaries clear and avoid circular dependencies.
 - Keep tile-space and world-space logic explicit; use conversion APIs instead of mixing coordinate spaces ad hoc.
 - Avoid premature abstractions and premature optimizations unless justified by clear correctness/maintainability/perf evidence.
+- Camera coordinate conversion must use `WorldCamera` APIs as the authoritative path.
+- Avoid duplicated camera state across modules; keep one source of truth for zoom/origin/viewport fields.
+
+## Refactor Safety Rules
+- Keep architecture/style refactors and behavior changes in separate commits whenever feasible.
+- For camera/input/render refactors, run a manual smoke pass before commit:
+  - unit selection box
+  - single-click select
+  - move/gather/attack target markers
+  - building placement preview
+  - minimap click/drag navigation
+  - orthographic and isometric modes
 
 
 ## General
