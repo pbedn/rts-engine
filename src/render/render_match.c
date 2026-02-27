@@ -1763,29 +1763,10 @@ static void Render_DrawMinimap(const GameState *game)
     Rectangle world_area = map_bounds;
     float view_map_x = camera_view.x + (float)WORLD_ORIGIN_X;
     float view_map_y = camera_view.y + (float)WORLD_ORIGIN_Y;
-    float view_x0 = view_map_x > world_area.x ? view_map_x : world_area.x;
-    float view_y0 = view_map_y > world_area.y ? view_map_y : world_area.y;
-    float view_x1 = (view_map_x + camera_view.width) < (world_area.x + world_area.width)
-                        ? (view_map_x + camera_view.width)
-                        : (world_area.x + world_area.width);
-    float view_y1 = (view_map_y + camera_view.height) < (world_area.y + world_area.height)
-                        ? (view_map_y + camera_view.height)
-                        : (world_area.y + world_area.height);
-    float clamped_view_w = view_x1 - view_x0;
-    float clamped_view_h = view_y1 - view_y0;
-    if (clamped_view_w < 1.0f)
-    {
-        clamped_view_w = 1.0f;
-    }
-    if (clamped_view_h < 1.0f)
-    {
-        clamped_view_h = 1.0f;
-    }
-
-    float vx = pad_x + ((view_x0 - world_area.x) / map_w_px) * draw_w;
-    float vy = pad_y + ((view_y0 - world_area.y) / map_h_px) * draw_h;
-    float vw = (clamped_view_w / map_w_px) * draw_w;
-    float vh = (clamped_view_h / map_h_px) * draw_h;
+    float vx = pad_x + ((view_map_x - world_area.x) / map_w_px) * draw_w;
+    float vy = pad_y + ((view_map_y - world_area.y) / map_h_px) * draw_h;
+    float vw = (camera_view.width / map_w_px) * draw_w;
+    float vh = (camera_view.height / map_h_px) * draw_h;
     DrawRectangleLinesEx((Rectangle){vx, vy, vw, vh}, 1.5f, (Color){245, 245, 200, 235});
 }
 

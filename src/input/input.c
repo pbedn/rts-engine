@@ -21,6 +21,7 @@ static void Input_HandleMenuScene(GameState *game);
 static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse);
 static void Input_HandleMatchCameraPanning(GameState *game);
 static Rectangle Input_MinimapWorldBounds(const GameState *game, bool iso_minimap);
+static Rectangle Input_CameraPanBounds(void);
 static bool Input_MenuStartSelectedMap(GameState *game);
 static void Input_MenuRefreshMapList(GameState *game);
 static int Input_MenuFindMapIndex(const GameState *game, const char *stem);
@@ -529,12 +530,7 @@ static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse)
     );
     WorldCamera_ClampToBounds(
         &game->world_camera,
-        (Rectangle){
-            0.0f,
-            0.0f,
-            (float)(MAP_WIDTH * TILE_SIZE),
-            (float)(MAP_HEIGHT * TILE_SIZE)
-        }
+        Input_CameraPanBounds()
     );
     return true;
 }
@@ -582,6 +578,17 @@ static Rectangle Input_MinimapWorldBounds(const GameState *game, bool iso_minima
     bounds.width = (float)((max_tx - min_tx + 1) * TILE_SIZE);
     bounds.height = (float)((max_ty - min_ty + 1) * TILE_SIZE);
     return bounds;
+}
+
+static Rectangle Input_CameraPanBounds(void)
+{
+    float pad_px = (float)(CAMERA_PAN_PADDING_TILES * TILE_SIZE);
+    return (Rectangle){
+        -pad_px,
+        -pad_px,
+        (float)(MAP_WIDTH * TILE_SIZE) + pad_px * 2.0f,
+        (float)(MAP_HEIGHT * TILE_SIZE) + pad_px * 2.0f
+    };
 }
 
 /*
@@ -665,12 +672,7 @@ static void Input_HandleMatchCameraPanning(GameState *game)
     );
     WorldCamera_ClampToBounds(
         &game->world_camera,
-        (Rectangle){
-            0.0f,
-            0.0f,
-            (float)(MAP_WIDTH * TILE_SIZE),
-            (float)(MAP_HEIGHT * TILE_SIZE)
-        }
+        Input_CameraPanBounds()
     );
 }
 
