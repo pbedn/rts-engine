@@ -12,6 +12,19 @@ This file defines default working rules for coding agents in this repository.
 - Prefer simple, explicit C over advanced/clever syntax that is hard to reason about mentally.
 - Avoid techniques that are difficult to revisit months later unless they provide clear value.
 - If an advanced technique is necessary, explain it in code comments and in phase docs.
+- Include order in `.c` files:
+  - include the module's own header first
+  - then standard library headers
+  - then project headers
+- Header/source boundaries:
+  - headers should contain declarations only (except small `static inline` helpers when justified)
+  - source files contain definitions
+- Pointer style: use `Type *name` (not `Type* name`)
+- Use `const` for read-only inputs wherever applicable.
+- Maintain explicit formatting discipline:
+  - 4 spaces indentation, no tabs
+  - braces on new lines
+  - one statement per line
 
 ## Commenting Rules
 - Add short file header comments explaining **what** each file/module is responsible for.
@@ -53,6 +66,17 @@ This file defines default working rules for coding agents in this repository.
 - For every touched deterministic behavior/system, add or update tests.
 - If behavior is testable as deterministic simulation logic, it must be covered by unit and/or integration tests.
 - If behavior is not realistically automatable (for example visual-only graphics output), tests are optional and manual verification is acceptable.
+- For each phase/behavior change, tests should cover:
+  - at least one happy path
+  - at least one failure or edge path
+- If behavior changes intentionally, update existing tests in the same change.
+
+## Architecture Discipline Rules
+- Prefer `simulation > rendering` when deciding system ownership and responsibilities.
+- Keep module boundaries clear and avoid circular dependencies.
+- Keep tile-space and world-space logic explicit; use conversion APIs instead of mixing coordinate spaces ad hoc.
+- Avoid premature abstractions and premature optimizations unless justified by clear correctness/maintainability/perf evidence.
+
 
 ## General
 - Keep changes incremental and phase-based.
