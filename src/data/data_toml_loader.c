@@ -7,13 +7,13 @@
     - '#' comments and blank lines
 */
 
+#include "data_toml_loader.h"
+
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "data_toml_loader.h"
 
 #define DATA_TOML_LINE_CAP 256
 

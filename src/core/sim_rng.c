@@ -1,3 +1,6 @@
+/*
+    Deterministic simulation RNG primitives.
+*/
 #include "sim_rng.h"
 
 void SimRng_Seed(uint32_t *state, uint32_t seed)

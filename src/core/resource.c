@@ -1,3 +1,6 @@
+/*
+    Resource-node initialization and type-display helpers.
+*/
 #include "resource.h"
 
 void Resource_Init(ResourceNode *resource, int id, int tx, int ty, int amount, ResourceType type)

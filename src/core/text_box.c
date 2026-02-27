@@ -1,5 +1,9 @@
-#include <string.h>
+/*
+    Text box editing state helpers used by menu and editor flows.
+*/
 #include "text_box.h"
+
+#include <string.h>
 
 void TextBox_Init(TextBoxState *box, const char *initial_text)
 {

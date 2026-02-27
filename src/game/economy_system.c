@@ -1,5 +1,9 @@
-#include <stdlib.h>
+/*
+    Worker gather/carry/dropoff loop progression.
+*/
 #include "economy_system.h"
+
+#include <stdlib.h>
 #include "../core/command.h"
 #include "interaction_slots.h"
 

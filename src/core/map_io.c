@@ -1,7 +1,11 @@
+/*
+    Map file I/O and map list discovery.
+*/
+#include "map_io.h"
+
+#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
-#include <dirent.h>
-#include "map_io.h"
 
 static void MapIO_SetReason(char *out_reason, int out_reason_size, const char *text)
 {

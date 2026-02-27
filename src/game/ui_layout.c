@@ -1,3 +1,6 @@
+/*
+    High-level UI layout maps for menu/editor/match scenes.
+*/
 #include "ui_layout.h"
 
 #include "constants.h"

@@ -1,3 +1,6 @@
+/*
+    Reusable UI block drawing primitives.
+*/
 #include "ui_blocks.h"
 
 static int UiBlocks_FitFontSize(const char *text, int max_width, int desired, int minimum)

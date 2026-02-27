@@ -8,13 +8,13 @@
     - fail-fast with file/line diagnostics
 */
 
+#include "data_csv_loader.h"
+
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "data_csv_loader.h"
 #include "data_ids.h"
 
 #define DATA_CSV_LINE_CAP 512

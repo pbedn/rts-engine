@@ -8,10 +8,11 @@
     This allows smooth movement while logic remains grid-based.
 */
 
-#include <stdbool.h>
-#include <math.h>
-#include <stddef.h>
 #include "unit.h"
+
+#include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include "map.h"
 #include "../data/data_runtime.h"
 

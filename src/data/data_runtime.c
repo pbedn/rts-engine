@@ -1,9 +1,9 @@
 /* Runtime loading and access for gameplay data catalog. */
 
+#include "data_runtime.h"
+
 #include <stdio.h>
 #include <string.h>
-
-#include "data_runtime.h"
 #include "data_csv_loader.h"
 #include "data_toml_loader.h"
 #include "data_validation.h"

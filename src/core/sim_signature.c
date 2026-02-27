@@ -1,5 +1,9 @@
-#include <string.h>
+/*
+    Deterministic whole-state signature utilities for regression checks.
+*/
 #include "sim_signature.h"
+
+#include <string.h>
 
 static uint64_t SimSignature_MixU32(uint64_t current, uint32_t value)
 {

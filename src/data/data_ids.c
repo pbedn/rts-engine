@@ -5,8 +5,9 @@
     and easy to diff.
 */
 
-#include <string.h>
 #include "data_ids.h"
+
+#include <string.h>
 
 bool Data_ParseUnitType(const char *text, UnitType *out_type)
 {

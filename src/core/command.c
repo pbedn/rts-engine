@@ -1,5 +1,9 @@
-#include "raylib.h"
+/*
+    Command issuance helpers for movement and task assignment.
+*/
 #include "command.h"
+
+#include "raylib.h"
 
 //Clears the unit's movement queue.
 static void ClearMovementQueue(Unit *unit)

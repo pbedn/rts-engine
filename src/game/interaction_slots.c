@@ -1,6 +1,10 @@
+/*
+    Crowd-aware adjacent-slot scoring and reservation helpers.
+*/
+#include "interaction_slots.h"
+
 #include <stdlib.h>
 #include "../core/command.h"
-#include "interaction_slots.h"
 
 static int InteractionSlots_CountTileReservations(const GameState *game, const Unit *self, int tx, int ty);
 static SlotReservationPurpose InteractionSlots_PurposeForTask(UnitTask task);

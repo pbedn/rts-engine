@@ -1,3 +1,6 @@
+/*
+    Per-tile short-lived reservation grid utilities.
+*/
 #include "slot_reservations.h"
 
 static int SlotReservations_Index(int tx, int ty)

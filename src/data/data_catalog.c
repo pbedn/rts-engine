@@ -4,8 +4,9 @@
     Keeps all loaded gameplay definitions in one deterministic in-memory block.
 */
 
-#include <string.h>
 #include "data_catalog.h"
+
+#include <string.h>
 
 void DataCatalog_Reset(DataCatalog *catalog)
 {

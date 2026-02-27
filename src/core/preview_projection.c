@@ -1,3 +1,6 @@
+/*
+    Helpers for deriving preview-space projection offsets and bounds.
+*/
 #include "preview_projection.h"
 
 #include <float.h>

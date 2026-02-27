@@ -1,5 +1,9 @@
-#include <stddef.h>
+/*
+    Building blueprints and data-runtime fallback access.
+*/
 #include "building.h"
+
+#include <stddef.h>
 #include "../data/data_runtime.h"
 
 static const BuildingBlueprint BUILDING_BLUEPRINTS_FALLBACK[BUILDING_TYPE_COUNT] = {

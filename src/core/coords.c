@@ -1,7 +1,10 @@
+/*
+    Coordinate conversion utilities for map/world projection modes.
+*/
+#include "coords.h"
+
 #include <math.h>
 #include "raylib.h"
-
-#include "coords.h"
 #include "../game/constants.h"
 
 static int Map_IsoTileWidth(void)

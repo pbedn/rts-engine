@@ -1,6 +1,10 @@
-#include <stdlib.h>
-#include <math.h>
+/*
+    Player order translation to concrete unit task updates.
+*/
 #include "order_system.h"
+
+#include <math.h>
+#include <stdlib.h>
 #include "../core/command.h"
 #include "../core/coords.h"
 #include "../core/preview_projection.h"

@@ -1,3 +1,6 @@
+/*
+    Player-state initialization and progression bookkeeping.
+*/
 #include "player.h"
 
 void Player_Init(PlayerState *player, int id, int starting_pop_cap)

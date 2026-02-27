@@ -1,3 +1,6 @@
+/*
+    Rectangle layout/container helpers for HUD and menu composition.
+*/
 #include "ui_containers.h"
 
 Rectangle UiContainer_Pad(Rectangle rect, float padding)

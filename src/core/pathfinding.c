@@ -7,9 +7,10 @@
     - simple, debuggable state
 */
 
+#include "pathfinding.h"
+
 #include <stdbool.h>
 #include <stdlib.h>
-#include "pathfinding.h"
 #include "map.h"
 
 typedef struct

@@ -1,3 +1,6 @@
+/*
+    Application entry point and high-level loop wiring.
+*/
 #include <stdio.h>
 #include "game/game.h"
 #include "game/ui_scale.h"

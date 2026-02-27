@@ -5,10 +5,10 @@
     early, before simulation starts.
 */
 
+#include "data_validation.h"
+
 #include <stdarg.h>
 #include <stdio.h>
-
-#include "data_validation.h"
 
 static void DataValidation_SetError(char *error, int error_cap, const char *fmt, ...);
 

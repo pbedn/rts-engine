@@ -1,6 +1,10 @@
-#include <stdlib.h>
-#include <math.h>
+/*
+    Combat target selection and damage application loops.
+*/
 #include "combat_ai.h"
+
+#include <math.h>
+#include <stdlib.h>
 #include "../core/command.h"
 #include "constants.h"
 #include "../data/data_runtime.h"

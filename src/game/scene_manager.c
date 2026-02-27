@@ -1,3 +1,6 @@
+/*
+    Scene transitions and scene-local state reset helpers.
+*/
 #include "scene_manager.h"
 
 static void SceneManager_ClearPendingInput(PendingInput *input)

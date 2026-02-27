@@ -1,5 +1,9 @@
-#include <stdlib.h>
+/*
+    Construction placement/progress and building production queues.
+*/
 #include "build_system.h"
+
+#include <stdlib.h>
 #include "../core/building.h"
 #include "../core/command.h"
 #include "interaction_slots.h"

@@ -1,3 +1,6 @@
+/*
+    Resolution-independent virtual viewport scaling and coordinate mapping.
+*/
 #include "ui_scale.h"
 
 #include "constants.h"

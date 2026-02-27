@@ -1,5 +1,9 @@
-#include <stddef.h>
+/*
+    Economy tuning initialization and debug hotkey overrides.
+*/
 #include "balance.h"
+
+#include <stddef.h>
 #include "constants.h"
 #include "../data/data_runtime.h"
 #include "raylib.h"

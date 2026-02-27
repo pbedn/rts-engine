@@ -5,8 +5,9 @@
     Scene-specific drawing lives in smaller render_* translation units.
 */
 
-#include "raylib.h"
 #include "render.h"
+
+#include "raylib.h"
 #include "render_assets.h"
 #include "render_internal.h"
 #include "../game/constants.h"
