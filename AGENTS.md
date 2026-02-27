@@ -32,8 +32,9 @@ This file defines default working rules for coding agents in this repository.
 
 ## Git Rules
 - After completing requested work:
-  - stage all related changes
-  - create a commit
+  - stage all related changes.
+  - do not commit immediately; ask for confirmation and wait.
+  - usually, manual testing will be done first; after that, address regressions (fixes or revert), then commit.
 - Prefer commit message as the stage/phase name plus short description (for example: `4.3 - combat engagement stabilization`).
 
 ## Phase Naming Rules
