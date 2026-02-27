@@ -37,6 +37,7 @@ static void Render_DrawTerrainCell(const GameState *game, int tx, int ty, Color 
 static bool Render_IsPlayablePreviewTile(const GameState *game, int tx, int ty);
 static void Render_DrawCommandFeedback(const GameState *game);
 static void Render_DrawMinimap(const GameState *game);
+static Rectangle Render_MinimapWorldBounds(const GameState *game, bool iso_minimap);
 static MapProjectionMode Render_WorldProjection(const GameState *game);
 static Vector2 Render_TileOrigin(const GameState *game, int tx, int ty);
 static Vector2 Render_TileCenter(const GameState *game, int tx, int ty);
@@ -50,8 +51,6 @@ static Vector2 Render_MinimapProjectPoint(
     float world_x,
     float world_y,
     bool isometric,
-    float map_w_px,
-    float map_h_px,
     float min_u,
     float min_v,
     float scale,
@@ -362,6 +361,50 @@ static bool Render_IsPlayablePreviewTile(const GameState *game, int tx, int ty)
     }
     return Map_IsWalkableStatic(&game->map, tx, ty) &&
            Map_IsBuildableStatic(&game->map, tx, ty);
+}
+
+static Rectangle Render_MinimapWorldBounds(const GameState *game, bool iso_minimap)
+{
+    Rectangle bounds = {
+        (float)WORLD_ORIGIN_X,
+        (float)WORLD_ORIGIN_Y,
+        (float)(MAP_WIDTH * TILE_SIZE),
+        (float)(MAP_HEIGHT * TILE_SIZE)
+    };
+    if (!game || !iso_minimap)
+    {
+        return bounds;
+    }
+
+    int min_tx = MAP_WIDTH;
+    int min_ty = MAP_HEIGHT;
+    int max_tx = -1;
+    int max_ty = -1;
+    for (int ty = 0; ty < MAP_HEIGHT; ++ty)
+    {
+        for (int tx = 0; tx < MAP_WIDTH; ++tx)
+        {
+            if (!Render_IsPlayablePreviewTile(game, tx, ty))
+            {
+                continue;
+            }
+            if (tx < min_tx) min_tx = tx;
+            if (ty < min_ty) min_ty = ty;
+            if (tx > max_tx) max_tx = tx;
+            if (ty > max_ty) max_ty = ty;
+        }
+    }
+
+    if (max_tx < min_tx || max_ty < min_ty)
+    {
+        return bounds;
+    }
+
+    bounds.x = (float)WORLD_ORIGIN_X + min_tx * TILE_SIZE;
+    bounds.y = (float)WORLD_ORIGIN_Y + min_ty * TILE_SIZE;
+    bounds.width = (float)((max_tx - min_tx + 1) * TILE_SIZE);
+    bounds.height = (float)((max_ty - min_ty + 1) * TILE_SIZE);
+    return bounds;
 }
 
 static void Render_DrawWorldEntitiesSorted(const GameState *game)
@@ -1575,8 +1618,13 @@ static void Render_DrawMinimap(const GameState *game)
     const float mini_w = minimap.width;
     const float mini_h = minimap.height;
     const bool iso_minimap = game->render_preview_isometric;
-    const float map_w_px = (float)(MAP_WIDTH * TILE_SIZE);
-    const float map_h_px = (float)(MAP_HEIGHT * TILE_SIZE);
+    const Rectangle map_bounds = Render_MinimapWorldBounds(game, iso_minimap);
+    const float map_min_x = map_bounds.x;
+    const float map_min_y = map_bounds.y;
+    const float map_w_px = map_bounds.width;
+    const float map_h_px = map_bounds.height;
+    const float map_max_x = map_min_x + map_w_px;
+    const float map_max_y = map_min_y + map_h_px;
 
     float min_u = 0.0f;
     float max_u = map_w_px;
@@ -1585,10 +1633,10 @@ static void Render_DrawMinimap(const GameState *game)
     if (iso_minimap)
     {
         const float corners[4][2] = {
-            {0.0f, 0.0f},
-            {map_w_px, 0.0f},
-            {map_w_px, map_h_px},
-            {0.0f, map_h_px}
+            {map_min_x, map_min_y},
+            {map_max_x, map_min_y},
+            {map_max_x, map_max_y},
+            {map_min_x, map_max_y}
         };
         min_u = 1e9f;
         min_v = 1e9f;
@@ -1629,10 +1677,10 @@ static void Render_DrawMinimap(const GameState *game)
 
     if (iso_minimap)
     {
-        Vector2 top = Render_MinimapProjectPoint(0.0f, 0.0f, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
-        Vector2 right = Render_MinimapProjectPoint(map_w_px, 0.0f, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
-        Vector2 bottom = Render_MinimapProjectPoint(map_w_px, map_h_px, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
-        Vector2 left = Render_MinimapProjectPoint(0.0f, map_h_px, true, map_w_px, map_h_px, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 top = Render_MinimapProjectPoint(map_min_x, map_min_y, true, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 right = Render_MinimapProjectPoint(map_max_x, map_min_y, true, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 bottom = Render_MinimapProjectPoint(map_max_x, map_max_y, true, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 left = Render_MinimapProjectPoint(map_min_x, map_max_y, true, min_u, min_v, scale, pad_x, pad_y);
         DrawTriangle(top, right, left, (Color){28, 40, 48, 210});
         DrawTriangle(bottom, right, left, (Color){28, 40, 48, 210});
         DrawLineV(top, right, (Color){140, 150, 160, 220});
@@ -1650,14 +1698,12 @@ static void Render_DrawMinimap(const GameState *game)
         }
 
         Color c = (b->owner_id == 0) ? (Color){170, 130, 90, 255} : (Color){170, 80, 80, 255};
-        float bx = (b->tx + b->width * 0.5f) * TILE_SIZE;
-        float by = (b->ty + b->height * 0.5f) * TILE_SIZE;
+        float bx = WORLD_ORIGIN_X + (b->tx + b->width * 0.5f) * TILE_SIZE;
+        float by = WORLD_ORIGIN_Y + (b->ty + b->height * 0.5f) * TILE_SIZE;
         Vector2 p = Render_MinimapProjectPoint(
             bx,
             by,
             iso_minimap,
-            map_w_px,
-            map_h_px,
             min_u,
             min_v,
             scale,
@@ -1676,14 +1722,12 @@ static void Render_DrawMinimap(const GameState *game)
             continue;
         }
 
-        float rx = (r->tx + 0.5f) * TILE_SIZE;
-        float ry = (r->ty + 0.5f) * TILE_SIZE;
+        float rx = WORLD_ORIGIN_X + (r->tx + 0.5f) * TILE_SIZE;
+        float ry = WORLD_ORIGIN_Y + (r->ty + 0.5f) * TILE_SIZE;
         Vector2 p = Render_MinimapProjectPoint(
             rx,
             ry,
             iso_minimap,
-            map_w_px,
-            map_h_px,
             min_u,
             min_v,
             scale,
@@ -1703,11 +1747,9 @@ static void Render_DrawMinimap(const GameState *game)
 
         Color c = (u->owner_id == 0) ? (Color){90, 180, 255, 255} : (Color){230, 95, 95, 255};
         Vector2 p = Render_MinimapProjectPoint(
-            u->wx + TILE_SIZE * 0.5f,
-            u->wy + TILE_SIZE * 0.5f,
+            u->wx + WORLD_ORIGIN_X + TILE_SIZE * 0.5f,
+            u->wy + WORLD_ORIGIN_Y + TILE_SIZE * 0.5f,
             iso_minimap,
-            map_w_px,
-            map_h_px,
             min_u,
             min_v,
             scale,
@@ -1718,12 +1760,7 @@ static void Render_DrawMinimap(const GameState *game)
     }
 
     Rectangle camera_view = WorldCamera_GetViewRect(&game->world_camera);
-    Rectangle world_area = {
-        (float)WORLD_ORIGIN_X,
-        (float)WORLD_ORIGIN_Y,
-        map_w_px,
-        map_h_px
-    };
+    Rectangle world_area = map_bounds;
     float view_map_x = camera_view.x + (float)WORLD_ORIGIN_X;
     float view_map_y = camera_view.y + (float)WORLD_ORIGIN_Y;
     float view_x0 = view_map_x > world_area.x ? view_map_x : world_area.x;
@@ -1756,8 +1793,6 @@ static Vector2 Render_MinimapProjectPoint(
     float world_x,
     float world_y,
     bool isometric,
-    float map_w_px,
-    float map_h_px,
     float min_u,
     float min_v,
     float scale,
@@ -1765,8 +1800,6 @@ static Vector2 Render_MinimapProjectPoint(
     float pad_y
 )
 {
-    (void)map_w_px;
-    (void)map_h_px;
     float u = world_x;
     float v = world_y;
     if (isometric)
