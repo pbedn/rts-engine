@@ -365,46 +365,15 @@ static bool Render_IsPlayablePreviewTile(const GameState *game, int tx, int ty)
 
 static Rectangle Render_MinimapWorldBounds(const GameState *game, bool iso_minimap)
 {
-    Rectangle bounds = {
-        (float)WORLD_ORIGIN_X,
-        (float)WORLD_ORIGIN_Y,
-        (float)(MAP_WIDTH * TILE_SIZE),
-        (float)(MAP_HEIGHT * TILE_SIZE)
+    (void)game;
+    (void)iso_minimap;
+    float pad_px = (float)(CAMERA_PAN_PADDING_TILES * TILE_SIZE);
+    return (Rectangle){
+        (float)WORLD_ORIGIN_X - pad_px,
+        (float)WORLD_ORIGIN_Y - pad_px,
+        (float)(MAP_WIDTH * TILE_SIZE) + pad_px * 2.0f,
+        (float)(MAP_HEIGHT * TILE_SIZE) + pad_px * 2.0f
     };
-    if (!game || !iso_minimap)
-    {
-        return bounds;
-    }
-
-    int min_tx = MAP_WIDTH;
-    int min_ty = MAP_HEIGHT;
-    int max_tx = -1;
-    int max_ty = -1;
-    for (int ty = 0; ty < MAP_HEIGHT; ++ty)
-    {
-        for (int tx = 0; tx < MAP_WIDTH; ++tx)
-        {
-            if (!Render_IsPlayablePreviewTile(game, tx, ty))
-            {
-                continue;
-            }
-            if (tx < min_tx) min_tx = tx;
-            if (ty < min_ty) min_ty = ty;
-            if (tx > max_tx) max_tx = tx;
-            if (ty > max_ty) max_ty = ty;
-        }
-    }
-
-    if (max_tx < min_tx || max_ty < min_ty)
-    {
-        return bounds;
-    }
-
-    bounds.x = (float)WORLD_ORIGIN_X + min_tx * TILE_SIZE;
-    bounds.y = (float)WORLD_ORIGIN_Y + min_ty * TILE_SIZE;
-    bounds.width = (float)((max_tx - min_tx + 1) * TILE_SIZE);
-    bounds.height = (float)((max_ty - min_ty + 1) * TILE_SIZE);
-    return bounds;
 }
 
 static void Render_DrawWorldEntitiesSorted(const GameState *game)
@@ -1672,8 +1641,8 @@ static void Render_DrawMinimap(const GameState *game)
     float pad_x = mini_x + (mini_w - draw_w) * 0.5f;
     float pad_y = mini_y + (mini_h - draw_h) * 0.5f;
 
-    DrawRectangle((int)mini_x, (int)mini_y, (int)mini_w, (int)mini_h, (Color){18, 24, 30, 210});
-    DrawRectangleLines((int)mini_x, (int)mini_y, (int)mini_w, (int)mini_h, (Color){140, 150, 160, 220});
+    DrawRectangle((int)mini_x, (int)mini_y, (int)mini_w, (int)mini_h, (Color){34, 52, 38, 220});
+    DrawRectangleLines((int)mini_x, (int)mini_y, (int)mini_w, (int)mini_h, (Color){138, 170, 142, 220});
 
     if (iso_minimap)
     {
@@ -1681,12 +1650,17 @@ static void Render_DrawMinimap(const GameState *game)
         Vector2 right = Render_MinimapProjectPoint(map_max_x, map_min_y, true, min_u, min_v, scale, pad_x, pad_y);
         Vector2 bottom = Render_MinimapProjectPoint(map_max_x, map_max_y, true, min_u, min_v, scale, pad_x, pad_y);
         Vector2 left = Render_MinimapProjectPoint(map_min_x, map_max_y, true, min_u, min_v, scale, pad_x, pad_y);
-        DrawTriangle(top, right, left, (Color){28, 40, 48, 210});
-        DrawTriangle(bottom, right, left, (Color){28, 40, 48, 210});
-        DrawLineV(top, right, (Color){140, 150, 160, 220});
-        DrawLineV(right, bottom, (Color){140, 150, 160, 220});
-        DrawLineV(bottom, left, (Color){140, 150, 160, 220});
-        DrawLineV(left, top, (Color){140, 150, 160, 220});
+        DrawTriangle(top, right, left, (Color){58, 92, 62, 220});
+        DrawTriangle(bottom, right, left, (Color){58, 92, 62, 220});
+        DrawLineV(top, right, (Color){138, 170, 142, 220});
+        DrawLineV(right, bottom, (Color){138, 170, 142, 220});
+        DrawLineV(bottom, left, (Color){138, 170, 142, 220});
+        DrawLineV(left, top, (Color){138, 170, 142, 220});
+    }
+    else
+    {
+        DrawRectangle((int)pad_x, (int)pad_y, (int)draw_w, (int)draw_h, (Color){58, 92, 62, 220});
+        DrawRectangleLines((int)pad_x, (int)pad_y, (int)draw_w, (int)draw_h, (Color){138, 170, 142, 220});
     }
 
     for (int i = 0; i < game->building_count; ++i)

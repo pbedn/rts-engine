@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "input.h"
@@ -513,15 +514,30 @@ static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse)
     if (clamped_y < pad_y) clamped_y = pad_y;
     if (clamped_y > pad_y + draw_h) clamped_y = pad_y + draw_h;
 
-    float u = (clamped_x - pad_x) / scale + min_u;
-    float v = (clamped_y - pad_y) / scale + min_v;
-    float world_x = u;
-    float world_y = v;
     if (iso_minimap)
     {
-        world_x = v + 0.5f * u;
-        world_y = v - 0.5f * u;
+        float cx = pad_x + draw_w * 0.5f;
+        float cy = pad_y + draw_h * 0.5f;
+        float half_w = draw_w * 0.5f;
+        float half_h = draw_h * 0.5f;
+        if (half_w > 0.001f && half_h > 0.001f)
+        {
+            float nx = (clamped_x - cx) / half_w;
+            float ny = (clamped_y - cy) / half_h;
+            float manhattan = fabsf(nx) + fabsf(ny);
+            if (manhattan > 1.0f)
+            {
+                float t = 1.0f / manhattan;
+                nx *= t;
+                ny *= t;
+                clamped_x = cx + nx * half_w;
+                clamped_y = cy + ny * half_h;
+            }
+        }
     }
+
+    float world_x = world_min_x + ((clamped_x - pad_x) / draw_w) * world_bounds.width;
+    float world_y = world_min_y + ((clamped_y - pad_y) / draw_h) * world_bounds.height;
 
     WorldCamera_SetWorldPosition(
         &game->world_camera,
@@ -537,47 +553,15 @@ static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse)
 
 static Rectangle Input_MinimapWorldBounds(const GameState *game, bool iso_minimap)
 {
-    Rectangle bounds = {
-        (float)WORLD_ORIGIN_X,
-        (float)WORLD_ORIGIN_Y,
-        (float)(MAP_WIDTH * TILE_SIZE),
-        (float)(MAP_HEIGHT * TILE_SIZE)
+    (void)game;
+    (void)iso_minimap;
+    float pad_px = (float)(CAMERA_PAN_PADDING_TILES * TILE_SIZE);
+    return (Rectangle){
+        (float)WORLD_ORIGIN_X - pad_px,
+        (float)WORLD_ORIGIN_Y - pad_px,
+        (float)(MAP_WIDTH * TILE_SIZE) + pad_px * 2.0f,
+        (float)(MAP_HEIGHT * TILE_SIZE) + pad_px * 2.0f
     };
-    if (!game || !iso_minimap)
-    {
-        return bounds;
-    }
-
-    int min_tx = MAP_WIDTH;
-    int min_ty = MAP_HEIGHT;
-    int max_tx = -1;
-    int max_ty = -1;
-    for (int ty = 0; ty < MAP_HEIGHT; ++ty)
-    {
-        for (int tx = 0; tx < MAP_WIDTH; ++tx)
-        {
-            if (!Map_IsWalkableStatic(&game->map, tx, ty) ||
-                !Map_IsBuildableStatic(&game->map, tx, ty))
-            {
-                continue;
-            }
-            if (tx < min_tx) min_tx = tx;
-            if (ty < min_ty) min_ty = ty;
-            if (tx > max_tx) max_tx = tx;
-            if (ty > max_ty) max_ty = ty;
-        }
-    }
-
-    if (max_tx < min_tx || max_ty < min_ty)
-    {
-        return bounds;
-    }
-
-    bounds.x = (float)WORLD_ORIGIN_X + min_tx * TILE_SIZE;
-    bounds.y = (float)WORLD_ORIGIN_Y + min_ty * TILE_SIZE;
-    bounds.width = (float)((max_tx - min_tx + 1) * TILE_SIZE);
-    bounds.height = (float)((max_ty - min_ty + 1) * TILE_SIZE);
-    return bounds;
 }
 
 static Rectangle Input_CameraPanBounds(void)
