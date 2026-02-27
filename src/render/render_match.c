@@ -1763,6 +1763,25 @@ static void Render_DrawMinimap(const GameState *game)
     Rectangle world_area = map_bounds;
     float view_map_x = camera_view.x + (float)WORLD_ORIGIN_X;
     float view_map_y = camera_view.y + (float)WORLD_ORIGIN_Y;
+    if (iso_minimap)
+    {
+        float wx0 = view_map_x;
+        float wy0 = view_map_y;
+        float wx1 = view_map_x + camera_view.width;
+        float wy1 = view_map_y + camera_view.height;
+
+        Vector2 top_left = Render_MinimapProjectPoint(wx0, wy0, true, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 top_right = Render_MinimapProjectPoint(wx1, wy0, true, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 bottom_right = Render_MinimapProjectPoint(wx1, wy1, true, min_u, min_v, scale, pad_x, pad_y);
+        Vector2 bottom_left = Render_MinimapProjectPoint(wx0, wy1, true, min_u, min_v, scale, pad_x, pad_y);
+
+        DrawLineEx(top_left, top_right, 1.5f, (Color){245, 245, 200, 235});
+        DrawLineEx(top_right, bottom_right, 1.5f, (Color){245, 245, 200, 235});
+        DrawLineEx(bottom_right, bottom_left, 1.5f, (Color){245, 245, 200, 235});
+        DrawLineEx(bottom_left, top_left, 1.5f, (Color){245, 245, 200, 235});
+        return;
+    }
+
     float view_x0 = view_map_x > world_area.x ? view_map_x : world_area.x;
     float view_y0 = view_map_y > world_area.y ? view_map_y : world_area.y;
     float view_x1 = (view_map_x + camera_view.width) < (world_area.x + world_area.width)
