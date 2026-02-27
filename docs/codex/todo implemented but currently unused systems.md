@@ -20,9 +20,9 @@ Keep a concrete list of features/data already implemented in code or editor work
   - References: `src/input/input.c`, `src/core/map_io.c`, `src/render/render_scenes.c`
 
 - `res/aoe1hud.png` art asset
-  - Status: present in repository resources.
-  - Gap: no texture loading or sprite/HUD rendering path references it yet.
-  - References: `res/aoe1hud.png`, renderer search for `LoadTexture` / `DrawTexture*`
+  - Status: present in repository resources; render asset registry now includes planned texture entry and optional runtime loading path.
+  - Gap: no HUD/world render path consumes this texture yet (still placeholder panels).
+  - References: `res/aoe1hud.png`, `src/render/render_assets.c`, `src/render/render_match.c`
 
 ## Notes
 - This list is intentionally scoped to items verified in the current code review.

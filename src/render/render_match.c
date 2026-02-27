@@ -1010,6 +1010,11 @@ static void Render_DrawHud(const GameState *game)
     const int info_w = (int)info_panel.width - 20;
     int y = (int)info_panel.y + 10;
 
+    char zoom_text[96];
+    snprintf(zoom_text, sizeof(zoom_text), "Camera Zoom: %.2fx (wheel / +/-)", game->camera_zoom);
+    DrawText(zoom_text, info_x, y, 14, (Color){202, 220, 184, 240});
+    y += 18;
+
     if (game->build_mode_enabled)
     {
         const BuildingBlueprint *bp = Building_GetBlueprint(game->selected_build_type);

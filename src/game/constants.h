@@ -29,9 +29,12 @@
 #define MENU_RES_MONITOR_H 900
 #define MENU_RES_LAPTOP_W 1024
 #define MENU_RES_LAPTOP_H 576
-#define GAME_VERSION_TEXT "v0.5.10.25-dev"
+#define GAME_VERSION_TEXT "v0.5.10.26-dev"
 #define CAMERA_PAN_PADDING_TILES 8
 #define MINIMAP_CAMERA_BOX_SCALE 1.00f
+#define CAMERA_ZOOM_MIN 0.60f
+#define CAMERA_ZOOM_MAX 2.00f
+#define CAMERA_ZOOM_STEP 0.10f
 
 // Fixed-step simulation timing foundation (Phase 4.10).
 #define SIM_FIXED_DT_SECONDS (1.0f / 30.0f)

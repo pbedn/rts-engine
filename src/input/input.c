@@ -20,6 +20,7 @@ static Vector2 Input_GetVirtualMouse(void);
 static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world);
 static void Input_HandleMenuScene(GameState *game);
 static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse);
+static void Input_HandleMatchCameraZoom(GameState *game);
 static void Input_HandleMatchCameraPanning(GameState *game);
 static Rectangle Input_MinimapWorldBounds(const GameState *game, bool iso_minimap);
 static Rectangle Input_CameraPanBounds(void);
@@ -128,6 +129,8 @@ void Input_Process(GameState *game)
     {
         return;
     }
+
+    Input_HandleMatchCameraZoom(game);
 
     {
         Vector2 raw_mouse = GetMousePosition();
@@ -573,6 +576,71 @@ static Rectangle Input_CameraPanBounds(void)
         (float)(MAP_WIDTH * TILE_SIZE) + pad_px * 2.0f,
         (float)(MAP_HEIGHT * TILE_SIZE) + pad_px * 2.0f
     };
+}
+
+/*
+    Zoom match world camera while preserving world-space center.
+
+    Controls:
+    - mouse wheel over viewport
+    - keyboard: plus and minus
+*/
+static void Input_HandleMatchCameraZoom(GameState *game)
+{
+    if (!game || game->active_scene != SCENE_MATCH)
+    {
+        return;
+    }
+
+    float zoom_delta = 0.0f;
+    if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD))
+    {
+        zoom_delta += 1.0f;
+    }
+    if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT))
+    {
+        zoom_delta -= 1.0f;
+    }
+
+    Vector2 raw_mouse = GetMousePosition();
+    if (UiScale_IsInViewport(raw_mouse))
+    {
+        zoom_delta += GetMouseWheelMove();
+    }
+
+    if (fabsf(zoom_delta) < 0.001f)
+    {
+        return;
+    }
+
+    float old_zoom = game->camera_zoom;
+    if (old_zoom < CAMERA_ZOOM_MIN || old_zoom > CAMERA_ZOOM_MAX)
+    {
+        old_zoom = 1.0f;
+    }
+
+    float new_zoom = old_zoom + zoom_delta * CAMERA_ZOOM_STEP;
+    if (new_zoom < CAMERA_ZOOM_MIN) new_zoom = CAMERA_ZOOM_MIN;
+    if (new_zoom > CAMERA_ZOOM_MAX) new_zoom = CAMERA_ZOOM_MAX;
+    if (fabsf(new_zoom - old_zoom) < 0.001f)
+    {
+        return;
+    }
+
+    Rectangle old_view = WorldCamera_GetViewRect(&game->world_camera);
+    float center_x = old_view.x + old_view.width * 0.5f;
+    float center_y = old_view.y + old_view.height * 0.5f;
+    game->camera_zoom = new_zoom;
+
+    int zoomed_w = (int)((float)UiScale_GetVirtualWidth() / new_zoom);
+    int zoomed_h = (int)((float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT) / new_zoom);
+    WorldCamera_SetViewport(&game->world_camera, zoomed_w, zoomed_h);
+    WorldCamera_SetWorldPosition(
+        &game->world_camera,
+        center_x - game->world_camera.viewport_w * 0.5f,
+        center_y - game->world_camera.viewport_h * 0.5f
+    );
+    WorldCamera_ClampToBounds(&game->world_camera, Input_CameraPanBounds());
 }
 
 /*

@@ -105,11 +105,12 @@ void Game_Init(GameState *game)
     game->menu_status[sizeof(game->menu_status) - 1] = '\0';
     game->menu_status_error = false;
     game->render_preview_isometric = false;
+    game->camera_zoom = 1.0f;
     WorldCamera_Init(&game->world_camera);
     WorldCamera_SetViewport(
         &game->world_camera,
-        UiScale_GetVirtualWidth(),
-        UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT
+        (int)((float)UiScale_GetVirtualWidth() / game->camera_zoom),
+        (int)((float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT) / game->camera_zoom)
     );
     SceneManager_Init(game);
     Game_ResetMatchState(game);
@@ -181,10 +182,12 @@ static void Game_ResetMatchState(GameState *game)
 
 void Game_ProcessInput(GameState *game)
 {
+    float zoom = Game_ClampFloat(game->camera_zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
+    game->camera_zoom = zoom;
     WorldCamera_SetViewport(
         &game->world_camera,
-        UiScale_GetVirtualWidth(),
-        UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT
+        (int)((float)UiScale_GetVirtualWidth() / zoom),
+        (int)((float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT) / zoom)
     );
     // Input modifies simulation state via commands
     Input_Process(game);

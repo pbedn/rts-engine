@@ -1,0 +1,36 @@
+# Temporary TODO (Isometric / Sprite Transition)
+
+## Done
+- Camera panning controls (`WASD`, arrows, mouse edge pan) are implemented.
+- Minimap click/drag camera navigation is implemented in both projection modes.
+- Isometric minimap behavior has been corrected to use screen-aligned drag mapping.
+- Preview zoom controls are implemented (`mouse wheel`, `+`, `-`) with camera-center preservation.
+
+## Partial (needs manual validation/signoff)
+- Isometric preview tile proportions after 2:1 diamond adjustment.
+- Click-to-tile mapping accuracy in isometric preview (`editor` + `match`).
+- Unit placeholder scale relative to terrain diamonds.
+- Unit feet/base anchoring in isometric preview.
+- Overlay placement in isometric preview:
+  - selection ring placement
+  - HP bar placement
+  - state-dot placement
+- Map framing/offset and edge-of-map visibility in both preview modes.
+- Confirm units extending outside a diamond is visually acceptable.
+
+## Missing (pre-art engine work)
+- Render-layer map data split (`visual tile id` / `variant`) independent from simulation terrain/flags.
+- Draw-command / batching structure for future animation/facing and cleaner sort pipeline.
+- Further building/resource placeholder anchoring improvements for isometric mode.
+
+## Missing (first real-graphics test plan)
+- Add temporary isometric terrain tile sprite (grass) to validate tile alignment.
+- Add temporary unit sprite with clear feet anchor.
+- Add temporary building sprite (2x2 footprint) to validate footprint/base alignment.
+- Validate `DrawTexturePro` path with real sprite regions while fallback remains enabled.
+- Validate pixel-art filtering/scaling crispness at target resolutions.
+
+## Decisions Needed
+- Keep dual preview modes long-term (`normal` + `isometric`) or keep `normal` as debug-only?
+- Pick baseline visual tile footprint (`64x32`, `48x24`, or other).
+- Final isometric camera policy: fixed zoom or user-zoomable.
