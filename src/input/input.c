@@ -18,7 +18,9 @@ static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
 static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world);
 static void Input_HandleMenuScene(GameState *game);
+static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse);
 static void Input_HandleMatchCameraPanning(GameState *game);
+static Rectangle Input_MinimapWorldBounds(const GameState *game, bool iso_minimap);
 static bool Input_MenuStartSelectedMap(GameState *game);
 static void Input_MenuRefreshMapList(GameState *game);
 static int Input_MenuFindMapIndex(const GameState *game, const char *stem);
@@ -41,6 +43,7 @@ static const char *Input_EditorFileActionName(EditorFileAction action);
 
 static const char *INPUT_MAP_STEM_ORTHO_PREVIEW = "default_v1";
 static const char *INPUT_MAP_STEM_ISO_PREVIEW = "isometric_square";
+static bool g_minimap_drag_active = false;
 
 /*
     Input module interprets user intent.
@@ -122,6 +125,22 @@ void Input_Process(GameState *game)
     if (game->active_scene != SCENE_MATCH)
     {
         return;
+    }
+
+    {
+        Vector2 raw_mouse = GetMousePosition();
+        if (UiScale_IsInViewport(raw_mouse))
+        {
+            Vector2 mouse = Input_GetVirtualMouse();
+            if (Input_HandleMatchMinimapNavigation(game, mouse))
+            {
+                return;
+            }
+        }
+        else if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
+        {
+            g_minimap_drag_active = false;
+        }
     }
 
     Input_HandleMatchCameraPanning(game);
@@ -399,6 +418,170 @@ static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, fl
 {
     return x >= rx && x <= (rx + rw) &&
            y >= ry && y <= (ry + rh);
+}
+
+/*
+    Minimap click/drag camera navigation.
+
+    Clicking or dragging inside minimap moves camera so minimap cursor point
+    becomes the center of the visible world view.
+*/
+static bool Input_HandleMatchMinimapNavigation(GameState *game, Vector2 mouse)
+{
+    if (!game || game->active_scene != SCENE_MATCH)
+    {
+        return false;
+    }
+
+    Rectangle minimap = UiLayout_GetMinimapRect();
+    bool over_minimap = Input_PointInRect(mouse.x, mouse.y, minimap.x, minimap.y, minimap.width, minimap.height);
+
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && over_minimap)
+    {
+        g_minimap_drag_active = true;
+    }
+    if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
+    {
+        g_minimap_drag_active = false;
+    }
+
+    bool apply = (g_minimap_drag_active && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) ||
+                 (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && over_minimap);
+    if (!apply)
+    {
+        return false;
+    }
+
+    bool iso_minimap = game->render_preview_isometric;
+    Rectangle world_bounds = Input_MinimapWorldBounds(game, iso_minimap);
+    float world_min_x = world_bounds.x;
+    float world_min_y = world_bounds.y;
+    float world_max_x = world_bounds.x + world_bounds.width;
+    float world_max_y = world_bounds.y + world_bounds.height;
+
+    float min_u = 0.0f;
+    float max_u = world_bounds.width;
+    float min_v = 0.0f;
+    float max_v = world_bounds.height;
+    if (iso_minimap)
+    {
+        const float corners[4][2] = {
+            {world_min_x, world_min_y},
+            {world_max_x, world_min_y},
+            {world_max_x, world_max_y},
+            {world_min_x, world_max_y}
+        };
+        min_u = 1e9f;
+        min_v = 1e9f;
+        max_u = -1e9f;
+        max_v = -1e9f;
+        for (int i = 0; i < 4; ++i)
+        {
+            float u = corners[i][0] - corners[i][1];
+            float v = (corners[i][0] + corners[i][1]) * 0.5f;
+            if (u < min_u) min_u = u;
+            if (u > max_u) max_u = u;
+            if (v < min_v) min_v = v;
+            if (v > max_v) max_v = v;
+        }
+    }
+
+    float span_u = max_u - min_u;
+    float span_v = max_v - min_v;
+    if (span_u < 1.0f)
+    {
+        span_u = 1.0f;
+    }
+    if (span_v < 1.0f)
+    {
+        span_v = 1.0f;
+    }
+
+    float scale_x = minimap.width / span_u;
+    float scale_y = minimap.height / span_v;
+    float scale = (scale_x < scale_y) ? scale_x : scale_y;
+    float draw_w = span_u * scale;
+    float draw_h = span_v * scale;
+    float pad_x = minimap.x + (minimap.width - draw_w) * 0.5f;
+    float pad_y = minimap.y + (minimap.height - draw_h) * 0.5f;
+
+    float clamped_x = mouse.x;
+    float clamped_y = mouse.y;
+    if (clamped_x < pad_x) clamped_x = pad_x;
+    if (clamped_x > pad_x + draw_w) clamped_x = pad_x + draw_w;
+    if (clamped_y < pad_y) clamped_y = pad_y;
+    if (clamped_y > pad_y + draw_h) clamped_y = pad_y + draw_h;
+
+    float u = (clamped_x - pad_x) / scale + min_u;
+    float v = (clamped_y - pad_y) / scale + min_v;
+    float world_x = u;
+    float world_y = v;
+    if (iso_minimap)
+    {
+        world_x = v + 0.5f * u;
+        world_y = v - 0.5f * u;
+    }
+
+    WorldCamera_SetWorldPosition(
+        &game->world_camera,
+        world_x - WORLD_ORIGIN_X - game->world_camera.viewport_w * 0.5f,
+        world_y - WORLD_ORIGIN_Y - game->world_camera.viewport_h * 0.5f
+    );
+    WorldCamera_ClampToBounds(
+        &game->world_camera,
+        (Rectangle){
+            0.0f,
+            0.0f,
+            (float)(MAP_WIDTH * TILE_SIZE),
+            (float)(MAP_HEIGHT * TILE_SIZE)
+        }
+    );
+    return true;
+}
+
+static Rectangle Input_MinimapWorldBounds(const GameState *game, bool iso_minimap)
+{
+    Rectangle bounds = {
+        (float)WORLD_ORIGIN_X,
+        (float)WORLD_ORIGIN_Y,
+        (float)(MAP_WIDTH * TILE_SIZE),
+        (float)(MAP_HEIGHT * TILE_SIZE)
+    };
+    if (!game || !iso_minimap)
+    {
+        return bounds;
+    }
+
+    int min_tx = MAP_WIDTH;
+    int min_ty = MAP_HEIGHT;
+    int max_tx = -1;
+    int max_ty = -1;
+    for (int ty = 0; ty < MAP_HEIGHT; ++ty)
+    {
+        for (int tx = 0; tx < MAP_WIDTH; ++tx)
+        {
+            if (!Map_IsWalkableStatic(&game->map, tx, ty) ||
+                !Map_IsBuildableStatic(&game->map, tx, ty))
+            {
+                continue;
+            }
+            if (tx < min_tx) min_tx = tx;
+            if (ty < min_ty) min_ty = ty;
+            if (tx > max_tx) max_tx = tx;
+            if (ty > max_ty) max_ty = ty;
+        }
+    }
+
+    if (max_tx < min_tx || max_ty < min_ty)
+    {
+        return bounds;
+    }
+
+    bounds.x = (float)WORLD_ORIGIN_X + min_tx * TILE_SIZE;
+    bounds.y = (float)WORLD_ORIGIN_Y + min_ty * TILE_SIZE;
+    bounds.width = (float)((max_tx - min_tx + 1) * TILE_SIZE);
+    bounds.height = (float)((max_ty - min_ty + 1) * TILE_SIZE);
+    return bounds;
 }
 
 /*
