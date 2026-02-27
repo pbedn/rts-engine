@@ -107,6 +107,7 @@ void Game_Init(GameState *game)
     game->render_preview_isometric = false;
     game->camera_zoom = 1.0f;
     WorldCamera_Init(&game->world_camera);
+    WorldCamera_SetZoom(&game->world_camera, game->camera_zoom);
     WorldCamera_SetViewport(
         &game->world_camera,
         (int)((float)UiScale_GetVirtualWidth() / game->camera_zoom),
@@ -184,6 +185,7 @@ void Game_ProcessInput(GameState *game)
 {
     float zoom = Game_ClampFloat(game->camera_zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
     game->camera_zoom = zoom;
+    WorldCamera_SetZoom(&game->world_camera, zoom);
     WorldCamera_SetViewport(
         &game->world_camera,
         (int)((float)UiScale_GetVirtualWidth() / zoom),

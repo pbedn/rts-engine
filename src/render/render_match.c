@@ -178,8 +178,7 @@ static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u)
 
 static Vector2 Render_WorldToTileForPreview(const GameState *game, Vector2 world)
 {
-    world.x += g_render_camera_world.x;
-    world.y += g_render_camera_world.y;
+    world = WorldCamera_VirtualToWorld(&game->world_camera, world);
     if (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
         world.x -= g_render_projection_offset.x;
@@ -209,29 +208,20 @@ void Render_DrawMatchScene(GameState *game)
         ? PreviewProjection_GetIsoOffset(&game->map)
         : (Vector2){0};
     g_render_camera_world = game ? (Vector2){game->world_camera.world_x, game->world_camera.world_y} : (Vector2){0};
+    float zoom = (game && game->camera_zoom > 0.001f) ? game->camera_zoom : 1.0f;
 
+    Camera2D zoom_camera = {0};
+    zoom_camera.target = (Vector2){0.0f, 0.0f};
+    zoom_camera.offset = (Vector2){0.0f, (float)HUD_TOP_PANEL_HEIGHT * (1.0f - zoom)};
+    zoom_camera.rotation = 0.0f;
+    zoom_camera.zoom = zoom;
+    BeginMode2D(zoom_camera);
     DrawRectangle(
         (int)((float)WORLD_ORIGIN_X - g_render_camera_world.x),
         (int)((float)WORLD_ORIGIN_Y - g_render_camera_world.y),
         map_pixel_width,
         map_pixel_height,
         (Color){44, 39, 35, 255}
-    );
-    DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
-    DrawRectangle(
-        0,
-        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
-        screen_width,
-        HUD_BOTTOM_PANEL_HEIGHT,
-        (Color){16, 21, 27, 235}
-    );
-    DrawLine(0, HUD_TOP_PANEL_HEIGHT, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){70, 90, 110, 220});
-    DrawLine(
-        0,
-        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
-        screen_width,
-        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
-        (Color){70, 90, 110, 220}
     );
 
     for (int y = 0; y < MAP_HEIGHT; y++)
@@ -259,17 +249,35 @@ void Render_DrawMatchScene(GameState *game)
 
     Render_DrawWorldEntitiesSorted(game);
 
-    if (game->selection_box.active)
-    {
-        Render_DrawSelectionBox(&game->selection_box);
-    }
-
     if (game->build_mode_enabled)
     {
         Render_DrawBuildPreview(game);
     }
 
     Render_DrawCommandFeedback(game);
+    EndMode2D();
+    DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
+    DrawRectangle(
+        0,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        screen_width,
+        HUD_BOTTOM_PANEL_HEIGHT,
+        (Color){16, 21, 27, 235}
+    );
+    DrawLine(0, HUD_TOP_PANEL_HEIGHT, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){70, 90, 110, 220});
+    DrawLine(
+        0,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        screen_width,
+        screen_height - HUD_BOTTOM_PANEL_HEIGHT,
+        (Color){70, 90, 110, 220}
+    );
+
+    if (game->selection_box.active)
+    {
+        Render_DrawSelectionBox(&game->selection_box);
+    }
+
     Render_DrawHud(game);
     Render_DrawMinimap(game);
 }

@@ -631,6 +631,7 @@ static void Input_HandleMatchCameraZoom(GameState *game)
     float center_x = old_view.x + old_view.width * 0.5f;
     float center_y = old_view.y + old_view.height * 0.5f;
     game->camera_zoom = new_zoom;
+    WorldCamera_SetZoom(&game->world_camera, new_zoom);
 
     int zoomed_w = (int)((float)UiScale_GetVirtualWidth() / new_zoom);
     int zoomed_h = (int)((float)(UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT) / new_zoom);

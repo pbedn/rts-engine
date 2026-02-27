@@ -13,12 +13,14 @@ typedef struct
 {
     float world_x;
     float world_y;
+    float zoom;
     int viewport_w;
     int viewport_h;
 } WorldCamera;
 
 void WorldCamera_Init(WorldCamera *camera);
 void WorldCamera_SetViewport(WorldCamera *camera, int width, int height);
+void WorldCamera_SetZoom(WorldCamera *camera, float zoom);
 void WorldCamera_SetWorldPosition(WorldCamera *camera, float world_x, float world_y);
 void WorldCamera_ClampToBounds(WorldCamera *camera, Rectangle world_bounds);
 Rectangle WorldCamera_GetViewRect(const WorldCamera *camera);

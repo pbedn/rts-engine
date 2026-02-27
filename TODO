@@ -24,11 +24,23 @@
 - Further building/resource placeholder anchoring improvements for isometric mode.
 
 ## Missing (first real-graphics test plan)
-- Add temporary isometric terrain tile sprite (grass) to validate tile alignment.
-- Add temporary unit sprite with clear feet anchor.
-- Add temporary building sprite (2x2 footprint) to validate footprint/base alignment.
-- Validate `DrawTexturePro` path with real sprite regions while fallback remains enabled.
+- Select and map existing sprites from `res/Sprites` to current runtime entities:
+  - one isometric grass tile (`res/Sprites/Tiles`)
+  - one unit sprite with feet anchor (`res/Sprites/Units/Villager` as first candidate)
+  - one 2x2-like building sprite (`res/Sprites/Buildings`)
+- Configure `RenderSpriteDef` source rects/anchors for selected assets and verify `DrawTexturePro` path end-to-end with fallback still enabled.
 - Validate pixel-art filtering/scaling crispness at target resolutions.
+
+## Current Asset Inventory (`res/`)
+- `res/Sprites` exists and includes categories:
+  - `Animals`, `Buildings`, `Buttons`, `Indicators`, `Projectiles`, `Resources`, `Selectors`, `Tiles`, `UI`, `Units`
+- File counts currently present:
+  - `88` `.png` files
+  - `40` `.anim` files
+  - `7` `.controller` files
+  - `1` `.ase` file
+- Conclusion:
+  - Graphics are available for first integration tests; remaining work is wiring sprite defs/regions/anchors into the runtime renderer.
 
 ## Decisions Needed
 - Keep dual preview modes long-term (`normal` + `isometric`) or keep `normal` as debug-only?

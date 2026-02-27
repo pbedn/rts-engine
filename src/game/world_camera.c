@@ -17,6 +17,7 @@ void WorldCamera_Init(WorldCamera *camera)
 
     camera->world_x = 0.0f;
     camera->world_y = 0.0f;
+    camera->zoom = 1.0f;
     camera->viewport_w = LOGICAL_SCREEN_WIDTH;
     camera->viewport_h = LOGICAL_SCREEN_HEIGHT;
 }
@@ -30,6 +31,15 @@ void WorldCamera_SetViewport(WorldCamera *camera, int width, int height)
 
     camera->viewport_w = (width > 1) ? width : 1;
     camera->viewport_h = (height > 1) ? height : 1;
+}
+
+void WorldCamera_SetZoom(WorldCamera *camera, float zoom)
+{
+    if (!camera)
+    {
+        return;
+    }
+    camera->zoom = (zoom > 0.001f) ? zoom : 1.0f;
 }
 
 void WorldCamera_SetWorldPosition(WorldCamera *camera, float world_x, float world_y)
@@ -109,9 +119,10 @@ Vector2 WorldCamera_VirtualToWorld(const WorldCamera *camera, Vector2 virtual_po
         return virtual_point;
     }
 
+    float zoom = (camera->zoom > 0.001f) ? camera->zoom : 1.0f;
     return (Vector2){
-        camera->world_x + virtual_point.x,
-        camera->world_y + virtual_point.y
+        camera->world_x + virtual_point.x / zoom,
+        camera->world_y + (float)HUD_TOP_PANEL_HEIGHT + (virtual_point.y - (float)HUD_TOP_PANEL_HEIGHT) / zoom
     };
 }
 
@@ -122,8 +133,9 @@ Vector2 WorldCamera_WorldToVirtual(const WorldCamera *camera, Vector2 world_poin
         return world_point;
     }
 
+    float zoom = (camera->zoom > 0.001f) ? camera->zoom : 1.0f;
     return (Vector2){
-        world_point.x - camera->world_x,
-        world_point.y - camera->world_y
+        (world_point.x - camera->world_x) * zoom,
+        (float)HUD_TOP_PANEL_HEIGHT + (world_point.y - camera->world_y - (float)HUD_TOP_PANEL_HEIGHT) * zoom
     };
 }

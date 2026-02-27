@@ -48,9 +48,26 @@ static void test_clamp_to_bounds(void)
     assert((int)camera.world_y == 500);
 }
 
+static void test_zoom_projection_conversions(void)
+{
+    WorldCamera camera;
+    WorldCamera_Init(&camera);
+    WorldCamera_SetWorldPosition(&camera, 100.0f, 200.0f);
+    WorldCamera_SetZoom(&camera, 2.0f);
+
+    Vector2 world = WorldCamera_VirtualToWorld(&camera, (Vector2){300.0f, 260.0f});
+    assert((int)world.x == 250);
+    assert((int)world.y == 358);
+
+    Vector2 virtual = WorldCamera_WorldToVirtual(&camera, (Vector2){250.0f, 358.0f});
+    assert((int)virtual.x == 300);
+    assert((int)virtual.y == 260);
+}
+
 void Test_WorldCamera_Run(void)
 {
     test_identity_projection_conversions();
     test_offset_projection_conversions();
     test_clamp_to_bounds();
+    test_zoom_projection_conversions();
 }
