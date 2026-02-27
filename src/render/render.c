@@ -11,6 +11,7 @@
 #include "render_internal.h"
 #include "../game/constants.h"
 #include "../game/ui_scale.h"
+#include "../game/world_camera.h"
 #include "../core/coords.h"
 
 void Render_Init(void)
@@ -69,6 +70,7 @@ void Render_DrawPathDebug(const GameState *game)
         {
             int index = ty * MAP_WIDTH + tx;
             Vector2 pos = Map_TileToWorld(tx, ty);
+            pos = WorldCamera_WorldToVirtual(&game->world_camera, pos);
 
             if (path->debug_closed[index])
             {

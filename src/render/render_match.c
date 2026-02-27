@@ -61,6 +61,7 @@ static Vector2 Render_MinimapProjectPoint(
 
 static MapProjectionMode g_render_projection_mode = MAP_PROJECTION_ORTHOGRAPHIC;
 static Vector2 g_render_projection_offset = {0};
+static Vector2 g_render_camera_world = {0};
 
 typedef enum
 {
@@ -90,6 +91,8 @@ static Vector2 Render_TileOrigin(const GameState *game, int tx, int ty)
     Vector2 pos = Map_TileToWorldProjected(tx, ty, Render_WorldProjection(game));
     pos.x += g_render_projection_offset.x;
     pos.y += g_render_projection_offset.y;
+    pos.x -= g_render_camera_world.x;
+    pos.y -= g_render_camera_world.y;
     return pos;
 }
 
@@ -164,18 +167,20 @@ static Vector2 Render_ProjectUnitCenter(const GameState *game, const Unit *u)
     {
         float gx = (u->wx + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
         float gy = (u->wy + TILE_SIZE * 0.5f) / (float)TILE_SIZE;
-        p.x = (float)WORLD_ORIGIN_X + g_render_projection_offset.x + (gx - gy) * (float)TILE_SIZE;
-        p.y = (float)WORLD_ORIGIN_Y + g_render_projection_offset.y + (gx + gy) * (TILE_SIZE * 0.5f);
+        p.x = (float)WORLD_ORIGIN_X + g_render_projection_offset.x + (gx - gy) * (float)TILE_SIZE - g_render_camera_world.x;
+        p.y = (float)WORLD_ORIGIN_Y + g_render_projection_offset.y + (gx + gy) * (TILE_SIZE * 0.5f) - g_render_camera_world.y;
         return p;
     }
 
-    p.x = WORLD_ORIGIN_X + u->wx + TILE_SIZE * 0.5f;
-    p.y = WORLD_ORIGIN_Y + u->wy + TILE_SIZE * 0.5f;
+    p.x = WORLD_ORIGIN_X + u->wx + TILE_SIZE * 0.5f - g_render_camera_world.x;
+    p.y = WORLD_ORIGIN_Y + u->wy + TILE_SIZE * 0.5f - g_render_camera_world.y;
     return p;
 }
 
 static Vector2 Render_WorldToTileForPreview(const GameState *game, Vector2 world)
 {
+    world.x += g_render_camera_world.x;
+    world.y += g_render_camera_world.y;
     if (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
     {
         world.x -= g_render_projection_offset.x;
@@ -204,8 +209,15 @@ void Render_DrawMatchScene(GameState *game)
     g_render_projection_offset = (g_render_projection_mode == MAP_PROJECTION_ISOMETRIC_DIAMOND)
         ? PreviewProjection_GetIsoOffset(&game->map)
         : (Vector2){0};
+    g_render_camera_world = game ? (Vector2){game->world_camera.world_x, game->world_camera.world_y} : (Vector2){0};
 
-    DrawRectangle(WORLD_ORIGIN_X, WORLD_ORIGIN_Y, map_pixel_width, map_pixel_height, (Color){44, 39, 35, 255});
+    DrawRectangle(
+        (int)((float)WORLD_ORIGIN_X - g_render_camera_world.x),
+        (int)((float)WORLD_ORIGIN_Y - g_render_camera_world.y),
+        map_pixel_width,
+        map_pixel_height,
+        (Color){44, 39, 35, 255}
+    );
     DrawRectangle(0, 0, screen_width, HUD_TOP_PANEL_HEIGHT, (Color){18, 24, 30, 230});
     DrawRectangle(
         0,
@@ -1712,13 +1724,15 @@ static void Render_DrawMinimap(const GameState *game)
         map_w_px,
         map_h_px
     };
-    float view_x0 = camera_view.x > world_area.x ? camera_view.x : world_area.x;
-    float view_y0 = camera_view.y > world_area.y ? camera_view.y : world_area.y;
-    float view_x1 = (camera_view.x + camera_view.width) < (world_area.x + world_area.width)
-                        ? (camera_view.x + camera_view.width)
+    float view_map_x = camera_view.x + (float)WORLD_ORIGIN_X;
+    float view_map_y = camera_view.y + (float)WORLD_ORIGIN_Y;
+    float view_x0 = view_map_x > world_area.x ? view_map_x : world_area.x;
+    float view_y0 = view_map_y > world_area.y ? view_map_y : world_area.y;
+    float view_x1 = (view_map_x + camera_view.width) < (world_area.x + world_area.width)
+                        ? (view_map_x + camera_view.width)
                         : (world_area.x + world_area.width);
-    float view_y1 = (camera_view.y + camera_view.height) < (world_area.y + world_area.height)
-                        ? (camera_view.y + camera_view.height)
+    float view_y1 = (view_map_y + camera_view.height) < (world_area.y + world_area.height)
+                        ? (view_map_y + camera_view.height)
                         : (world_area.y + world_area.height);
     float clamped_view_w = view_x1 - view_x0;
     float clamped_view_h = view_y1 - view_y0;

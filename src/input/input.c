@@ -18,6 +18,7 @@ static void Input_SetWindowSizeCentered(int width, int height);
 static Vector2 Input_GetVirtualMouse(void);
 static Vector2 Input_WorldToMapTile(const GameState *game, Vector2 world);
 static void Input_HandleMenuScene(GameState *game);
+static void Input_HandleMatchCameraPanning(GameState *game);
 static bool Input_MenuStartSelectedMap(GameState *game);
 static void Input_MenuRefreshMapList(GameState *game);
 static int Input_MenuFindMapIndex(const GameState *game, const char *stem);
@@ -122,6 +123,8 @@ void Input_Process(GameState *game)
     {
         return;
     }
+
+    Input_HandleMatchCameraPanning(game);
 
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
     {
@@ -396,6 +399,96 @@ static bool Input_PointInRect(float x, float y, float rx, float ry, float rw, fl
 {
     return x >= rx && x <= (rx + rw) &&
            y >= ry && y <= (ry + rh);
+}
+
+/*
+    Simple RTS camera panning.
+
+    Controls:
+    - keyboard: WASD + arrows
+    - mouse: edge pan near world viewport borders
+*/
+static void Input_HandleMatchCameraPanning(GameState *game)
+{
+    if (!game || game->active_scene != SCENE_MATCH)
+    {
+        return;
+    }
+
+    float dx = 0.0f;
+    float dy = 0.0f;
+
+    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT))
+    {
+        dx -= 1.0f;
+    }
+    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT))
+    {
+        dx += 1.0f;
+    }
+    if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP))
+    {
+        dy -= 1.0f;
+    }
+    if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN))
+    {
+        dy += 1.0f;
+    }
+
+    Vector2 raw_mouse = GetMousePosition();
+    if (UiScale_IsInViewport(raw_mouse))
+    {
+        Vector2 mouse = Input_GetVirtualMouse();
+        const float edge = 16.0f;
+        const float world_top = (float)HUD_TOP_PANEL_HEIGHT;
+        const float world_bottom = (float)(UiScale_GetVirtualHeight() - HUD_BOTTOM_PANEL_HEIGHT);
+        if (mouse.y >= world_top && mouse.y <= world_bottom)
+        {
+            if (mouse.x <= edge)
+            {
+                dx -= 1.0f;
+            }
+            if (mouse.x >= (float)UiScale_GetVirtualWidth() - edge)
+            {
+                dx += 1.0f;
+            }
+            if (mouse.y <= world_top + edge)
+            {
+                dy -= 1.0f;
+            }
+            if (mouse.y >= world_bottom - edge)
+            {
+                dy += 1.0f;
+            }
+        }
+    }
+
+    if (dx == 0.0f && dy == 0.0f)
+    {
+        return;
+    }
+
+    if (dx != 0.0f && dy != 0.0f)
+    {
+        dx *= 0.70710678f;
+        dy *= 0.70710678f;
+    }
+
+    const float speed = 14.0f;
+    WorldCamera_SetWorldPosition(
+        &game->world_camera,
+        game->world_camera.world_x + dx * speed,
+        game->world_camera.world_y + dy * speed
+    );
+    WorldCamera_ClampToBounds(
+        &game->world_camera,
+        (Rectangle){
+            0.0f,
+            0.0f,
+            (float)(MAP_WIDTH * TILE_SIZE),
+            (float)(MAP_HEIGHT * TILE_SIZE)
+        }
+    );
 }
 
 static void Input_SetWindowSizeCentered(int width, int height)

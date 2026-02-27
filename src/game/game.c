@@ -106,7 +106,11 @@ void Game_Init(GameState *game)
     game->menu_status_error = false;
     game->render_preview_isometric = false;
     WorldCamera_Init(&game->world_camera);
-    WorldCamera_SetViewport(&game->world_camera, UiScale_GetVirtualWidth(), UiScale_GetVirtualHeight());
+    WorldCamera_SetViewport(
+        &game->world_camera,
+        UiScale_GetVirtualWidth(),
+        UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT
+    );
     SceneManager_Init(game);
     Game_ResetMatchState(game);
 }
@@ -177,7 +181,11 @@ static void Game_ResetMatchState(GameState *game)
 
 void Game_ProcessInput(GameState *game)
 {
-    WorldCamera_SetViewport(&game->world_camera, UiScale_GetVirtualWidth(), UiScale_GetVirtualHeight());
+    WorldCamera_SetViewport(
+        &game->world_camera,
+        UiScale_GetVirtualWidth(),
+        UiScale_GetVirtualHeight() - HUD_TOP_PANEL_HEIGHT - HUD_BOTTOM_PANEL_HEIGHT
+    );
     // Input modifies simulation state via commands
     Input_Process(game);
 }
