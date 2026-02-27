@@ -1767,6 +1767,20 @@ static void Render_DrawMinimap(const GameState *game)
     float vy = pad_y + ((view_map_y - world_area.y) / map_h_px) * draw_h;
     float vw = (camera_view.width / map_w_px) * draw_w;
     float vh = (camera_view.height / map_h_px) * draw_h;
+    float scaled_vw = vw * MINIMAP_CAMERA_BOX_SCALE;
+    float scaled_vh = vh * MINIMAP_CAMERA_BOX_SCALE;
+    if (scaled_vw < 2.0f)
+    {
+        scaled_vw = 2.0f;
+    }
+    if (scaled_vh < 2.0f)
+    {
+        scaled_vh = 2.0f;
+    }
+    vx += (vw - scaled_vw) * 0.5f;
+    vy += (vh - scaled_vh) * 0.5f;
+    vw = scaled_vw;
+    vh = scaled_vh;
     DrawRectangleLinesEx((Rectangle){vx, vy, vw, vh}, 1.5f, (Color){245, 245, 200, 235});
 }
 
